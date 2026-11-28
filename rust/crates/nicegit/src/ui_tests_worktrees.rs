@@ -40,16 +40,29 @@ fn click_exact(harness: &mut Harness<'static, NiceGitApp>, label: &str) {
     harness.get_by_label(label).click();
 }
 
+/// Scrolls the last control labelled exactly `label` into view, waits until it has stopped
+/// moving, then clicks it. Cards grow when their status arrives in the background, which can push
+/// the last card down between the scroll and the click on a slower machine.
+fn click_last_still(harness: &mut Harness<'static, NiceGitApp>, label: &str) {
+    harness.get_all_by_label(label).last().unwrap_or_else(|| panic!("no control labelled {label}")).scroll_to_me();
+    let last = std::cell::Cell::new(None::<egui::Rect>);
+    let still = std::cell::Cell::new(0u32);
+    wait(harness, &format!("\"{label}\" to stop moving"), |h| {
+        let now = h.query_all_by_label(label).last().map(|node| node.rect());
+        still.set(if now.is_some() && now == last.get() { still.get() + 1 } else { 0 });
+        last.set(now);
+        still.get() >= 3
+    });
+    harness.get_all_by_label(label).last().unwrap_or_else(|| panic!("no control labelled {label}")).click();
+    settle(harness);
+}
+
 /// Opens the More menu of the last card (the main worktree is listed first), then clicks `item`.
-/// The button is matched by its exact label, and the click is retried until the menu shows: on
-/// a slower machine the card can still be settling into place after scrolling.
+/// The click is retried if the menu does not show, as a click that lands mid-layout is lost.
 fn more_item(harness: &mut Harness<'static, NiceGitApp>, item: &str) {
     let more = format!("{}  More", egui_phosphor::regular::DOTS_THREE);
     for _ in 0..5 {
-        harness.get_all_by_label(&more).last().expect("the more menu").scroll_to_me();
-        settle(harness);
-        harness.get_all_by_label(&more).last().expect("the more menu").click();
-        settle(harness);
+        click_last_still(harness, &more);
         if harness.query_all_by_label_contains(item).next().is_some() {
             break;
         }
@@ -133,10 +146,7 @@ fn removing_a_dirty_worktree_saves_a_snapshot_first() {
     wait(&mut harness, "the status to be read", |h| h.query_all_by_label_contains("1 untracked").next().is_some());
 
     let remove = format!("{}  Remove", egui_phosphor::regular::TRASH);
-    harness.get_all_by_label(&remove).last().expect("remove button").scroll_to_me();
-    harness.run_steps(3);
-    harness.get_all_by_label(&remove).last().expect("remove button").click();
-    settle(&mut harness);
+    click_last_still(&mut harness, &remove);
     wait(&mut harness, "the snapshot button to be enabled", |h| enabled(h, "Save snapshot and remove"));
     click_contains(&mut harness, "Save snapshot and remove");
     idle(&mut harness);
