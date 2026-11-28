@@ -1,0 +1,165 @@
+//! Interface tests for the Worktrees window: creating a worktree on a new branch, reading each
+//! card's status, locking and unlocking, removing a dirty worktree through its snapshot, and
+//! moving a worktree. They open the window from the repository menu and click through it, then
+//! check the repository Git holds. They use the helpers in `ui_tests`.
+
+use std::path::Path;
+
+use egui_kittest::kittest::Queryable;
+use egui_kittest::Harness;
+
+use crate::app::NiceGitApp;
+use crate::ui_tests::*;
+
+/// Opens the Worktrees window from the repository menu and waits for it to draw.
+fn open_worktrees(harness: &mut Harness<'static, NiceGitApp>, repo: &Path) {
+    repository_menu(harness, &folder_name(repo), "Worktrees…");
+    wait(harness, "the worktree window", |h| h.state().tools.iter().any(|t| t.id() == "worktrees"));
+    settle(harness);
+}
+
+/// Adds a linked worktree on a new branch in a folder beside `parent`, with no changes.
+fn linked_worktree(repo: &Path, parent: &Path, branch: &str) -> std::path::PathBuf {
+    let folder = parent.join(branch);
+    git(repo, &["worktree", "add", "-b", branch, folder.to_str().expect("utf-8 path")]);
+    folder
+}
+
+/// Scrolls the control whose label contains `label` into view, then clicks it. The window's
+/// lower sections sit below its default height, so their controls need scrolling to.
+fn click_contains(harness: &mut Harness<'static, NiceGitApp>, label: &str) {
+    harness.get_by_label_contains(label).scroll_to_me();
+    harness.run_steps(3);
+    harness.get_by_label_contains(label).click();
+}
+
+/// Like `click_contains`, for a control whose label is exactly `label`.
+fn click_exact(harness: &mut Harness<'static, NiceGitApp>, label: &str) {
+    harness.get_by_label(label).scroll_to_me();
+    harness.run_steps(3);
+    harness.get_by_label(label).click();
+}
+
+/// Opens the More menu of the last card (the main worktree is listed first), then clicks `item`.
+fn more_item(harness: &mut Harness<'static, NiceGitApp>, item: &str) {
+    harness.get_all_by_label_contains("More").last().expect("the more menu").scroll_to_me();
+    harness.run_steps(3);
+    harness.get_all_by_label_contains("More").last().expect("the more menu").click();
+    settle(harness);
+    click_contains(harness, item);
+    settle(harness);
+}
+
+#[test]
+fn create_a_worktree_on_a_new_branch_from_the_interface() {
+    let repo = repository();
+    let parent = temp_dir();
+    let mut harness = open(repo.path());
+    loaded(&mut harness);
+    open_worktrees(&mut harness, repo.path());
+
+    click_exact(&mut harness, "New branch");
+    settle(&mut harness);
+    type_into(&mut harness, "Branch name", "fresh-line");
+    replace_text(&mut harness, "Parent folder", &parent.path().display().to_string());
+    settle(&mut harness);
+    click_contains(&mut harness, "Create worktree");
+    idle(&mut harness);
+
+    let created = parent.path().join("fresh-line");
+    assert!(created.is_dir(), "the worktree folder was created");
+    assert!(git(repo.path(), &["worktree", "list"]).contains("[fresh-line]"), "the worktree is listed");
+    assert!(!git(repo.path(), &["branch", "--list", "fresh-line"]).is_empty(), "the new branch exists");
+    assert!(harness.state().notice.as_ref().is_some_and(|n| n.text.starts_with("Created a worktree for fresh-line")));
+}
+
+#[test]
+fn the_worktree_card_shows_its_live_status() {
+    let repo = repository();
+    let parent = temp_dir();
+    let linked = linked_worktree(repo.path(), parent.path(), "linked-work");
+    std::fs::write(linked.join("scratch.txt"), "draft\n").unwrap();
+    let mut harness = open(repo.path());
+    loaded(&mut harness);
+    open_worktrees(&mut harness, repo.path());
+
+    wait(&mut harness, "the status to be read", |h| h.query_all_by_label_contains("1 untracked").next().is_some());
+    assert!(harness.query_all_by_label_contains("linked-work").next().is_some(), "the branch is shown on its card");
+}
+
+#[test]
+fn lock_a_worktree_with_a_reason_then_unlock_it() {
+    let repo = repository();
+    let parent = temp_dir();
+    linked_worktree(repo.path(), parent.path(), "parked-work");
+    let mut harness = open(repo.path());
+    loaded(&mut harness);
+    open_worktrees(&mut harness, repo.path());
+    wait(&mut harness, "the status to be read", |h| h.query_all_by_label_contains("Clean").next().is_some());
+
+    more_item(&mut harness, "Lock…");
+    type_into(&mut harness, "Why it is locked (optional)", "parked for review");
+    settle(&mut harness);
+    click_exact(&mut harness, "Lock");
+    idle(&mut harness);
+    assert!(git(repo.path(), &["worktree", "list", "--porcelain"]).contains("locked parked for review"), "the worktree is locked");
+    assert!(harness.state().notice.as_ref().is_some_and(|n| n.text == "Locked the worktree."));
+
+    more_item(&mut harness, "Unlock");
+    idle(&mut harness);
+    // The folder name itself contains "locked" in the path, so look for the attribute line only.
+    let listing = git(repo.path(), &["worktree", "list", "--porcelain"]);
+    assert!(!listing.lines().any(|line| line == "locked" || line.starts_with("locked ")), "the worktree is unlocked: {listing}");
+    assert!(harness.state().notice.as_ref().is_some_and(|n| n.text == "Unlocked the worktree."));
+}
+
+#[test]
+fn removing_a_dirty_worktree_saves_a_snapshot_first() {
+    let repo = repository();
+    let parent = temp_dir();
+    let linked = linked_worktree(repo.path(), parent.path(), "dirty-work");
+    std::fs::write(linked.join("draft.txt"), "unsaved\n").unwrap();
+    let mut harness = open(repo.path());
+    loaded(&mut harness);
+    open_worktrees(&mut harness, repo.path());
+    wait(&mut harness, "the status to be read", |h| h.query_all_by_label_contains("1 untracked").next().is_some());
+
+    let remove = format!("{}  Remove", egui_phosphor::regular::TRASH);
+    harness.get_all_by_label(&remove).last().expect("remove button").scroll_to_me();
+    harness.run_steps(3);
+    harness.get_all_by_label(&remove).last().expect("remove button").click();
+    settle(&mut harness);
+    wait(&mut harness, "the snapshot button to be enabled", |h| enabled(h, "Save snapshot and remove"));
+    click_contains(&mut harness, "Save snapshot and remove");
+    idle(&mut harness);
+
+    assert!(!linked.exists(), "the worktree folder is gone");
+    assert!(!git(repo.path(), &["for-each-ref", "refs/nicegit/snapshots"]).is_empty(), "the files were saved as a snapshot");
+    assert!(harness.state().notice.as_ref().is_some_and(|n| n.text.contains("saved its files as a snapshot")));
+}
+
+#[test]
+fn move_a_worktree_to_a_new_parent_folder() {
+    let repo = repository();
+    let parent = temp_dir();
+    let destination_parent = temp_dir();
+    let linked = linked_worktree(repo.path(), parent.path(), "moving-work");
+    let mut harness = open(repo.path());
+    loaded(&mut harness);
+    open_worktrees(&mut harness, repo.path());
+    wait(&mut harness, "the status to be read", |h| h.query_all_by_label_contains("Clean").next().is_some());
+
+    more_item(&mut harness, "Move…");
+    type_into(&mut harness, "New parent folder", &destination_parent.path().display().to_string());
+    replace_text(&mut harness, "New folder name", "relocated");
+    settle(&mut harness);
+    click_exact(&mut harness, "Move");
+    idle(&mut harness);
+
+    let moved = destination_parent.path().join("relocated");
+    assert!(!linked.exists(), "the old folder is gone");
+    assert!(moved.is_dir(), "the worktree is in its new folder");
+    let listing = git(repo.path(), &["worktree", "list", "--porcelain"]);
+    let moved_canonical = moved.canonicalize().expect("the new folder exists");
+    assert!(listing.contains(&moved_canonical.display().to_string()), "Git lists the new folder: {listing}");
+}

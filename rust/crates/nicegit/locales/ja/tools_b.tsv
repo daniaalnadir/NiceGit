@@ -322,7 +322,6 @@ Split {hash}	{hash} を分割
 Split {hash} into two commits.	{hash} を 2 つのコミットに分割しました。
 No worktrees were listed for this repository.	このリポジトリのワークツリーは一覧に表示されませんでした。
 Remove worktree {path}	ワークツリー {path} を削除
-Removed the worktree. Its branch was kept.	ワークツリーを削除しました。そのブランチは残しています。
 A worktree folder no longer exists on disk. Forget it to remove it from Git's list.	ワークツリーのフォルダーがディスク上に存在しません。Git の一覧から削除するには「忘れる」を実行してください。
 {count} worktree folders no longer exist on disk. Forget them to remove them from Git's list.	{count} 個のワークツリーのフォルダーがディスク上に存在しません。Git の一覧から削除するには「忘れる」を実行してください。
 Forgot the missing worktrees.	見つからないワークツリーを忘れました。
@@ -350,7 +349,6 @@ Locked	ロック済み
 Missing	見つかりません
 Bare repository	ベアリポジトリ
 Detached HEAD	HEAD がデタッチされています
-A locked worktree must be unlocked in a terminal before it can be removed	ロックされたワークツリーは、削除する前にターミナルでロックを解除する必要があります
 The main worktree and the checkout open here cannot be removed	メインのワークツリーとここで開いているチェックアウトは削除できません
 Remove this worktree and its folder	このワークツリーとそのフォルダーを削除
 Remove this worktree and its folder? Git refuses if the folder has uncommitted or untracked files. The branch is kept.	このワークツリーとそのフォルダーを削除しますか？フォルダーに未コミットまたは未追跡のファイルがあると Git は削除を拒否します。ブランチは残ります。

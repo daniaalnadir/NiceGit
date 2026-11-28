@@ -1,0 +1,46 @@
+A commit ID or branch	提交 ID 或分支
+A locked worktree must be unlocked before it can be removed	已锁定的工作树需先解锁才能删除
+Also delete the branch {name} if it is merged	若已合并，也删除分支 {name}
+Checking the worktree	正在检查工作树
+Choose a commit	选择提交
+Choose where the worktree moves to	选择工作树的新位置
+Clean	干净
+Could not read the worktrees: {error}	无法读取工作树：{error}
+Create a detached worktree	创建分离的工作树
+Created a detached worktree at {path}.	已在 {path} 创建分离的工作树。
+Current HEAD ({short})	当前 HEAD（{short}）
+Deleted the branch {name}.	已删除分支 {name}。
+Detached	分离
+Detached at a commit	分离到提交
+Existing branch	现有分支
+Its branch was kept.	其分支已保留。
+Just now	刚刚
+Lock	锁定
+Lock the worktree	锁定工作树
+Locked the worktree.	已锁定工作树。
+Lock…	锁定…
+Move	移动
+Move the worktree	移动工作树
+Moved the worktree to {path}.	已将工作树移动到 {path}。
+Moves to {path}	将移动到 {path}
+Move…	移动…
+New folder name	新文件夹名称
+New parent folder	新的父文件夹
+Reading the worktree	正在读取工作树
+Removed the worktree and saved its files as a snapshot.	已删除工作树，并将其文件保存为快照。
+Removed the worktree.	已删除工作树。
+Repair links	修复链接
+Repair worktree links	修复工作树链接
+Repaired the worktree links.	已修复工作树链接。
+Save snapshot and remove	保存快照并删除
+The branch {name} was kept: {error}.	分支 {name} 已保留：{error}。
+Unlock the worktree	解锁工作树
+Unlocked the worktree.	已解锁工作树。
+Up to date	已是最新
+Why it is locked (optional)	锁定原因（可选）
+{count} changed	{count} 个已更改
+{count} conflicted	{count} 个冲突
+{count} staged	{count} 个已暂存
+{count} untracked	{count} 个未跟踪
+This worktree has {count} uncommitted or untracked files. NiceGit saves a snapshot of them first (find it under Repository, Snapshots), then deletes the folder. Ignored files and files over the snapshot size limit are deleted without a copy.	此工作树有 {count} 个未提交或未跟踪的文件。NiceGit 会先为它们保存快照（可在“仓库”、“快照”中找到），然后删除文件夹。被忽略的文件以及超过快照大小上限的文件会直接删除，不保留副本。
+Remove this worktree and its folder, then delete the branch {name} if it is merged? Git refuses if the folder has uncommitted or untracked files.	删除此工作树及其文件夹，并在分支 {name} 已合并时将其删除？如果文件夹中有未提交或未跟踪的文件，Git 会拒绝。

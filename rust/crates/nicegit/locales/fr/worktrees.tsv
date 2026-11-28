@@ -1,0 +1,46 @@
+A commit ID or branch	Un identifiant de commit ou une branche
+A locked worktree must be unlocked before it can be removed	Un worktree verrouillé doit être déverrouillé avant d'être supprimé
+Also delete the branch {name} if it is merged	Supprimer aussi la branche {name} si elle est fusionnée
+Checking the worktree	Vérification du worktree
+Choose a commit	Choisir un commit
+Choose where the worktree moves to	Choisissez où déplacer le worktree
+Clean	Propre
+Could not read the worktrees: {error}	Impossible de lire les worktrees : {error}
+Create a detached worktree	Créer un worktree détaché
+Created a detached worktree at {path}.	Worktree détaché créé à {path}.
+Current HEAD ({short})	HEAD actuel ({short})
+Deleted the branch {name}.	Branche {name} supprimée.
+Detached	Détaché
+Detached at a commit	Détaché sur un commit
+Existing branch	Branche existante
+Its branch was kept.	Sa branche a été conservée.
+Just now	À l'instant
+Lock	Verrouiller
+Lock the worktree	Verrouiller le worktree
+Locked the worktree.	Worktree verrouillé.
+Lock…	Verrouiller…
+Move	Déplacer
+Move the worktree	Déplacer le worktree
+Moved the worktree to {path}.	Worktree déplacé vers {path}.
+Moves to {path}	Sera déplacé vers {path}
+Move…	Déplacer…
+New folder name	Nouveau nom de dossier
+New parent folder	Nouveau dossier parent
+Reading the worktree	Lecture du worktree
+Removed the worktree and saved its files as a snapshot.	Worktree supprimé et fichiers enregistrés dans un instantané.
+Removed the worktree.	Worktree supprimé.
+Repair links	Réparer les liens
+Repair worktree links	Réparer les liens des worktrees
+Repaired the worktree links.	Liens des worktrees réparés.
+Save snapshot and remove	Enregistrer l'instantané et supprimer
+The branch {name} was kept: {error}.	La branche {name} a été conservée : {error}.
+Unlock the worktree	Déverrouiller le worktree
+Unlocked the worktree.	Worktree déverrouillé.
+Up to date	À jour
+Why it is locked (optional)	Raison du verrouillage (facultatif)
+{count} changed	{count} modifié(s)
+{count} conflicted	{count} en conflit
+{count} staged	{count} indexé(s)
+{count} untracked	{count} non suivi(s)
+This worktree has {count} uncommitted or untracked files. NiceGit saves a snapshot of them first (find it under Repository, Snapshots), then deletes the folder. Ignored files and files over the snapshot size limit are deleted without a copy.	Ce worktree contient {count} fichier(s) non validé(s) ou non suivi(s). NiceGit enregistre d'abord un instantané de ces fichiers (à retrouver sous Dépôt, Instantanés), puis supprime le dossier. Les fichiers ignorés et ceux qui dépassent la taille limite des instantanés sont supprimés sans copie.
+Remove this worktree and its folder, then delete the branch {name} if it is merged? Git refuses if the folder has uncommitted or untracked files.	Supprimer ce worktree et son dossier, puis supprimer la branche {name} si elle est fusionnée ? Git refuse si le dossier contient des fichiers non validés ou non suivis.

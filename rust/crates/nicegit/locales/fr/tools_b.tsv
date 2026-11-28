@@ -322,7 +322,6 @@ Split {hash}	Diviser {hash}
 Split {hash} into two commits.	{hash} divisé en deux commits.
 No worktrees were listed for this repository.	Aucun worktree n'est listé pour ce dépôt.
 Remove worktree {path}	Supprimer le worktree {path}
-Removed the worktree. Its branch was kept.	Le worktree a été supprimé. Sa branche a été conservée.
 A worktree folder no longer exists on disk. Forget it to remove it from Git's list.	Un dossier de worktree n'existe plus sur le disque. Oubliez-le pour le retirer de la liste de Git.
 {count} worktree folders no longer exist on disk. Forget them to remove them from Git's list.	{count} dossiers de worktree n'existent plus sur le disque. Oubliez-les pour les retirer de la liste de Git.
 Forgot the missing worktrees.	Les worktrees manquants ont été oubliés.
@@ -350,7 +349,6 @@ Locked	Verrouillé
 Missing	Manquant
 Bare repository	Dépôt nu
 Detached HEAD	HEAD détaché
-A locked worktree must be unlocked in a terminal before it can be removed	Un worktree verrouillé doit être déverrouillé dans un terminal avant d'être supprimé
 The main worktree and the checkout open here cannot be removed	Le worktree principal et la copie ouverte ici ne peuvent pas être supprimés
 Remove this worktree and its folder	Supprimer ce worktree et son dossier
 Remove this worktree and its folder? Git refuses if the folder has uncommitted or untracked files. The branch is kept.	Supprimer ce worktree et son dossier ? Git refuse si le dossier contient des fichiers non commités ou non suivis. La branche est conservée.

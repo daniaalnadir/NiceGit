@@ -322,7 +322,6 @@ Split {hash}	拆分 {hash}
 Split {hash} into two commits.	已将 {hash} 拆分为两个提交。
 No worktrees were listed for this repository.	没有列出此仓库的工作树。
 Remove worktree {path}	删除工作树 {path}
-Removed the worktree. Its branch was kept.	已删除工作树，其分支已保留。
 A worktree folder no longer exists on disk. Forget it to remove it from Git's list.	有一个工作树文件夹在磁盘上已不存在。忘记它即可将其从 Git 列表中移除。
 {count} worktree folders no longer exist on disk. Forget them to remove them from Git's list.	{count} 个工作树文件夹在磁盘上已不存在。忘记它们即可将其从 Git 列表中移除。
 Forgot the missing worktrees.	已忘记缺失的工作树。
@@ -350,7 +349,6 @@ Locked	已锁定
 Missing	缺失
 Bare repository	裸仓库
 Detached HEAD	分离的 HEAD
-A locked worktree must be unlocked in a terminal before it can be removed	已锁定的工作树需要先在终端中解锁才能删除
 The main worktree and the checkout open here cannot be removed	无法删除主工作树和此处打开的检出
 Remove this worktree and its folder	删除此工作树及其文件夹
 Remove this worktree and its folder? Git refuses if the folder has uncommitted or untracked files. The branch is kept.	删除此工作树及其文件夹？如果文件夹中有未提交或未跟踪的文件，Git 会拒绝删除。分支会保留。

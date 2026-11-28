@@ -1,0 +1,46 @@
+A commit ID or branch	Un ID de commit o una rama
+A locked worktree must be unlocked before it can be removed	Un worktree bloqueado debe desbloquearse antes de eliminarlo
+Also delete the branch {name} if it is merged	Eliminar también la rama {name} si está fusionada
+Checking the worktree	Comprobando el worktree
+Choose a commit	Elegir un commit
+Choose where the worktree moves to	Elige adónde mover el worktree
+Clean	Limpio
+Could not read the worktrees: {error}	No se pudieron leer los worktrees: {error}
+Create a detached worktree	Crear un worktree desvinculado
+Created a detached worktree at {path}.	Worktree desvinculado creado en {path}.
+Current HEAD ({short})	HEAD actual ({short})
+Deleted the branch {name}.	Se eliminó la rama {name}.
+Detached	Desvinculado
+Detached at a commit	Desvinculado en un commit
+Existing branch	Rama existente
+Its branch was kept.	Su rama se conservó.
+Just now	Justo ahora
+Lock	Bloquear
+Lock the worktree	Bloquear el worktree
+Locked the worktree.	Worktree bloqueado.
+Lock…	Bloquear…
+Move	Mover
+Move the worktree	Mover el worktree
+Moved the worktree to {path}.	Worktree movido a {path}.
+Moves to {path}	Se moverá a {path}
+Move…	Mover…
+New folder name	Nuevo nombre de carpeta
+New parent folder	Nueva carpeta superior
+Reading the worktree	Leyendo el worktree
+Removed the worktree and saved its files as a snapshot.	Worktree eliminado y archivos guardados en una instantánea.
+Removed the worktree.	Worktree eliminado.
+Repair links	Reparar enlaces
+Repair worktree links	Reparar los enlaces de los worktrees
+Repaired the worktree links.	Enlaces de los worktrees reparados.
+Save snapshot and remove	Guardar instantánea y eliminar
+The branch {name} was kept: {error}.	La rama {name} se conservó: {error}.
+Unlock the worktree	Desbloquear el worktree
+Unlocked the worktree.	Worktree desbloqueado.
+Up to date	Al día
+Why it is locked (optional)	Motivo del bloqueo (opcional)
+{count} changed	{count} modificado(s)
+{count} conflicted	{count} en conflicto
+{count} staged	{count} preparado(s)
+{count} untracked	{count} sin seguimiento
+This worktree has {count} uncommitted or untracked files. NiceGit saves a snapshot of them first (find it under Repository, Snapshots), then deletes the folder. Ignored files and files over the snapshot size limit are deleted without a copy.	Este worktree tiene {count} archivo(s) sin confirmar o sin seguimiento. NiceGit guarda antes una instantánea de ellos (encontrarla en Repository, Snapshots) y luego elimina la carpeta. Los archivos ignorados y los que superan el límite de tamaño de la instantánea se eliminan sin copia.
+Remove this worktree and its folder, then delete the branch {name} if it is merged? Git refuses if the folder has uncommitted or untracked files.	¿Eliminar este worktree y su carpeta, y después eliminar la rama {name} si está fusionada? Git lo rechaza si la carpeta tiene archivos sin confirmar o sin seguimiento.
