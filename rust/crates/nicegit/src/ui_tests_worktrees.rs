@@ -41,11 +41,19 @@ fn click_exact(harness: &mut Harness<'static, NiceGitApp>, label: &str) {
 }
 
 /// Opens the More menu of the last card (the main worktree is listed first), then clicks `item`.
+/// The button is matched by its exact label, and the click is retried until the menu shows: on
+/// a slower machine the card can still be settling into place after scrolling.
 fn more_item(harness: &mut Harness<'static, NiceGitApp>, item: &str) {
-    harness.get_all_by_label_contains("More").last().expect("the more menu").scroll_to_me();
-    harness.run_steps(3);
-    harness.get_all_by_label_contains("More").last().expect("the more menu").click();
-    settle(harness);
+    let more = format!("{}  More", egui_phosphor::regular::DOTS_THREE);
+    for _ in 0..5 {
+        harness.get_all_by_label(&more).last().expect("the more menu").scroll_to_me();
+        settle(harness);
+        harness.get_all_by_label(&more).last().expect("the more menu").click();
+        settle(harness);
+        if harness.query_all_by_label_contains(item).next().is_some() {
+            break;
+        }
+    }
     click_contains(harness, item);
     settle(harness);
 }
