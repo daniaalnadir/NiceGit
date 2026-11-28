@@ -700,6 +700,23 @@ pub(crate) fn type_into(harness: &mut Harness<'static, NiceGitApp>, label: &str,
     harness.step();
 }
 
+/// Replaces the text of the field with this accessible label, for a field that is already filled.
+pub(crate) fn replace_text(harness: &mut Harness<'static, NiceGitApp>, label: &str, text: &str) {
+    note_progress(|| format!("replacing the text of {label}"));
+    let role = egui::accesskit::Role::TextInput;
+    harness.get_by_role_and_label(role, label).focus();
+    harness.step();
+    harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+    harness.step();
+    harness.get_by_role_and_label(role, label).type_text(text);
+    harness.step();
+}
+
+/// Whether a control whose label contains `label` is on screen and enabled.
+pub(crate) fn enabled(harness: &Harness<'static, NiceGitApp>, label: &str) -> bool {
+    harness.query_all_by_label_contains(label).next().is_some_and(|node| !format!("{node:?}").contains("disabled: true"))
+}
+
 /// Opens a Repository menu item from the toolbar's repository picker.
 pub(crate) fn repository_menu(harness: &mut Harness<'static, NiceGitApp>, name: &str, item: &str) {
     let picker = format!("{name} {}", egui_phosphor::regular::CARET_DOWN);
@@ -780,7 +797,10 @@ fn create_and_remove_a_worktree_from_the_interface() {
     harness.get_by_label_contains("Create worktree").click();
     wait(&mut harness, "the worktree window", |h| h.state().tools.iter().any(|t| t.id() == "worktrees"));
     settle(&mut harness);
-    type_into(&mut harness, "Parent folder", &parent.path().display().to_string());
+    // The parent folder is prefilled with a folder beside the repository, so replace it.
+    replace_text(&mut harness, "Parent folder", &parent.path().display().to_string());
+    harness.get_by_label_contains("Create worktree").scroll_to_me();
+    harness.run_steps(3);
     harness.get_by_label_contains("Create worktree").click();
     idle(&mut harness);
     let created = parent.path().join("feature");
@@ -793,6 +813,10 @@ fn create_and_remove_a_worktree_from_the_interface() {
     let remove = format!("{}  Remove", egui_phosphor::regular::TRASH);
     harness.get_all_by_label(&remove).last().expect("remove button").click();
     settle(&mut harness);
+    // The confirmation waits until the worktree's status has been read.
+    wait(&mut harness, "the worktree to be read", |h| enabled(h, "Remove worktree"));
+    harness.get_by_label_contains("Remove worktree").scroll_to_me();
+    harness.run_steps(3);
     harness.get_by_label_contains("Remove worktree").click();
     idle(&mut harness);
     assert!(!git(repo.path(), &["worktree", "list"]).contains("[feature]"));

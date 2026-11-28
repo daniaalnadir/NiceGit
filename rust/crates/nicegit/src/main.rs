@@ -114,6 +114,10 @@ mod ui_tests_updates;
 mod ui_tests_welcome;
 #[cfg(test)]
 mod ui_tests_word_diff;
+#[cfg(test)]
+mod ui_tests_worktrees;
+#[cfg(test)]
+mod ui_tests_worktrees_ui;
 mod updates;
 mod worker;
 

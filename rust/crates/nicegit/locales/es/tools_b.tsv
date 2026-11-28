@@ -322,7 +322,6 @@ Split {hash}	Dividir {hash}
 Split {hash} into two commits.	{hash} dividida en dos confirmaciones.
 No worktrees were listed for this repository.	No se listó ningún worktree para este repositorio.
 Remove worktree {path}	Eliminar el worktree {path}
-Removed the worktree. Its branch was kept.	Se eliminó el worktree. Su rama se conservó.
 A worktree folder no longer exists on disk. Forget it to remove it from Git's list.	Una carpeta de worktree ya no existe en el disco. Olvídala para quitarla de la lista de Git.
 {count} worktree folders no longer exist on disk. Forget them to remove them from Git's list.	{count} carpetas de worktree ya no existen en el disco. Olvídalas para quitarlas de la lista de Git.
 Forgot the missing worktrees.	Se olvidaron los worktrees ausentes.
@@ -350,7 +349,6 @@ Locked	Bloqueado
 Missing	Ausente
 Bare repository	Repositorio desnudo
 Detached HEAD	HEAD separado
-A locked worktree must be unlocked in a terminal before it can be removed	Un worktree bloqueado debe desbloquearse en una terminal antes de eliminarlo
 The main worktree and the checkout open here cannot be removed	El worktree principal y la copia abierta aquí no se pueden eliminar
 Remove this worktree and its folder	Eliminar este worktree y su carpeta
 Remove this worktree and its folder? Git refuses if the folder has uncommitted or untracked files. The branch is kept.	¿Eliminar este worktree y su carpeta? Git lo rechaza si la carpeta tiene archivos sin confirmar o sin rastrear. La rama se conserva.

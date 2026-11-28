@@ -1,0 +1,12 @@
+New worktree from here…	Nouveau worktree à partir d'ici…
+Create worktree here…	Créer un worktree ici…
+Open its worktree	Ouvrir son worktree
+{hash} (detached)	{hash} (détaché)
+Agent: {name}	Agent : {name}
+Locked: {reason}	Verrouillé : {reason}
+New worktree…	Nouveau worktree…
+Worktree	Worktree
+Checked out in worktree {path}	Extrait dans le worktree {path}
+Worktree {path} (detached)	Worktree {path} (détaché)
+Open worktree {name}	Ouvrir le worktree {name}
+Add a linked worktree at HEAD	Ajouter un worktree lié à HEAD

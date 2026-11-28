@@ -1,0 +1,46 @@
+A commit ID or branch	コミットIDまたはブランチ
+A locked worktree must be unlocked before it can be removed	ロックされたワークツリーは、削除する前にロックを解除する必要があります
+Also delete the branch {name} if it is merged	マージ済みの場合はブランチ {name} も削除する
+Checking the worktree	ワークツリーを確認しています
+Choose a commit	コミットを選択
+Choose where the worktree moves to	ワークツリーの移動先を選択
+Clean	変更なし
+Could not read the worktrees: {error}	ワークツリーを読み込めませんでした: {error}
+Create a detached worktree	デタッチされたワークツリーを作成
+Created a detached worktree at {path}.	{path} にデタッチされたワークツリーを作成しました。
+Current HEAD ({short})	現在の HEAD ({short})
+Deleted the branch {name}.	ブランチ {name} を削除しました。
+Detached	デタッチ
+Detached at a commit	コミットでデタッチ
+Existing branch	既存のブランチ
+Its branch was kept.	そのブランチは残しました。
+Just now	たった今
+Lock	ロック
+Lock the worktree	ワークツリーをロック
+Locked the worktree.	ワークツリーをロックしました。
+Lock…	ロック…
+Move	移動
+Move the worktree	ワークツリーを移動
+Moved the worktree to {path}.	ワークツリーを {path} に移動しました。
+Moves to {path}	{path} に移動
+Move…	移動…
+New folder name	新しいフォルダー名
+New parent folder	新しい親フォルダー
+Reading the worktree	ワークツリーを読み込んでいます
+Removed the worktree and saved its files as a snapshot.	ワークツリーを削除し、ファイルをスナップショットとして保存しました。
+Removed the worktree.	ワークツリーを削除しました。
+Repair links	リンクを修復
+Repair worktree links	ワークツリーのリンクを修復
+Repaired the worktree links.	ワークツリーのリンクを修復しました。
+Save snapshot and remove	スナップショットを保存して削除
+The branch {name} was kept: {error}.	ブランチ {name} は残されました: {error}
+Unlock the worktree	ワークツリーのロックを解除
+Unlocked the worktree.	ワークツリーのロックを解除しました。
+Up to date	最新
+Why it is locked (optional)	ロックした理由（任意）
+{count} changed	{count} 件変更
+{count} conflicted	{count} 件の競合
+{count} staged	{count} 件ステージ済み
+{count} untracked	{count} 件未追跡
+This worktree has {count} uncommitted or untracked files. NiceGit saves a snapshot of them first (find it under Repository, Snapshots), then deletes the folder. Ignored files and files over the snapshot size limit are deleted without a copy.	このワークツリーには、コミットされていない、または未追跡のファイルが {count} 件あります。NiceGit は先にそれらのスナップショットを保存し（リポジトリ、スナップショットで確認できます）、その後フォルダーを削除します。無視されたファイルや、スナップショットのサイズ上限を超えるファイルはコピーなしで削除されます。
+Remove this worktree and its folder, then delete the branch {name} if it is merged? Git refuses if the folder has uncommitted or untracked files.	このワークツリーとそのフォルダーを削除し、マージ済みであればブランチ {name} も削除しますか？フォルダーに未コミットまたは未追跡のファイルがある場合、Git は拒否します。

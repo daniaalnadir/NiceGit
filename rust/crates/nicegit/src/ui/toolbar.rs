@@ -1,7 +1,8 @@
 use egui::{RichText, Ui};
 use egui_phosphor::regular as icon;
 use nicegit_core::settings::IdentityProfile;
-use nicegit_core::PullStrategy;
+use nicegit_core::{PullStrategy, Snapshot};
+use std::path::PathBuf;
 
 use crate::app::{HistoryEntry, NiceGitApp};
 use crate::i18n::{tr, tr_count, tr_fmt};
@@ -233,6 +234,11 @@ fn group_rule(ui: &mut Ui) {
 }
 
 /// A labelled picker: a small caption above an accent-coloured value with a chevron.
+/// Whether a worktree's path is the checkout shown, comparing canonical paths when both exist.
+fn same_worktree(path: &str, root: &str) -> bool {
+    path == root || matches!((std::fs::canonicalize(path), std::fs::canonicalize(root)), (Ok(a), Ok(b)) if a == b)
+}
+
 fn picker(ui: &mut Ui, caption: &str, value: &str, add: impl FnOnce(&mut Ui)) {
     let c = theme::of(ui);
     ui.vertical(|ui| {
@@ -395,6 +401,13 @@ impl NiceGitApp {
             picker(ui, tr("Repository"), &name, |ui| self.repository_menu(ui));
             ui.add_space(8.0);
             picker(ui, tr("Branch"), &snapshot.current_branch, |ui| self.branch_menu_list(ui));
+            // The worktree picker, when there is another worktree to switch to.
+            if snapshot.worktrees.len() > 1 {
+                ui.add_space(8.0);
+                let current = snapshot.worktrees.iter().find(|w| same_worktree(&w.path, &snapshot.root_path));
+                let folder = current.map_or_else(|| name.clone(), |w| w.folder_name());
+                picker(ui, tr("Worktree"), &folder, |ui| self.worktree_menu(ui, &snapshot));
+            }
             ui.add_space(10.0);
 
             // Labelled buttons when they all fit, icons alone when not, and a More menu for
@@ -535,6 +548,53 @@ impl NiceGitApp {
     }
 
     /// The Repository menu: opening repositories and every repository tool.
+    /// The worktrees of the repository, to switch between, and the ways to add one.
+    fn worktree_menu(&mut self, ui: &mut Ui, snapshot: &Snapshot) {
+        let c = theme::of(ui);
+        ui.set_min_width(240.0);
+        let idle = self.idle();
+        for worktree in snapshot.worktrees.iter().filter(|w| !w.is_bare) {
+            let current = same_worktree(&worktree.path, &snapshot.root_path);
+            let glyph = if current {
+                icon::CHECK
+            } else if worktree.agent().is_some() {
+                icon::ROBOT
+            } else {
+                icon::FOLDER
+            };
+            let detail = if worktree.is_prunable {
+                tr("missing").to_string()
+            } else {
+                match (&worktree.branch, worktree.is_detached) {
+                    (Some(branch), false) => branch.clone(),
+                    _ => tr("Detached HEAD").to_string(),
+                }
+            };
+            ui.horizontal(|ui| {
+                let enabled = !current && idle && !worktree.is_prunable;
+                if ui.add_enabled(enabled, egui::Button::new(format!("{glyph}  {}", worktree.folder_name())).frame(false)).clicked() {
+                    ui.close();
+                    self.open(PathBuf::from(&worktree.path));
+                }
+                ui.label(RichText::new(detail).small().color(c.muted));
+            });
+        }
+        ui.separator();
+        if ui
+            .add_enabled(idle && snapshot.head_hash.is_some(), egui::Button::new(format!("{}  {}", icon::PLUS, tr("New worktree…"))))
+            .clicked()
+        {
+            ui.close();
+            if let Some(head) = snapshot.head_hash.clone() {
+                self.open_tool(Box::new(tools::worktrees::WorktreesWindow::for_new_branch(head, "HEAD".into())));
+            }
+        }
+        if ui.button(format!("{}  {}", icon::GEAR, tr("Manage worktrees…"))).clicked() {
+            ui.close();
+            self.open_tool(Box::new(tools::worktrees::WorktreesWindow::new()));
+        }
+    }
+
     pub fn repository_menu(&mut self, ui: &mut Ui) {
         ui.set_min_width(240.0);
         let has_repo = self.snapshot().is_some();

@@ -27,6 +27,7 @@ pub mod tips;
 pub mod toolbar;
 pub mod updates;
 pub mod workspaces;
+pub mod worktree_status;
 
 use egui::{Key, KeyboardShortcut, Modifiers, RichText};
 use egui_phosphor::regular as icon;

@@ -15,6 +15,7 @@ use crate::tools::{self, widgets, Task};
 use crate::ui::branch_checks::{check_for, show_dot, DOT_SPACE};
 use crate::ui::dialogs::{Dialog, InputKind, Pending};
 use crate::ui::history_columns::{self, Column};
+use crate::ui::worktree_status::OtherCheckouts;
 
 const ROW_HEIGHT: f32 = 34.0;
 
@@ -73,12 +74,16 @@ enum LabelKind {
     /// A local branch shown together with the remote branch it tracks, when both point here.
     Both,
     Tag,
+    /// A detached HEAD checked out in another worktree, named by that worktree's folder.
+    Worktree,
 }
 
 struct Label {
     text: String,
     kind: LabelKind,
     branch: Option<Branch>,
+    /// The path of the other worktree that has this label's branch or detached HEAD checked out.
+    checked_out: Option<String>,
 }
 
 /// Which kinds of label the graph draws. Hiding a kind leaves the pairing of local branches with
@@ -92,7 +97,7 @@ struct LabelShow {
 /// The branch and tag labels for a commit. A local branch and its upstream on the same commit
 /// share one label; the pairing compares full ref names, since display names are ambiguous.
 /// A hidden branch has no label, even where a shown branch reaches its commit.
-fn labels(commit: &Commit, snapshot: &Snapshot, hidden: &[String], show: LabelShow) -> Vec<Label> {
+fn labels(commit: &Commit, snapshot: &Snapshot, hidden: &[String], show: LabelShow, others: &OtherCheckouts) -> Vec<Label> {
     let shown = |branch: &&Branch| hidden.is_empty() || !hidden.contains(&branch.full_ref());
     let locals: HashMap<&str, &Branch> =
         snapshot.branches.iter().filter(|b| !b.is_remote).filter(shown).map(|b| (b.name.as_str(), b)).collect();
@@ -104,7 +109,7 @@ fn labels(commit: &Commit, snapshot: &Snapshot, hidden: &[String], show: LabelSh
     for reference in &commit.refs {
         if let Some(tag) = reference.strip_prefix("tag: ") {
             if show.tags {
-                out.push(Label { text: tag.to_string(), kind: LabelKind::Tag, branch: None });
+                out.push(Label { text: tag.to_string(), kind: LabelKind::Tag, branch: None, checked_out: None });
             }
         } else if let Some(name) = reference.strip_prefix("HEAD -> ") {
             let branch = locals.get(name).map(|b| (*b).clone());
@@ -116,10 +121,15 @@ fn labels(commit: &Commit, snapshot: &Snapshot, hidden: &[String], show: LabelSh
             }
             out.insert(
                 0,
-                Label { text: name.to_string(), kind: if upstream_here.is_some() { LabelKind::Both } else { LabelKind::Head }, branch },
+                Label {
+                    text: name.to_string(),
+                    kind: if upstream_here.is_some() { LabelKind::Both } else { LabelKind::Head },
+                    branch,
+                    checked_out: None,
+                },
             );
         } else if reference == "HEAD" {
-            out.insert(0, Label { text: "HEAD".into(), kind: LabelKind::Head, branch: None });
+            out.insert(0, Label { text: "HEAD".into(), kind: LabelKind::Head, branch: None, checked_out: None });
         } else if let Some(local) = locals.get(reference.as_str()) {
             let upstream_here = local.upstream.clone().and_then(|upstream| {
                 remotes.values().find(|r| format!("refs/{}", r.name) == upstream && r.tip == commit.hash).map(|r| r.display_name())
@@ -131,13 +141,23 @@ fn labels(commit: &Commit, snapshot: &Snapshot, hidden: &[String], show: LabelSh
                 text: reference.clone(),
                 kind: if upstream_here.is_some() { LabelKind::Both } else { LabelKind::Local },
                 branch: Some((*local).clone()),
+                checked_out: others.branches.get(&local.name).cloned(),
             });
         } else if let Some(remote) = remotes.get(reference.as_str()) {
             if show.remote {
-                remote_labels.push(Label { text: reference.clone(), kind: LabelKind::Remote, branch: Some((*remote).clone()) });
+                remote_labels.push(Label {
+                    text: reference.clone(),
+                    kind: LabelKind::Remote,
+                    branch: Some((*remote).clone()),
+                    checked_out: None,
+                });
             }
         }
         // Anything else, such as a remote's symbolic HEAD, is not shown.
+    }
+    // A detached HEAD in another worktree names that worktree, since no branch does.
+    if let Some((folder, path)) = others.detached.get(&commit.hash) {
+        out.push(Label { text: folder.clone(), kind: LabelKind::Worktree, branch: None, checked_out: Some(path.clone()) });
     }
     out.extend(remote_labels.into_iter().filter(|l| !paired.contains(&l.text)));
     out
@@ -181,14 +201,17 @@ fn label_icons(label: &Label) -> (String, String) {
     let lead = |glyph: &str| format!("{glyph} ");
     // A thin space keeps the laptop and cloud apart without spreading the label.
     let place = |glyphs: &[&str]| format!(" {}", glyphs.join("\u{2009}"));
+    let other_lead = if label.checked_out.is_some() { lead(icon::FOLDERS) } else { String::new() };
     match label.kind {
         // The checked-out branch; a detached HEAD has no branch, so no place.
         LabelKind::Head if label.branch.is_some() => (lead(icon::CHECK), place(&[icon::LAPTOP])),
         LabelKind::Head => (lead(icon::CHECK), String::new()),
-        LabelKind::Local => (String::new(), place(&[icon::LAPTOP])),
+        // A branch checked out in another worktree leads with the folder that holds it.
+        LabelKind::Local => (other_lead, place(&[icon::LAPTOP])),
         LabelKind::Remote => (String::new(), place(&[icon::CLOUD])),
-        LabelKind::Both => (String::new(), place(&[icon::LAPTOP, icon::CLOUD])),
+        LabelKind::Both => (other_lead, place(&[icon::LAPTOP, icon::CLOUD])),
         LabelKind::Tag => (lead(icon::TAG), String::new()),
+        LabelKind::Worktree => (lead(icon::FOLDERS), String::new()),
     }
 }
 
@@ -204,6 +227,8 @@ impl NiceGitApp {
         let c = theme::of(ui);
         let filter = repo.commit_filter.trim().to_lowercase();
         let marked = repo.marked.clone();
+        // Where other worktrees have branches checked out, read once for the whole list.
+        let others = OtherCheckouts::of(&snapshot);
         let total_commits = snapshot.commits.len();
 
         // A scope change is applied after the frame, once nothing borrows the repository.
@@ -575,7 +600,9 @@ impl NiceGitApp {
                     continue;
                 };
                 match entry {
-                    Entry::Commit(index) => self.history_row(ui, *index, &snapshot, graph_width, background, filter.is_empty(), &marked),
+                    Entry::Commit(index) => {
+                        self.history_row(ui, *index, &snapshot, &others, graph_width, background, filter.is_empty(), &marked)
+                    }
                     Entry::Stash(row) => self.stash_row(ui, row, &snapshot, graph_width, background),
                 }
             }
@@ -599,6 +626,7 @@ impl NiceGitApp {
         ui: &mut Ui,
         index: usize,
         snapshot: &Snapshot,
+        others: &OtherCheckouts,
         graph_width: f32,
         background: Color32,
         draw_graph: bool,
@@ -719,12 +747,13 @@ impl NiceGitApp {
 
         // Branch and tag labels, joined to the node by a line in the lane colour.
         let show = LabelShow { remote: self.settings.show_remote_labels, tags: self.settings.show_tag_labels };
-        let all_labels = labels(&commit, snapshot, &hidden, show);
+        let all_labels = labels(&commit, snapshot, &hidden, show, others);
         // The open requests' checks: a label of a branch with one takes a dot before its name.
         let requests = self.shown_requests();
         let mut check_dots = Vec::new();
-        let mut branch_pills: Vec<(egui::Rect, Branch)> = Vec::new();
+        let mut branch_pills: Vec<(egui::Rect, Branch, Option<String>)> = Vec::new();
         let mut tag_pills: Vec<(egui::Rect, String)> = Vec::new();
+        let mut worktree_pills: Vec<(egui::Rect, String)> = Vec::new();
         if let (false, Some(refs)) = (all_labels.is_empty(), layout.get(Column::Refs)) {
             let painter = painter.with_clip_rect(cell(refs));
             let mut x = refs.min + 10.0;
@@ -774,9 +803,17 @@ impl NiceGitApp {
                 if let Some(check) = check {
                     check_dots.push((egui::pos2(pill.left() + 6.0 + DOT_SPACE / 2.0, y), check, i));
                 }
+                let tooltip = label.checked_out.as_ref().map(|path| {
+                    let name = label.branch.as_ref().map_or_else(|| label.text.clone(), |b| b.display_name());
+                    format!("{name}\n{}", tr_fmt!("Checked out in worktree {path}", path = path))
+                });
                 match label.branch.as_ref() {
-                    Some(branch) => branch_pills.push((pill, branch.clone())),
+                    Some(branch) => branch_pills.push((pill, branch.clone(), tooltip)),
                     None if label.kind == LabelKind::Tag => tag_pills.push((pill, label.text.clone())),
+                    None if label.kind == LabelKind::Worktree => {
+                        let path = label.checked_out.clone().unwrap_or_default();
+                        worktree_pills.push((pill, tr_fmt!("Worktree {path} (detached)", path = path)));
+                    }
                     None => {}
                 }
                 last_right = pill.right();
@@ -822,12 +859,12 @@ impl NiceGitApp {
         // A label takes the pointer over the row, so a click on it selects the commit as a click
         // on the row does, and its right-click opens the branch's menu rather than the commit's.
         let mut label_clicked = false;
-        for (index, (pill, branch)) in branch_pills.into_iter().enumerate() {
+        for (index, (pill, branch, tooltip)) in branch_pills.into_iter().enumerate() {
             let label = ui.interact(pill, ui.scope_id().with(("label", &commit.hash, index)), Sense::click_and_drag());
             let name = tr_fmt!("Branch label {name}", name = branch.display_name());
             label.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &name));
             label_clicked |= label.clicked();
-            let label = label.on_hover_text(branch.display_name());
+            let label = label.on_hover_text(tooltip.unwrap_or_else(|| branch.display_name()));
             // Drag a branch label onto the current commit to merge it in or rebase onto it.
             if !branch.is_current && branch.name != commit.hash {
                 label.dnd_set_drag_payload(branch.clone());
@@ -850,6 +887,10 @@ impl NiceGitApp {
             }
         }
         // Tag labels are named for screen readers and tests; hovering passes through to the row.
+        for (index, (pill, tooltip)) in worktree_pills.into_iter().enumerate() {
+            let worktree = ui.interact(pill, ui.scope_id().with(("worktree", &commit.hash, index)), Sense::hover());
+            worktree.on_hover_text(tooltip);
+        }
         for (index, (pill, name)) in tag_pills.into_iter().enumerate() {
             let tag = ui.interact(pill, ui.scope_id().with(("tag", &commit.hash, index)), Sense::hover());
             tag.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, tr_fmt!("Tag {name}", name = name)));
@@ -1077,6 +1118,10 @@ impl NiceGitApp {
                 ui.close();
                 self.checkout(branch.clone());
             }
+        }
+        if ui.add_enabled(idle, egui::Button::new(format!("{}  {}", icon::FOLDERS, tr("Create worktree here…")))).clicked() {
+            ui.close();
+            self.open_tool(Box::new(tools::worktrees::WorktreesWindow::for_new_branch(commit.hash.clone(), commit.short_hash.clone())));
         }
         if ui.add_enabled(idle, egui::Button::new(format!("{}  {}", icon::GIT_BRANCH, tr("Create branch here…")))).clicked() {
             ui.close();
@@ -1522,6 +1567,58 @@ fn paint_fade(painter: &egui::Painter, rect: egui::Rect, background: Color32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use nicegit_core::Worktree;
+
+    #[test]
+    fn a_detached_head_in_another_worktree_is_labelled_by_its_folder() {
+        let commit = Commit {
+            hash: "abc1234".into(),
+            short_hash: "abc1234".into(),
+            parents: Vec::new(),
+            refs: vec!["feature".into()],
+            subject: "Work".into(),
+            author_name: String::new(),
+            author_email: String::new(),
+            relative_date: String::new(),
+            commit_time: None,
+        };
+        let branch = |name: &str| Branch {
+            name: name.into(),
+            is_current: false,
+            is_remote: false,
+            tip: "abc1234".into(),
+            subject: "Work".into(),
+            upstream: None,
+        };
+        let snapshot = Snapshot {
+            root_path: "/repo".into(),
+            current_branch: "main".into(),
+            branches: vec![branch("feature")],
+            worktrees: vec![
+                Worktree { path: "/repo".into(), branch: Some("main".into()), head: Some("1111111".into()), ..Default::default() },
+                Worktree { path: "/work/side".into(), head: Some("abc1234".into()), is_detached: true, ..Default::default() },
+                Worktree {
+                    path: "/work/feature".into(),
+                    branch: Some("feature".into()),
+                    head: Some("abc1234".into()),
+                    ..Default::default()
+                },
+            ],
+            ..Default::default()
+        };
+        let others = OtherCheckouts::of(&snapshot);
+        let show = LabelShow { remote: true, tags: true };
+        let found = labels(&commit, &snapshot, &[], show, &others);
+
+        let detached = found.iter().find(|label| label.kind == LabelKind::Worktree).expect("the detached worktree's label");
+        assert_eq!(detached.text, "side");
+        assert_eq!(detached.checked_out.as_deref(), Some("/work/side"));
+        assert_eq!(label_icons(detached), (format!("{} ", icon::FOLDERS), String::new()));
+
+        let local = found.iter().find(|label| label.text == "feature").expect("the branch label");
+        assert_eq!(local.checked_out.as_deref(), Some("/work/feature"), "the branch names the worktree that has it");
+        assert!(label_icons(local).0.starts_with(icon::FOLDERS), "a branch checked out elsewhere leads with the folder");
+    }
 
     #[test]
     fn the_fade_shows_only_while_rows_continue_below() {

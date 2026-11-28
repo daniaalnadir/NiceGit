@@ -17,9 +17,26 @@ use crate::ui::history::{self, DraggedCommits};
 
 /// A collapsible sidebar section: icon, uppercase title, and a count.
 pub(crate) fn section<R>(ui: &mut Ui, id: &str, glyph: &str, title: &str, count: usize, open: bool, add: impl FnOnce(&mut Ui) -> R) {
+    section_with_action(ui, id, glyph, title, count, open, None, add);
+}
+
+/// A collapsible section, as `section`, whose header also has a small button at its right. `action`
+/// is the button's icon, its hover text, and whether it is enabled. Returns whether it was clicked.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn section_with_action<R>(
+    ui: &mut Ui,
+    id: &str,
+    glyph: &str,
+    title: &str,
+    count: usize,
+    open: bool,
+    action: Option<(&str, &str, bool)>,
+    add: impl FnOnce(&mut Ui) -> R,
+) -> bool {
     let c = theme::of(ui);
     let id = ui.make_persistent_id(id);
     let mut state = egui::collapsing_header::CollapsingState::load_with_default_open(ui.ctx(), id, open);
+    let mut action_clicked = false;
     let header = ui.horizontal(|ui| {
         let caret = if state.is_open() { icon::CARET_DOWN } else { icon::CARET_RIGHT };
         let response = ui.add(
@@ -28,6 +45,9 @@ pub(crate) fn section<R>(ui: &mut Ui, id: &str, glyph: &str, title: &str, count:
         );
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             ui.add_space(6.0);
+            if let Some((action_glyph, hover, enabled)) = action {
+                action_clicked = widgets::icon_button(ui, action_glyph, hover, enabled).clicked();
+            }
             // An empty section has nothing to highlight, so its zero is muted.
             let count_color = if count == 0 { c.muted } else { c.accent };
             ui.label(RichText::new(count.to_string()).small().monospace().color(count_color));
@@ -44,6 +64,7 @@ pub(crate) fn section<R>(ui: &mut Ui, id: &str, glyph: &str, title: &str, count:
     });
     ui.add_space(2.0);
     ui.separator();
+    action_clicked
 }
 
 /// A sidebar row: icon, label, optional trailing text, and an optional marker just before the
@@ -99,7 +120,10 @@ fn row_with_dot(
                 let (slot, _) = ui.allocate_exact_size(egui::vec2(DOT_SPACE, 16.0), egui::Sense::hover());
                 dot_response = Some(branch_checks::show_dot(ui, slot.center(), id, dot, &c));
             }
-            ui.add(egui::Label::new(text).truncate().selectable(false));
+            // The name takes the space left over, starting at the left like rows without markers.
+            ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                ui.add(egui::Label::new(text).truncate().selectable(false));
+            });
         });
     } else {
         child.add(egui::Label::new(text).truncate().selectable(false));
@@ -389,55 +413,24 @@ impl NiceGitApp {
         let worktrees: Vec<&nicegit_core::Worktree> =
             snapshot.worktrees.iter().filter(|w| matches(&w.path) || w.branch.as_deref().is_some_and(matches)).collect();
         {
-            section(ui, "worktrees", icon::FOLDERS, tr("Worktrees"), worktrees.len(), true, |ui| {
-                for worktree in worktrees {
-                    let current = worktree.path == snapshot.root_path;
-                    let label = worktree.branch.clone().unwrap_or_else(|| tr("Detached HEAD").into());
-                    let response = row(
-                        ui,
-                        if current { icon::FOLDER_OPEN } else { icon::FOLDER },
-                        if current { c.accent } else { c.muted },
-                        RichText::new(label),
-                        worktree.is_prunable.then(|| RichText::new(tr("missing")).small().color(c.warning)),
-                        None,
-                        current,
-                    )
-                    .on_hover_text(&worktree.path);
-                    if response.clicked() && !current && idle && !worktree.is_prunable {
-                        self.open(PathBuf::from(&worktree.path));
+            let head = snapshot.head_hash.clone();
+            let new_from_head = section_with_action(
+                ui,
+                "worktrees",
+                icon::FOLDERS,
+                tr("Worktrees"),
+                worktrees.len(),
+                true,
+                Some((icon::PLUS, tr("New worktree…"), idle && head.is_some())),
+                |ui| {
+                    for worktree in worktrees {
+                        self.worktree_row(ui, worktree, snapshot, idle);
                     }
-                    response.context_menu(|ui| {
-                        if ui
-                            .add_enabled(
-                                !current && !worktree.is_prunable,
-                                egui::Button::new(format!("{}  {}", icon::FOLDER_OPEN, tr("Open"))),
-                            )
-                            .clicked()
-                        {
-                            ui.close();
-                            self.open(PathBuf::from(&worktree.path));
-                        }
-                        if ui.button(format!("{}  {}", icon::COPY, tr("Copy path"))).clicked() {
-                            ui.close();
-                            ui.ctx().copy_text(worktree.path.clone());
-                        }
-                        if ui
-                            .add_enabled(
-                                !worktree.is_prunable,
-                                egui::Button::new(format!("{}  {}", icon::FOLDER, tr("Show in file manager"))),
-                            )
-                            .clicked()
-                        {
-                            ui.close();
-                            crate::ui::changes::reveal(std::path::Path::new(&worktree.path));
-                        }
-                        if ui.button(format!("{}  {}", icon::GEAR, tr("Manage worktrees…"))).clicked() {
-                            ui.close();
-                            self.open_tool(Box::new(tools::worktrees::WorktreesWindow::new()));
-                        }
-                    });
-                }
-            });
+                },
+            );
+            if let (true, Some(head)) = (new_from_head, head) {
+                self.open_tool(Box::new(tools::worktrees::WorktreesWindow::for_new_branch(head, "HEAD".into())));
+            }
         }
 
         let tags: Vec<&String> = snapshot.tags.iter().filter(|t| matches(t)).collect();
@@ -634,6 +627,118 @@ impl NiceGitApp {
     }
 
     /// The commit a tag points to, from the loaded history's decorations.
+    /// One worktree in the sidebar's Worktrees section: its branch or detached HEAD, its status from the
+    /// last read, and the actions its menu offers. The main worktree cannot be locked or removed.
+    fn worktree_row(&mut self, ui: &mut Ui, worktree: &nicegit_core::Worktree, snapshot: &Snapshot, idle: bool) {
+        let c = theme::of(ui);
+        let current = worktree.path == snapshot.root_path;
+        let main = snapshot.worktrees.first().is_some_and(|first| first.path == worktree.path);
+        let summary = self.worktree_summary(&worktree.path).cloned();
+        let changed = summary.as_ref().map_or(0, |s| s.changed_paths);
+        let label = match (worktree.branch.as_ref(), worktree.head.as_deref()) {
+            (Some(branch), _) if !worktree.is_detached => branch.clone(),
+            (_, Some(head)) => tr_fmt!("{hash} (detached)", hash = short(head)),
+            _ => tr("Detached HEAD").into(),
+        };
+        let mut marks = Vec::new();
+        if changed > 0 {
+            marks.push(format!("{} {changed}", icon::PENCIL_SIMPLE));
+        }
+        if worktree.is_locked {
+            marks.push(icon::LOCK.to_string());
+        }
+        let trailing = if worktree.is_prunable {
+            Some(RichText::new(tr("missing")).small().color(c.warning))
+        } else {
+            (!marks.is_empty()).then(|| RichText::new(marks.join("  ")).small().color(if changed > 0 { c.warning } else { c.muted }))
+        };
+        let glyph = if current {
+            icon::FOLDER_OPEN
+        } else if worktree.agent().is_some() {
+            icon::ROBOT
+        } else {
+            icon::FOLDER
+        };
+        let mut hover = vec![worktree.path.clone()];
+        if let Some(agent) = worktree.agent() {
+            hover.push(tr_fmt!("Agent: {name}", name = agent));
+        }
+        if let Some(summary) = &summary {
+            if let Some(subject) = &summary.subject {
+                hover.push(subject.clone());
+            }
+            hover.push(if summary.changed_paths == 0 {
+                tr("Clean").into()
+            } else {
+                tools::worktrees::status_words(summary).into_iter().map(|(word, _)| word).collect::<Vec<_>>().join(", ")
+            });
+        }
+        if worktree.is_locked {
+            hover.push(match &worktree.lock_reason {
+                Some(reason) => tr_fmt!("Locked: {reason}", reason = reason),
+                None => tr("Locked").into(),
+            });
+        }
+        let response = row(ui, glyph, if current { c.accent } else { c.muted }, RichText::new(label), trailing, None, current)
+            .on_hover_text(hover.join("\n"));
+        if response.clicked() && !current && idle && !worktree.is_prunable {
+            self.open(PathBuf::from(&worktree.path));
+        }
+        let path = worktree.path.clone();
+        response.context_menu(|ui| {
+            if ui
+                .add_enabled(!current && !worktree.is_prunable, egui::Button::new(format!("{}  {}", icon::FOLDER_OPEN, tr("Open"))))
+                .clicked()
+            {
+                ui.close();
+                self.open(PathBuf::from(&worktree.path));
+            }
+            if ui.button(format!("{}  {}", icon::COPY, tr("Copy path"))).clicked() {
+                ui.close();
+                ui.ctx().copy_text(worktree.path.clone());
+            }
+            if ui
+                .add_enabled(!worktree.is_prunable, egui::Button::new(format!("{}  {}", icon::FOLDER, tr("Show in file manager"))))
+                .clicked()
+            {
+                ui.close();
+                crate::ui::changes::reveal(std::path::Path::new(&worktree.path));
+            }
+            if worktree.is_locked {
+                if ui.add_enabled(idle, egui::Button::new(format!("{}  {}", icon::LOCK_OPEN, tr("Unlock")))).clicked() {
+                    ui.close();
+                    let path = path.clone();
+                    self.act(tr("Unlock the worktree"), move |client, dir| {
+                        client.unlock_worktree(&path, dir).map(|_| Some(tr("Unlocked the worktree.").into()))
+                    });
+                }
+            } else if ui
+                .add_enabled(idle && !main && !worktree.is_prunable, egui::Button::new(format!("{}  {}", icon::LOCK, tr("Lock"))))
+                .clicked()
+            {
+                ui.close();
+                let path = path.clone();
+                self.act(tr("Lock the worktree"), move |client, dir| {
+                    client.lock_worktree(&path, "", dir).map(|_| Some(tr("Locked the worktree.").into()))
+                });
+            }
+            if ui
+                .add_enabled(
+                    idle && !main && !current && !worktree.is_prunable && !worktree.is_locked,
+                    egui::Button::new(format!("{}  {}", icon::TRASH, tr("Remove…"))),
+                )
+                .clicked()
+            {
+                ui.close();
+                self.open_tool(Box::new(tools::worktrees::WorktreesWindow::confirming_removal(path.clone())));
+            }
+            if ui.button(format!("{}  {}", icon::GEAR, tr("Manage worktrees…"))).clicked() {
+                ui.close();
+                self.open_tool(Box::new(tools::worktrees::WorktreesWindow::new()));
+            }
+        });
+    }
+
     fn tag_commit(&self, tag: &str) -> Option<String> {
         let decoration = format!("tag: {tag}");
         self.snapshot()?.commits.iter().find(|c| c.refs.contains(&decoration)).map(|c| c.hash.clone())
@@ -1066,8 +1171,33 @@ impl NiceGitApp {
                 );
             }
         }
+        // A local branch checked out in another worktree opens that worktree, since Git refuses a second checkout.
+        let other_worktree = (!branch.is_remote)
+            .then(|| {
+                snapshot
+                    .worktrees
+                    .iter()
+                    .find(|w| w.branch.as_deref() == Some(branch.name.as_str()) && !w.is_detached && w.path != snapshot.root_path)
+            })
+            .flatten();
+        if let Some(other) = other_worktree {
+            if ui
+                .add_enabled(idle && !other.is_prunable, egui::Button::new(format!("{}  {}", icon::FOLDERS, tr("Open its worktree"))))
+                .clicked()
+            {
+                ui.close();
+                self.open(PathBuf::from(&other.path));
+            }
+        }
+        if !branch.is_detached()
+            && ui.add_enabled(idle, egui::Button::new(format!("{}  {}", icon::FOLDERS, tr("New worktree from here…")))).clicked()
+        {
+            ui.close();
+            self.open_tool(Box::new(tools::worktrees::WorktreesWindow::for_new_branch(branch.tip.clone(), branch.display_name())));
+        }
         if !branch.is_remote && !branch.is_detached() {
-            if !branch.is_current
+            if other_worktree.is_none()
+                && !branch.is_current
                 && ui.add_enabled(idle, egui::Button::new(format!("{}  {}", icon::FOLDERS, tr("Create worktree…")))).clicked()
             {
                 ui.close();
