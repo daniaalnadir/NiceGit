@@ -178,6 +178,10 @@ fn move_a_worktree_to_a_new_parent_folder() {
     assert!(!linked.exists(), "the old folder is gone");
     assert!(moved.is_dir(), "the worktree is in its new folder");
     let listing = git(repo.path(), &["worktree", "list", "--porcelain"]);
-    let moved_canonical = moved.canonicalize().expect("the new folder exists");
-    assert!(listing.contains(&moved_canonical.display().to_string()), "Git lists the new folder: {listing}");
+    // Git writes forward slashes on Windows, and canonical paths there carry a `\\?\` prefix, so
+    // compare the listed folder's name rather than the whole path.
+    assert!(
+        listing.lines().any(|line| line.starts_with("worktree ") && line.ends_with("/relocated")),
+        "Git lists the new folder: {listing}"
+    );
 }
