@@ -721,3 +721,32 @@ fn onboarding_screenshots() {
         save(&mut harness, &folder, name);
     }
 }
+
+#[test]
+#[ignore = "renders design-review screenshots; run on request"]
+fn worktree_screenshots() {
+    let Some(folder) = std::env::var_os("NICEGIT_SCREENSHOTS").map(PathBuf::from) else {
+        eprintln!("Set NICEGIT_SCREENSHOTS to a folder to render screenshots.");
+        return;
+    };
+    std::fs::create_dir_all(&folder).unwrap();
+    let repo = repository();
+    let path = repo.path();
+    let place = temp_dir();
+    let review = place.path().join("review-login");
+    let agent = path.join(".claude").join("worktrees").join("agent-7f3a");
+    let detached = place.path().join("bisect-check");
+    git(path, &["worktree", "add", "-q", "-b", "review/login", &review.to_string_lossy()]);
+    git(path, &["worktree", "add", "-q", "-b", "agent/fix-search", &agent.to_string_lossy()]);
+    git(path, &["worktree", "add", "-q", "--detach", &detached.to_string_lossy(), "HEAD~1"]);
+    git(path, &["worktree", "lock", "--reason", "claude agent agent-7f3a (pid 4242)", &agent.to_string_lossy()]);
+    std::fs::write(agent.join("notes.txt"), "agent edit\n").unwrap();
+    std::fs::write(agent.join("search.rs"), "fn search() {}\n").unwrap();
+    let mut harness = open_rendering(path, Appearance::Dark);
+    run_until(&mut harness, 10, |h| h.state().repo().is_some_and(|r| r.worktree_summaries.len() >= 4));
+    save(&mut harness, &folder, "worktrees-1-main");
+    harness.state_mut().tools.push(Box::new(crate::tools::worktrees::WorktreesWindow::new()));
+    harness.run_steps(4);
+    run_until(&mut harness, 10, |h| shows_text(h, "untracked"));
+    save(&mut harness, &folder, "worktrees-2-window");
+}

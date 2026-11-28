@@ -379,6 +379,15 @@ pub struct Repo {
     /// in the background when the branch tips change (see `ui::stacks`).
     pub stack_read: Option<Task<crate::ui::stacks::StackRead>>,
     pub stack_key: Option<crate::ui::stacks::StackKey>,
+    /// The live status of each linked worktree, read in the background for the checked-out repository
+    /// only (see `ui::worktree_status`). A failed read keeps the last good list.
+    pub worktree_read: Option<Task<nicegit_core::Result<Vec<nicegit_core::WorktreeSummary>>>>,
+    pub worktree_summaries: Vec<nicegit_core::WorktreeSummary>,
+    /// When the last worktree read started, so the status refreshes at most every few seconds.
+    pub worktree_read_at: Option<Instant>,
+    /// Set when a snapshot arrived while a read was running or had just started; another read
+    /// follows soon after.
+    pub worktree_read_wanted: bool,
     pub stacks: Vec<nicegit_core::stack::Stack>,
     pub outdated: Option<crate::ui::stacks::Outdated>,
     /// The outdated branches the person dismissed, by the checked-out branch and its tip.
@@ -595,6 +604,10 @@ impl Repo {
             signing_read: None,
             stack_read: None,
             stack_key: None,
+            worktree_read: None,
+            worktree_summaries: Vec::new(),
+            worktree_read_at: None,
+            worktree_read_wanted: false,
             stacks: Vec::new(),
             outdated: None,
             outdated_dismissed: None,
@@ -2090,6 +2103,7 @@ impl NiceGitApp {
         self.repos[index].lfs_paths.clear();
         self.repos[index].snapshot = Some(Arc::new(snapshot));
         self.start_stack_read(index);
+        self.start_worktree_read(index);
         // The pull request is read for a new branch, and whenever a read is due.
         if branch_changed || self.repos[index].pr_checked_at.is_none() {
             self.refresh_pr_status(index);
@@ -3545,6 +3559,8 @@ impl eframe::App for NiceGitApp {
         self.receive_templates();
         self.receive_signing_setups();
         self.receive_stack_reads();
+        self.receive_worktree_reads();
+        self.refresh_worktree_summaries(&ctx);
         self.receive_repository_shapes();
         self.receive_identities();
         self.receive_message_copies(&ctx);

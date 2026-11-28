@@ -54,7 +54,10 @@ See [Contributing](../CONTRIBUTING.md), [Security](../SECURITY.md), and
 - View local and remote branches.
 - Browse linked worktree folders and branches, and open another checkout from the sidebar.
 - Open a worktree, show it in the file manager, or copy its path from the worktree context menu.
-- Create a linked worktree for an existing local branch from its context menu.
+- Create a linked worktree for an existing local branch from its context menu, on a new branch from any branch or commit ("New worktree from here…", "Create worktree here…"), or at a detached commit.
+- See every worktree's state at a glance: the sidebar shows each worktree's changed-file count, a lock, and a robot for worktrees made by coding agents (Claude Code, Codex, Cursor); the Worktrees window adds the HEAD commit, staged, changed, untracked and conflicted counts, and ahead/behind. The status refreshes in the background every few seconds.
+- Switch worktrees from the toolbar's Worktree picker or the command palette ("Open worktree …"). Branches checked out in another worktree carry a folder mark on the graph, and a detached worktree's commit is labelled with its folder.
+- Lock a worktree (with a reason) and unlock it, move it to another folder, and repair its links, from the Worktrees window or the sidebar.
 - Keep separate commit-message drafts for each checkout across app restarts, stored in local preferences (not sent to a server).
 - Filter local branches, remote branches, and tags by name in the sidebar.
 - See commit history with a parent-linked branch and merge graph.
@@ -223,7 +226,7 @@ See [Contributing](../CONTRIBUTING.md), [Security](../SECURITY.md), and
   this branch or every branch. It reads in the background with a Cancel, and it covers the newest
   20,000 commits at most.
 - Stash only selected files (including untracked ones) from the Stashes window.
-- Remove a clean linked worktree, and forget worktrees whose folders were deleted.
+- Remove a linked worktree, optionally deleting its merged branch. A worktree with changes is removed only after NiceGit saves its files as a snapshot (Repository, Snapshots), and only if its files still match what the confirmation showed. Forget worktrees whose folders were deleted.
 - Command palette (Shift-Command-P) for repository actions, branch switching, and recent
   repositories, with fuzzy matching.
 - Go to file (Command-P, Control-P elsewhere) finds a tracked file by name, with fuzzy matching

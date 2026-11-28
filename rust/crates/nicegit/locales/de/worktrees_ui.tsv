@@ -1,0 +1,12 @@
+New worktree from here…	Neuer Worktree ab hier …
+Create worktree here…	Worktree hier erstellen …
+Open its worktree	Dessen Worktree öffnen
+{hash} (detached)	{hash} (losgelöst)
+Agent: {name}	Agent: {name}
+Locked: {reason}	Gesperrt: {reason}
+New worktree…	Neuer Worktree …
+Worktree	Worktree
+Checked out in worktree {path}	In Worktree {path} ausgecheckt
+Worktree {path} (detached)	Worktree {path} (losgelöst)
+Open worktree {name}	Worktree {name} öffnen
+Add a linked worktree at HEAD	Einen verknüpften Worktree bei HEAD hinzufügen

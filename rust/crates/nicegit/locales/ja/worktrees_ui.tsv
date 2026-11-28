@@ -1,0 +1,12 @@
+New worktree from here…	ここから新しいworktree…
+Create worktree here…	ここにworktreeを作成…
+Open its worktree	そのworktreeを開く
+{hash} (detached)	{hash}（デタッチ）
+Agent: {name}	エージェント: {name}
+Locked: {reason}	ロック中: {reason}
+New worktree…	新しいworktree…
+Worktree	Worktree
+Checked out in worktree {path}	worktree {path} でチェックアウト中
+Worktree {path} (detached)	worktree {path}（デタッチ）
+Open worktree {name}	worktree {name} を開く
+Add a linked worktree at HEAD	HEAD に紐づく worktree を追加

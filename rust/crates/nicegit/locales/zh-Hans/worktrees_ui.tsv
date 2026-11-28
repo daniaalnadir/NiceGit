@@ -1,0 +1,12 @@
+New worktree from here…	从此处新建 worktree…
+Create worktree here…	在此创建 worktree…
+Open its worktree	打开其 worktree
+{hash} (detached)	{hash}（分离）
+Agent: {name}	代理：{name}
+Locked: {reason}	已锁定：{reason}
+New worktree…	新建 worktree…
+Worktree	Worktree
+Checked out in worktree {path}	已在 worktree {path} 中检出
+Worktree {path} (detached)	worktree {path}（分离）
+Open worktree {name}	打开 worktree {name}
+Add a linked worktree at HEAD	在 HEAD 处添加链接的 worktree

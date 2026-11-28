@@ -70,6 +70,10 @@ enum Run {
     Bisect(nicegit_core::bisect::BisectMark),
     EndBisect,
     PruneWorktrees,
+    /// Opens the Worktrees window with a new worktree at HEAD chosen.
+    NewWorktree,
+    /// Opens the worktree at this path as the repository.
+    OpenWorktree(String),
     /// Runs the Repository-scope custom action at this position in the settings.
     CustomAction(usize),
 }
@@ -358,6 +362,22 @@ impl NiceGitApp {
                     Run::PruneWorktrees,
                 ));
             }
+            if snapshot.head_hash.is_some() {
+                list.push(command(tr("New worktree…"), tr("Add a linked worktree at HEAD"), icon::FOLDERS, idle, Run::NewWorktree));
+            }
+            for worktree in snapshot.worktrees.iter().filter(|w| !w.is_bare && !w.is_prunable && w.path != snapshot.root_path) {
+                let detail = match (&worktree.branch, worktree.is_detached) {
+                    (Some(branch), false) => branch.clone(),
+                    _ => tr("Detached HEAD").to_string(),
+                };
+                list.push(command(
+                    &tr_fmt!("Open worktree {name}", name = worktree.folder_name()),
+                    &detail,
+                    icon::FOLDER_OPEN,
+                    idle,
+                    Run::OpenWorktree(worktree.path.clone()),
+                ));
+            }
         }
         if self.bisect_status().is_some() {
             use nicegit_core::bisect::BisectMark;
@@ -556,6 +576,12 @@ impl NiceGitApp {
             }),
             Run::Checkout(branch) => self.checkout(branch),
             Run::Repository(path) => self.open(path),
+            Run::NewWorktree => {
+                if let Some(head) = self.snapshot().and_then(|s| s.head_hash.clone()) {
+                    self.open_tool(Box::new(tools::worktrees::WorktreesWindow::for_new_branch(head, "HEAD".into())));
+                }
+            }
+            Run::OpenWorktree(path) => self.open(PathBuf::from(path)),
             Run::OpenWorkspace(name) => self.open_workspace(&name),
             Run::Tool(name) => {
                 let remote = self.snapshot().and_then(|s| s.remotes.iter().find(|r| *r == "origin").or(s.remotes.first()).cloned());

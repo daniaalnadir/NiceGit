@@ -910,30 +910,36 @@ fn move_destination(parent: &str, name: &str) -> Option<PathBuf> {
 }
 
 /// The status line of a card: the changed-path counts and the position against its upstream.
+/// The words describing a worktree's changes, each with whether it is a conflict. Empty when the
+/// worktree has no changes.
+pub(crate) fn status_words(summary: &WorktreeSummary) -> Vec<(String, bool)> {
+    let mut words = Vec::new();
+    if summary.staged > 0 {
+        words.push((tr_fmt!("{count} staged", count = summary.staged), false));
+    }
+    if summary.unstaged > 0 {
+        words.push((tr_fmt!("{count} changed", count = summary.unstaged), false));
+    }
+    if summary.untracked > 0 {
+        words.push((tr_fmt!("{count} untracked", count = summary.untracked), false));
+    }
+    if summary.conflicted > 0 {
+        words.push((tr_fmt!("{count} conflicted", count = summary.conflicted), true));
+    }
+    words
+}
+
 fn status_line(ui: &mut Ui, c: theme::Colors, summary: &WorktreeSummary) {
     ui.horizontal_wrapped(|ui| {
         if summary.changed_paths == 0 {
             ui.label(RichText::new(format!("{}  {}", icon::CHECK_CIRCLE, tr("Clean"))).color(c.muted));
         } else {
             let text = ui.visuals().text_color();
-            let mut parts: Vec<(String, egui::Color32)> = Vec::new();
-            if summary.staged > 0 {
-                parts.push((tr_fmt!("{count} staged", count = summary.staged), text));
-            }
-            if summary.unstaged > 0 {
-                parts.push((tr_fmt!("{count} changed", count = summary.unstaged), text));
-            }
-            if summary.untracked > 0 {
-                parts.push((tr_fmt!("{count} untracked", count = summary.untracked), text));
-            }
-            if summary.conflicted > 0 {
-                parts.push((tr_fmt!("{count} conflicted", count = summary.conflicted), c.danger));
-            }
-            for (index, (text, color)) in parts.iter().enumerate() {
+            for (index, (word, conflicted)) in status_words(summary).iter().enumerate() {
                 if index > 0 {
                     ui.label(RichText::new("·").color(c.muted));
                 }
-                ui.label(RichText::new(text).color(*color));
+                ui.label(RichText::new(word).color(if *conflicted { c.danger } else { text }));
             }
         }
         if summary.upstream.is_some() {

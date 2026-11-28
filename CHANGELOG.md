@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Worktrees for working alongside coding agents: the sidebar, a new toolbar Worktree picker and the Worktrees window show each worktree's changes, lock and agent (Claude Code, Codex, Cursor), refreshed in the background. Create a worktree on a new branch from any branch or commit, or at a detached commit; lock, unlock, move and repair worktrees; and remove one with uncommitted files after NiceGit saves them as a snapshot, optionally deleting its merged branch. The graph marks branches checked out in other worktrees.
+- Fixed: sidebar rows with a marker or count no longer push their name to the right.
+
 ## 2.4.0 - Meet Sprig
 
 NiceGit 2.4 welcomes new users with a short tour led by Sprig, NiceGit's mascot, which
