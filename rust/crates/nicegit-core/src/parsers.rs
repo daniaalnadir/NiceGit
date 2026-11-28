@@ -340,16 +340,23 @@ pub fn parse_worktrees(output: &str) -> Vec<Worktree> {
                 result.push(worktree);
             }
         } else if let Some(path) = field.strip_prefix("worktree ") {
-            current = Some(Worktree { path: path.to_string(), branch: None, is_bare: false, is_locked: false, is_prunable: false });
+            current = Some(Worktree { path: path.to_string(), ..Default::default() });
         } else if let Some(worktree) = current.as_mut() {
+            // A reason is one NUL-terminated field in `-z` output, so it stays whole even with newlines.
             if let Some(branch) = field.strip_prefix("branch refs/heads/") {
                 worktree.branch = Some(branch.to_string());
+            } else if let Some(head) = field.strip_prefix("HEAD ") {
+                worktree.head = Some(head.to_string());
             } else if field == "bare" {
                 worktree.is_bare = true;
+            } else if field == "detached" {
+                worktree.is_detached = true;
             } else if field == "locked" || field.starts_with("locked ") {
                 worktree.is_locked = true;
+                worktree.lock_reason = field.strip_prefix("locked ").filter(|reason| !reason.is_empty()).map(str::to_string);
             } else if field == "prunable" || field.starts_with("prunable ") {
                 worktree.is_prunable = true;
+                worktree.prunable_reason = field.strip_prefix("prunable ").filter(|reason| !reason.is_empty()).map(str::to_string);
             }
         }
     }
@@ -536,6 +543,25 @@ mod tests {
         assert_eq!(worktrees.len(), 2);
         assert_eq!(worktrees[0].branch.as_deref(), Some("main"));
         assert!(worktrees[1].is_locked && worktrees[1].is_prunable);
+    }
+
+    #[test]
+    fn worktrees_parse_head_detached_and_reasons() {
+        let output = "worktree /main\0HEAD abc\0branch refs/heads/main\0\0\
+            worktree /detached\0HEAD def\0detached\0\0\
+            worktree /locked\0HEAD 123\0branch refs/heads/x\0locked first line\nsecond line\0\0\
+            worktree /bare-lock\0bare\0locked\0prunable gone from disk\0\0";
+        let worktrees = parse_worktrees(output);
+        assert_eq!(worktrees.len(), 4);
+        assert_eq!(worktrees[0].head.as_deref(), Some("abc"));
+        assert!(!worktrees[0].is_detached && worktrees[0].lock_reason.is_none());
+        assert_eq!(worktrees[1].head.as_deref(), Some("def"));
+        assert!(worktrees[1].is_detached && worktrees[1].branch.is_none());
+        assert!(worktrees[2].is_locked);
+        assert_eq!(worktrees[2].lock_reason.as_deref(), Some("first line\nsecond line"));
+        assert!(worktrees[3].is_bare && worktrees[3].head.is_none());
+        assert!(worktrees[3].is_locked && worktrees[3].lock_reason.is_none());
+        assert_eq!(worktrees[3].prunable_reason.as_deref(), Some("gone from disk"));
     }
 
     #[test]

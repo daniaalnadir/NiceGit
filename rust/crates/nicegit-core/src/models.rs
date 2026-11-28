@@ -180,13 +180,92 @@ pub struct TagDetails {
     pub target: String,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Worktree {
     pub path: String,
     pub branch: Option<String>,
+    /// The checked-out commit, from the listing's `HEAD` line. None for a bare entry or before the first commit.
+    pub head: Option<String>,
     pub is_bare: bool,
+    pub is_detached: bool,
     pub is_locked: bool,
+    /// Why the worktree is locked, when a reason was given.
+    pub lock_reason: Option<String>,
     pub is_prunable: bool,
+    /// Why Git considers the worktree prunable, such as its folder being gone.
+    pub prunable_reason: Option<String>,
+}
+
+impl Worktree {
+    /// The last component of the path, handling both `/` and `\` separators, or the whole path.
+    pub fn folder_name(&self) -> String {
+        let trimmed = self.path.trim_end_matches(['/', '\\']);
+        trimmed.rsplit(['/', '\\']).next().filter(|name| !name.is_empty()).unwrap_or(&self.path).to_string()
+    }
+
+    /// The coding agent that made this worktree, guessed from its folder or its lock reason.
+    pub fn agent(&self) -> Option<&'static str> {
+        let path = self.path.replace('\\', "/");
+        if path.contains("/.claude/worktrees/") || self.lock_reason.as_deref().is_some_and(|reason| reason.starts_with("claude agent")) {
+            Some("Claude")
+        } else if path.contains("/.codex/worktrees/") {
+            Some("Codex")
+        } else if path.contains("/.cursor/worktrees/") {
+            Some("Cursor")
+        } else {
+            None
+        }
+    }
+}
+
+/// What a worktree's checkout looks like now, read by `GitClient::worktree_summaries`.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct WorktreeSummary {
+    pub path: String,
+    /// The HEAD commit's subject and commit time in Unix seconds, when HEAD has a commit.
+    pub subject: Option<String>,
+    pub committed_at: Option<i64>,
+    /// Paths with any change (a staged-and-unstaged file counts once).
+    pub changed_paths: usize,
+    pub staged: usize,
+    pub unstaged: usize,
+    pub untracked: usize,
+    pub conflicted: usize,
+    pub upstream: Option<String>,
+    pub ahead: Option<usize>,
+    pub behind: Option<usize>,
+    /// The status entries as Git printed them, without the `# branch` headers; a forced removal compares it
+    /// with a fresh read so it never deletes changes that were not shown.
+    pub status_fingerprint: String,
+    /// Why this worktree could not be read (its folder is missing, or Git failed).
+    pub error: Option<String>,
+}
+
+#[cfg(test)]
+mod worktree_tests {
+    use super::Worktree;
+
+    fn at(path: &str, lock_reason: Option<&str>) -> Worktree {
+        Worktree { path: path.to_string(), lock_reason: lock_reason.map(str::to_string), ..Default::default() }
+    }
+
+    #[test]
+    fn agent_is_guessed_from_folder_or_lock_reason() {
+        assert_eq!(at("/Users/me/repo/.claude/worktrees/x", None).agent(), Some("Claude"));
+        assert_eq!(at("C:\\Users\\me\\repo\\.claude\\worktrees\\x", None).agent(), Some("Claude"));
+        assert_eq!(at("/tmp/elsewhere", Some("claude agent working")).agent(), Some("Claude"));
+        assert_eq!(at("/Users/me/repo/.codex/worktrees/x", None).agent(), Some("Codex"));
+        assert_eq!(at("/Users/me/repo/.cursor/worktrees/x", None).agent(), Some("Cursor"));
+        assert_eq!(at("/Users/me/repo/feature", Some("pinned by hand")).agent(), None);
+        assert_eq!(at("/Users/me/repo/feature", None).agent(), None);
+    }
+
+    #[test]
+    fn folder_name_handles_both_separators() {
+        assert_eq!(at("/a/b/feature/", None).folder_name(), "feature");
+        assert_eq!(at("C:\\repos\\feature", None).folder_name(), "feature");
+        assert_eq!(at("feature", None).folder_name(), "feature");
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
