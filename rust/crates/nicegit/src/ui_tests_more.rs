@@ -2023,7 +2023,7 @@ pub(crate) fn hover_change_until(harness: &mut App, button: &str) {
         let field = harness.get_by_label("Find in diff").rect();
         harness.hover_at(egui::pos2(field.center().x + 120.0, field.bottom() + 8.0 + step as f32 * 5.0));
         harness.run_steps(2);
-        if harness.query_by_label(button).is_some() {
+        if harness.query_all_by_label(button).next().is_some() {
             return;
         }
     }
@@ -2045,7 +2045,12 @@ fn a_change_in_the_diff_can_be_staged_or_discarded_on_its_own_and_the_discard_un
 
     // Stage the first change alone.
     hover_change_until(&mut harness, "Stage this change");
-    harness.get_by_label("Stage this change").click();
+    // Two runs of changes now show their own Stage buttons; the first change is the topmost.
+    harness
+        .get_all_by_label("Stage this change")
+        .min_by(|a, b| a.rect().min.y.total_cmp(&b.rect().min.y))
+        .expect("the first change's Stage button")
+        .click();
     idle(&mut harness);
     // The test helper trims Git's output, so the staged text is compared without its last newline.
     let staged = original.replace("line 3\n", "three\n");
@@ -2054,7 +2059,7 @@ fn a_change_in_the_diff_can_be_staged_or_discarded_on_its_own_and_the_discard_un
 
     // Discard the other change after confirming, then undo the discard.
     hover_change_until(&mut harness, "Discard this change");
-    harness.get_by_label("Discard this change").click();
+    harness.get_all_by_label("Discard this change").next().expect("the Discard button").click();
     wait(&mut harness, "the confirmation", |h| h.state().dialog.is_some());
     harness.get_all_by_label("Discard").last().expect("the confirm button").click();
     idle(&mut harness);
@@ -2064,6 +2069,34 @@ fn a_change_in_the_diff_can_be_staged_or_discarded_on_its_own_and_the_discard_un
     harness.get_by_label_contains("Undo discard").click();
     idle(&mut harness);
     wait(&mut harness, "the change restored", |_| std::fs::read_to_string(path.join("long.txt")).unwrap() == edited);
+}
+
+#[test]
+fn every_run_of_changed_lines_shows_its_stage_button_without_hovering() {
+    let repo = repository();
+    let path = repo.path();
+    let original: String = (1..=40).map(|n| format!("line {n}\n")).collect();
+    commit_file(path, "long.txt", original.as_bytes(), "Add a long file");
+    let edited = original.replace("line 3\n", "three\n").replace("line 35\n", "thirty-five\n");
+    std::fs::write(path.join("long.txt"), &edited).unwrap();
+    let mut harness = open(path);
+    loaded(&mut harness);
+    harness.get_by_label("long.txt").click();
+    wait_for_stageable_lines(&mut harness);
+
+    // Both runs of changed lines show their Stage button, with the pointer nowhere near them.
+    wait(&mut harness, "a Stage button on each change", |h| h.query_all_by_label("Stage this change").count() == 2);
+
+    // Stage the second change alone, by its own button.
+    let second = harness
+        .get_all_by_label("Stage this change")
+        .max_by(|a, b| a.rect().min.y.total_cmp(&b.rect().min.y))
+        .expect("the second change's Stage button");
+    second.click();
+    idle(&mut harness);
+    let staged = original.replace("line 35\n", "thirty-five\n");
+    wait(&mut harness, "only the second change staged", |_| git(path, &["show", ":long.txt"]) == staged.trim_end());
+    assert_eq!(std::fs::read_to_string(path.join("long.txt")).unwrap(), edited, "staging leaves the file as it was");
 }
 
 /// Waits until the open change's lines can be staged: its diff and review have both loaded for

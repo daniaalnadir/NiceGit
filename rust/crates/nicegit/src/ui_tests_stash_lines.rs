@@ -44,7 +44,11 @@ fn a_change_can_be_stashed_from_its_hover_button_and_the_rest_stays() {
     wait_for_stageable_lines(&mut harness);
 
     hover_change_until(&mut harness, "Stash this change");
-    harness.get_by_label("Stash this change").click();
+    harness
+        .get_all_by_label("Stash this change")
+        .min_by(|a, b| a.rect().min.y.total_cmp(&b.rect().min.y))
+        .expect("the topmost Stash button")
+        .click();
     wait(&mut harness, "the stash dialog", |h| h.state().dialog.is_some());
     // The message is prefilled with the default, which the stash keeps when it is left as it is.
     let prefilled = matches!(
@@ -113,7 +117,11 @@ fn popping_a_stash_over_other_edits_offers_to_apply_it_into_the_changes() {
     harness.get_by_label("long.txt").click();
     wait_for_stageable_lines(&mut harness);
     hover_change_until(&mut harness, "Stash this change");
-    harness.get_by_label("Stash this change").click();
+    harness
+        .get_all_by_label("Stash this change")
+        .min_by(|a, b| a.rect().min.y.total_cmp(&b.rect().min.y))
+        .expect("the topmost Stash button")
+        .click();
     wait(&mut harness, "the stash dialog", |h| h.state().dialog.is_some());
     harness.get_all_by_label("Stash").last().expect("the confirm button").click();
     idle(&mut harness);
