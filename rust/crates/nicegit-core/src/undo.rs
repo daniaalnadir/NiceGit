@@ -247,6 +247,39 @@ impl GitClient {
         Ok(deletion)
     }
 
+    /// Deletes the checked-out branch `branch` by switching to `target` first, as Git refuses to
+    /// delete the branch it is on. Both tips must still be the ones shown, and `branch` must be
+    /// merged into `target`; that is checked before the switch, so an unmerged branch leaves the
+    /// checkout as it was. The switch keeps uncommitted changes as checkout does, and the result says
+    /// whether they were saved in a stash.
+    pub fn switch_and_delete_branch_keeping_undo(
+        &self,
+        branch: &Branch,
+        target: &Branch,
+        expected_head: Option<&str>,
+        directory: &Path,
+    ) -> Result<(BranchDeletion, bool)> {
+        const ACTION: &str = "delete branch";
+        if target.is_remote || target.name == branch.name {
+            return Err(GitError::failed(ACTION, "Choose another local branch to switch to."));
+        }
+        self.require_checkout(&branch.name, expected_head, ACTION, directory)?;
+        self.require_branch_tip(&branch.name, &branch.tip, directory)?;
+        self.require_branch_tip(&target.name, &target.tip, directory)?;
+        if self.run(&["merge-base", "--is-ancestor", &branch.tip, &target.tip], directory).is_err() {
+            return Err(GitError::failed(
+                ACTION,
+                format!("{} has commits that are not in {}, so it was not deleted. Merge it first.", branch.name, target.name),
+            ));
+        }
+        let stashed = self.checkout(target, &branch.name, expected_head, directory)?;
+        let left = Branch { is_current: false, ..branch.clone() };
+        let deletion = self.delete_branch_keeping_undo(&left, false, directory).map_err(|error| {
+            GitError::failed(ACTION, format!("Switched to {}, but {} could not be deleted: {error}", target.name, branch.name))
+        })?;
+        Ok((deletion, stashed))
+    }
+
     /// Deletes the selected local branches as one action. Each entry is a branch as shown when it
     /// was selected, with whether it was shown as unmerged; unmerged ones are deleted atomically
     /// against that tip. Nothing is deleted unless the checkout is idle, is on none of the branches,

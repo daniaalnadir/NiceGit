@@ -1,0 +1,6 @@
+Create or check out another local branch before deleting this one.	Erstelle oder checke einen anderen lokalen Branch aus, bevor du diesen löschst.
+{branch} is checked out, so NiceGit switches to {target} first, saving uncommitted changes in a stash as checkout does. {branch} is merged into {target}, so no commits are lost.	{branch} ist ausgecheckt, daher wechselt NiceGit zuerst zu {target} und speichert nicht committete Änderungen wie beim Auschecken in einem Stash. {branch} ist in {target} zusammengeführt, es gehen also keine Commits verloren.
+{branch} has commits that are not in {target}, so Git will refuse to delete it and NiceGit will not switch. Merge it into {target} first.	{branch} hat Commits, die nicht in {target} sind, daher verweigert Git das Löschen, und NiceGit wechselt nicht. Führe ihn zuerst in {target} zusammen.
+Switch and delete	Wechseln und löschen
+Switched to {target} and deleted branch {name}. Your uncommitted changes were saved in a stash; apply it from Stashes when you need them.	Zu {target} gewechselt und Branch {name} gelöscht. Deine nicht committeten Änderungen wurden in einem Stash gespeichert; wende ihn unter Stashes an, wenn du sie brauchst.
+Switched to {target} and deleted branch {name}.	Zu {target} gewechselt und Branch {name} gelöscht.

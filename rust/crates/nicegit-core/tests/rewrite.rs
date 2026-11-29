@@ -1351,6 +1351,44 @@ fn force_deleted_unmerged_branch_is_restored_at_its_tip() {
     assert_eq!(git(repo.path(), &["rev-parse", "refs/heads/feature"]).trim(), tip);
 }
 
+#[test]
+fn deleting_the_checked_out_branch_switches_to_the_target_first() {
+    let repo = Repo::new();
+    let base = repo.commit("base.txt", "base\n", "Base");
+    let main = git(repo.path(), &["symbolic-ref", "--short", "HEAD"]).trim().to_string();
+    repo.git(&["switch", "-c", "feature"]);
+    repo.write("draft.txt", "kept\n");
+    let snapshot = snapshot(repo.path());
+    let feature = local_branch(&snapshot, "feature");
+    let target = local_branch(&snapshot, &main);
+
+    let (deletion, stashed) =
+        client().switch_and_delete_branch_keeping_undo(&feature, &target, Some(&base), repo.path()).expect("switch and delete");
+    assert_eq!(git(repo.path(), &["symbolic-ref", "--short", "HEAD"]).trim(), main);
+    assert!(!branch_exists(repo.path(), "feature"));
+    assert!(stashed, "the untracked file was saved in a stash, as checkout does");
+    assert!(git(repo.path(), &["stash", "list"]).lines().count() == 1);
+    client().undo_step(&UndoStep::BranchDeletions(vec![deletion]), repo.path()).expect("restore");
+    assert!(branch_exists(repo.path(), "feature"));
+}
+
+#[test]
+fn an_unmerged_checked_out_branch_is_left_checked_out() {
+    let repo = Repo::new();
+    repo.commit("base.txt", "base\n", "Base");
+    let main = git(repo.path(), &["symbolic-ref", "--short", "HEAD"]).trim().to_string();
+    repo.git(&["switch", "-c", "feature"]);
+    let tip = repo.commit("feature.txt", "work\n", "Work");
+    let snapshot = snapshot(repo.path());
+    let feature = local_branch(&snapshot, "feature");
+    let target = local_branch(&snapshot, &main);
+
+    let error = client().switch_and_delete_branch_keeping_undo(&feature, &target, Some(&tip), repo.path()).unwrap_err();
+    assert!(error.to_string().contains("not in"), "{error}");
+    assert_eq!(git(repo.path(), &["symbolic-ref", "--short", "HEAD"]).trim(), "feature", "the checkout is unchanged");
+    assert!(branch_exists(repo.path(), "feature"));
+}
+
 // MARK: Undo of discards
 
 #[test]

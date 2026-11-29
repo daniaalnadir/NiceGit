@@ -864,6 +864,11 @@ impl NiceGitApp {
             let name = tr_fmt!("Branch label {name}", name = branch.display_name());
             label.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &name));
             label_clicked |= label.clicked();
+            // A double-click switches to the branch, as in the sidebar. A branch checked out in
+            // another worktree carries a tooltip naming it, and Git refuses a second checkout.
+            if label.double_clicked() && !branch.is_current && can_switch && tooltip.is_none() {
+                self.checkout(branch.clone());
+            }
             let label = label.on_hover_text(tooltip.unwrap_or_else(|| branch.display_name()));
             // Drag a branch label onto the current commit to merge it in or rebase onto it.
             if !branch.is_current && branch.name != commit.hash {
