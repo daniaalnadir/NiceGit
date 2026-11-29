@@ -152,8 +152,10 @@ See [Contributing](../CONTRIBUTING.md), [Security](../SECURITY.md), and
   applies a chosen profile the same way Repository Settings' Apply does; Manage identities opens
   the Saved profiles section. The commit box shows "Committing as" with the author it will use,
   or warns when no identity is set.
-- Settings (Command-comma): System, Light, or Dark appearance; Standard, colour-blind safe,
-  or Muted graph colours; and default diff options.
+- Settings (Command-comma): System, Light, or Dark appearance; a Classic theme or one of five
+  pastel themes (Blossom, Mint, Lavender, Peach, Sky), each with light and dark variants, which
+  also recolour Sprig; Standard, colour-blind safe, Muted, or Pastel graph colours; and default
+  diff options.
 - Updates: NiceGit asks GitHub once a day for the newest release's version number, through the
   system `curl`, and sends nothing else. When a newer version exists, a notice along the bottom
   of the window offers Download, which opens the releases page, and Dismiss, which hides that
@@ -270,7 +272,10 @@ See [Contributing](../CONTRIBUTING.md), [Security](../SECURITY.md), and
   an earlier version.
 - Stage, unstage, and commit changes.
 - Create and checkout local branches.
-- Rename branches and delete merged branches from their context menu.
+- Rename branches and delete merged branches from their context menu. Deleting the checked-out
+  branch switches to main (or master, trunk, develop, or another local branch) first, and only
+  when the branch is merged into it.
+- Double-click a branch label in the graph, or a branch in the sidebar, to check it out.
 - Command-click local branches in the sidebar to select several, then delete them together
   from the context menu. Escape clears the selection; the current branch cannot be chosen.
 - Create local tags from commits, inspect their targets, and delete local tags.

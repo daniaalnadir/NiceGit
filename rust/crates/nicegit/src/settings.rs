@@ -11,7 +11,7 @@ use crate::claude::ClaudeModel;
 use crate::conventional::ConventionalCommits;
 use crate::i18n::Locale;
 use crate::issue_links::IssueLinkRule;
-use crate::theme::{Appearance, GraphPalette};
+use crate::theme::{Appearance, ColorTheme, GraphPalette};
 use crate::tools::image_diff::ImageDiffMode;
 
 pub const STORAGE_KEY: &str = "nicegit.settings";
@@ -344,6 +344,8 @@ pub struct Settings {
     pub language: Language,
     pub appearance: Appearance,
     pub graph_palette: GraphPalette,
+    /// The colour theme: Classic, or a pastel tint of the interface. Older settings read as Classic.
+    pub color_theme: ColorTheme,
     pub split_diff: bool,
     /// Whether a diff shows changed words merged into one line, instead of whole lines.
     pub word_diff: bool,
@@ -531,6 +533,7 @@ impl Default for Settings {
             language: Language::System,
             appearance: Appearance::System,
             graph_palette: GraphPalette::Standard,
+            color_theme: ColorTheme::Classic,
             split_diff: false,
             word_diff: false,
             larger_text: false,
@@ -743,6 +746,20 @@ mod tests {
         storage.set_string(STORAGE_KEY, older);
         let loaded: Settings = eframe::get_value(&storage, STORAGE_KEY).expect("older settings");
         assert!(loaded.onboarding_done);
+    }
+
+    #[test]
+    fn settings_saved_before_the_colour_theme_read_as_classic() {
+        use crate::theme::ColorTheme;
+        let mut storage = MemoryStorage::default();
+        let settings = Settings { color_theme: ColorTheme::Blossom, ..Settings::default() };
+        eframe::set_value(&mut storage, STORAGE_KEY, &settings);
+        let saved = storage.get_string(STORAGE_KEY).expect("saved settings");
+        assert!(saved.contains(",color_theme:Blossom"), "the theme field is written: {saved}");
+        let older = saved.replacen(",color_theme:Blossom", "", 1);
+        storage.set_string(STORAGE_KEY, older);
+        let loaded: Settings = eframe::get_value(&storage, STORAGE_KEY).expect("older settings");
+        assert_eq!(loaded.color_theme, ColorTheme::Classic);
     }
 
     #[test]

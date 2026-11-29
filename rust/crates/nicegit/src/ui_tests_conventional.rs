@@ -75,6 +75,9 @@ fn plain_commits_show_no_type_menu_until_the_setting_is_always() {
     harness.state_mut().show_settings = true;
     settle(&mut harness);
     wait(&mut harness, "the Always choice", |h| h.query_by_label("Always").is_some());
+    // The Theme row lengthens Settings, so the choice sits below the visible part until scrolled to.
+    harness.get_by_label("Always").scroll_to_me();
+    settle(&mut harness);
     harness.get_by_label("Always").click();
     settle(&mut harness);
     assert_eq!(harness.state().settings.conventional_commits, ConventionalCommits::Always);

@@ -750,3 +750,49 @@ fn worktree_screenshots() {
     run_until(&mut harness, 10, |h| shows_text(h, "untracked"));
     save(&mut harness, &folder, "worktrees-2-window");
 }
+
+#[test]
+#[ignore = "renders design-review screenshots; run on request"]
+fn theme_screenshots() {
+    use crate::theme::ColorTheme;
+    let Some(folder) = std::env::var_os("NICEGIT_SCREENSHOTS").map(PathBuf::from) else {
+        eprintln!("Set NICEGIT_SCREENSHOTS to a folder to render screenshots.");
+        return;
+    };
+    std::fs::create_dir_all(&folder).unwrap();
+    let repo = repository();
+    let path = repo.path();
+    std::fs::write(path.join("notes.txt"), "first\nchanged\n").unwrap();
+    for (theme, appearance, name) in [
+        (ColorTheme::Blossom, Appearance::Light, "theme-1-blossom-light"),
+        (ColorTheme::Lavender, Appearance::Dark, "theme-2-lavender-dark"),
+        (ColorTheme::Mint, Appearance::Light, "theme-3-mint-light"),
+        (ColorTheme::Sky, Appearance::Dark, "theme-4-sky-dark"),
+    ] {
+        let mut harness = open_rendering(path, appearance);
+        harness.state_mut().settings.color_theme = theme;
+        harness.state_mut().settings.graph_palette = crate::theme::GraphPalette::Pastel;
+        harness.state_mut().show_settings = name.ends_with("light");
+        harness.run_steps(6);
+        save(&mut harness, &folder, name);
+    }
+    let settings = temp_dir();
+    let identity = settings.path().join("gitconfig");
+    std::fs::write(&identity, "[user]\n\tname = Alex Example\n\temail = alex@example.com\n").unwrap();
+    for (theme, appearance, name) in
+        [(ColorTheme::Peach, Appearance::Light, "theme-5-sprig-peach"), (ColorTheme::Lavender, Appearance::Dark, "theme-6-sprig-lavender")]
+    {
+        let identity = identity.clone();
+        let mut harness = Harness::builder().with_size(egui::vec2(1440.0, 900.0)).wgpu().build_eframe(move |cc| {
+            let mut app = NiceGitApp::new(cc, None);
+            app.settings.appearance = appearance;
+            app.settings.color_theme = theme;
+            app.settings.onboarding_done = false;
+            app.onboarding = Some(crate::ui::onboarding::Onboarding::intro());
+            app.identity_file = Some(identity);
+            app
+        });
+        harness.run_steps(8);
+        save(&mut harness, &folder, name);
+    }
+}

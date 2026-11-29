@@ -116,9 +116,26 @@ impl NiceGitApp {
                         ui.selectable_value(&mut self.settings.appearance, value, label);
                     }
                 });
+                ui.label(RichText::new(tr("Theme")).small().color(c.muted));
+                ui.horizontal_wrapped(|ui| {
+                    for choice in theme::ColorTheme::ALL {
+                        // The button's left padding leaves room for the swatch painted at its start.
+                        let response = ui
+                            .scope(|ui| {
+                                ui.style_mut().spacing.button_padding.x = 24.0;
+                                ui.add(egui::Button::selectable(self.settings.color_theme == choice, choice.title()).wrap_mode(egui::TextWrapMode::Extend))
+                            })
+                            .inner;
+                        let center = egui::pos2(response.rect.left() + 12.0, response.rect.center().y);
+                        ui.painter().circle_filled(center, 5.5, choice.swatch());
+                        if response.clicked() {
+                            self.settings.color_theme = choice;
+                        }
+                    }
+                });
                 ui.add_space(10.0);
                 widgets::section(ui, tr("Graph colours"));
-                for palette in [GraphPalette::Standard, GraphPalette::ColorBlindSafe, GraphPalette::Muted] {
+                for palette in [GraphPalette::Standard, GraphPalette::ColorBlindSafe, GraphPalette::Muted, GraphPalette::Pastel] {
                     ui.horizontal(|ui| {
                         // A fixed-width label column keeps every row's swatches at the same x.
                         let label_size = egui::vec2(150.0, ui.spacing().interact_size.y);
