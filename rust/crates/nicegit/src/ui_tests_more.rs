@@ -1207,6 +1207,9 @@ fn create_a_branch_from_a_stash_in_the_sidebar_menu() {
     commit_file(path, "other.txt", b"other\n", "Move on");
     let mut harness = open(path);
     loaded(&mut harness);
+    // The graph draws stashes by default too; this test is about the sidebar's rows.
+    harness.state_mut().settings.show_stashes = false;
+    settle(&mut harness);
 
     harness.get_by_label_contains("Draft changes").click_secondary();
     settle(&mut harness);

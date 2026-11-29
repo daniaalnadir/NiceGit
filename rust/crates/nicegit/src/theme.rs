@@ -198,6 +198,8 @@ pub struct Colors {
     pub tag: Color32,
     pub local_branch: Color32,
     pub remote_branch: Color32,
+    /// The fill of a stash's graph node and its refs pill. The same in every colour theme.
+    pub stash: Color32,
 }
 
 /// Semantic colours for the current colour theme and appearance.
@@ -369,6 +371,7 @@ fn classic_colors(dark: bool) -> Colors {
             tag: Color32::from_rgb(0x8e, 0x6d, 0x18),
             local_branch: Color32::from_rgb(0x2c, 0x7a, 0x52),
             remote_branch: Color32::from_rgb(0x2f, 0x5c, 0x9e),
+            stash: Color32::from_rgb(0xe0, 0xa2, 0x3a),
         }
     } else {
         Colors {
@@ -395,6 +398,8 @@ fn classic_colors(dark: bool) -> Colors {
             tag: Color32::from_rgb(0xb0, 0x86, 0x14),
             local_branch: Color32::from_rgb(0x1f, 0x8a, 0x55),
             remote_branch: Color32::from_rgb(0x2f, 0x6f, 0xd6),
+            // Light enough to read the white icon on it, and dark enough for the pill's white text.
+            stash: Color32::from_rgb(0xb7, 0x79, 0x1f),
         }
     }
 }

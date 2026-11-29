@@ -1,17 +1,17 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use egui::epaint::{CubicBezierShape, PathStroke};
-use egui::{Color32, Painter, Pos2, Rect, Stroke};
+use egui::{Color32, FontId, Painter, Pos2, Rect, Stroke};
+use egui_phosphor::regular::ARCHIVE_BOX;
 use nicegit_core::graph::{GraphRow, GraphSegment};
 use nicegit_core::Stash;
 
+use crate::i18n::{tr, tr_fmt};
 use crate::theme::graph_color as color;
 
 pub const LANE_WIDTH: f32 = 20.0;
 const LEFT_PADDING: f32 = 8.0;
 pub const NODE_RADIUS: f32 = 11.0;
-/// The radius of a stash's hollow node, smaller than a commit's.
-const STASH_RADIUS: f32 = 6.0;
 
 /// How a row's node is drawn.
 pub enum Node<'a> {
@@ -19,8 +19,8 @@ pub enum Node<'a> {
     Commit { initials: &'a str, merge: bool },
     /// Uncommitted work: a dashed ring.
     WorkingTree,
-    /// A stash: a small hollow node with a dashed ring.
-    Stash,
+    /// A stash: a node the size of a commit's, filled with `fill` and holding an archive icon.
+    Stash { fill: Color32 },
 }
 
 /// One row of the history list: a row of the layout, or a stash drawn above its base commit.
@@ -127,14 +127,38 @@ pub fn stash_lanes(entries: &[Entry]) -> usize {
         .unwrap_or(0)
 }
 
-/// Paints a stash's row: the lines passing through it, a dashed line from its hollow node down to
-/// the lane it leads to, and the node itself.
-pub fn paint_stash_row(painter: &Painter, rect: Rect, row: &StashRow, background: Color32) {
+/// Paints a stash's row: the lines passing through it, a dashed line in `fill` from its node down
+/// to the lane it leads to, and the node itself, filled with `fill`.
+pub fn paint_stash_row(painter: &Painter, rect: Rect, row: &StashRow, background: Color32, fill: Color32) {
     let from = Pos2::new(lane_x(rect, row.lane), rect.center().y);
     let to = Pos2::new(lane_x(rect, row.toward), rect.bottom());
-    dashed_line(painter, from, to, Stroke::new(1.5, color(row.color)));
+    dashed_line(painter, from, to, Stroke::new(1.5, fill));
     let as_row = GraphRow { lane: row.lane, lane_count: row.lane + 1, segments: row.passing.clone(), color: row.color, line: 0 };
-    paint_row(painter, rect, &as_row, Node::Stash, background);
+    paint_row(painter, rect, &as_row, Node::Stash { fill }, background);
+}
+
+/// The message a stash shows in the history. Git's own wording for a stash saved without a
+/// message, "WIP on <branch>: <hash> <subject>", becomes "Stashed changes on <branch>", and
+/// "On <branch>: <text>", as saved with a message, shows just the text. Anything else is kept.
+pub fn stash_display_message(message: &str) -> String {
+    let message = message.trim();
+    if message.is_empty() {
+        return tr("Stashed changes").to_string();
+    }
+    if let Some(rest) = message.strip_prefix("WIP on ") {
+        let Some((branch, _)) = rest.split_once(": ") else { return message.to_string() };
+        return if branch == "(no branch)" {
+            tr("Stashed changes").to_string()
+        } else {
+            tr_fmt!("Stashed changes on {branch}", branch = branch)
+        };
+    }
+    if let Some(rest) = message.strip_prefix("On ") {
+        let Some((_, text)) = rest.split_once(": ") else { return message.to_string() };
+        let text = text.trim();
+        return if text.is_empty() { tr("Stashed changes").to_string() } else { text.to_string() };
+    }
+    message.to_string()
 }
 
 /// A line drawn as short dashes from `from` to `to`.
@@ -198,9 +222,9 @@ pub fn paint_row(painter: &Painter, rect: Rect, row: &GraphRow, node: Node, back
             painter.circle_filled(center, NODE_RADIUS, background);
             dashed_ring(painter, center, NODE_RADIUS - 1.0, Stroke::new(2.0, node_color));
         }
-        Node::Stash => {
-            painter.circle_filled(center, STASH_RADIUS, background);
-            dashed_ring(painter, center, STASH_RADIUS, Stroke::new(1.5, node_color));
+        Node::Stash { fill } => {
+            painter.circle(center, NODE_RADIUS, fill, Stroke::new(1.5, background));
+            painter.text(center, egui::Align2::CENTER_CENTER, ARCHIVE_BOX, FontId::proportional(12.0), Color32::WHITE);
         }
         Node::Commit { merge: true, .. } => {
             painter.circle(center, 4.5, node_color, Stroke::new(2.0, background));
@@ -321,5 +345,39 @@ mod tests {
         assert_eq!(initials("lee van chen"), "LC");
         assert_eq!(initials("Prince"), "P");
         assert_eq!(initials(""), "");
+    }
+
+    #[test]
+    fn a_stash_saved_without_a_message_names_its_branch() {
+        assert_eq!(stash_display_message("WIP on main: 14dcf1e Add a second line"), "Stashed changes on main");
+        assert_eq!(stash_display_message("WIP on feature/a: b2c3d4e Fix: the thing"), "Stashed changes on feature/a");
+    }
+
+    #[test]
+    fn a_stash_saved_with_a_message_shows_that_message() {
+        assert_eq!(stash_display_message("On main: Try another layout"), "Try another layout");
+        assert_eq!(
+            stash_display_message("On my: branch: keep: colons"),
+            "branch: keep: colons",
+            "the text starts after the first separator"
+        );
+    }
+
+    #[test]
+    fn a_stash_on_a_detached_head_without_a_message_is_plainly_named() {
+        assert_eq!(stash_display_message("WIP on (no branch): 14dcf1e Add a second line"), "Stashed changes");
+    }
+
+    #[test]
+    fn an_empty_message_is_plainly_named() {
+        assert_eq!(stash_display_message(""), "Stashed changes");
+        assert_eq!(stash_display_message("  \n "), "Stashed changes");
+    }
+
+    #[test]
+    fn any_other_message_is_kept_as_it_is() {
+        assert_eq!(stash_display_message("Half-finished parser"), "Half-finished parser");
+        assert_eq!(stash_display_message("WIP on main"), "WIP on main", "no separator, so no hash to read");
+        assert_eq!(stash_display_message("On main"), "On main");
     }
 }

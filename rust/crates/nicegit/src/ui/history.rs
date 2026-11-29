@@ -1084,21 +1084,33 @@ impl NiceGitApp {
             lane_color,
         );
         if let Some(graph) = layout.get(Column::Graph).map(cell) {
-            graph_view::paint_stash_row(&painter.with_clip_rect(graph), graph, row, background);
+            graph_view::paint_stash_row(&painter.with_clip_rect(graph), graph, row, background, c.stash);
         }
         let y = rect.center().y;
         let small = FontId::proportional(11.5);
+        // A pill in the stash colour, as a branch label is in its lane's colour.
         if let Some(refs) = layout.get(Column::Refs) {
             let refs_painter = painter.with_clip_rect(cell(refs));
-            let label =
-                truncate_to(&refs_painter, &format!("{}  {}", icon::ARCHIVE_BOX, stash.reference), refs.span() - 18.0, small.clone());
-            text_at(&refs_painter, refs.min + 10.0, y, label, small, c.muted);
+            let text = truncate_to(&refs_painter, &format!("{} {}", icon::ARCHIVE_BOX, tr("Stash")), refs.span() - 22.0, small.clone());
+            let galley = refs_painter.layout_no_wrap(text, small, Color32::WHITE);
+            let pill = egui::Rect::from_min_size(egui::pos2(refs.min + 10.0, y - 10.0), egui::vec2(galley.size().x + 12.0, 20.0));
+            refs_painter.rect_filled(pill, 5.0, c.stash);
+            refs_painter.galley(egui::pos2(pill.left() + 6.0, y - galley.size().y / 2.0), galley, Color32::WHITE);
+        }
+        // The reference, as a commit's short hash is shown.
+        if let Some(span) = layout.get(Column::Id) {
+            let id_painter = painter.with_clip_rect(cell(span));
+            // Proportional, not monospace: `stash@{0}` is longer than a short hash and would not fit.
+            let font = FontId::proportional(11.5);
+            let reference = truncate_to(&id_painter, &stash.reference, span.span() - 16.0, font.clone());
+            id_painter.text(egui::pos2(span.min + 8.0, y), egui::Align2::LEFT_CENTER, reference, font, c.muted);
         }
         let body = FontId::proportional(13.5);
         let subject_rect =
             egui::Rect::from_min_max(egui::pos2(message_left + 10.0, rect.top()), egui::pos2(layout.message().max - 8.0, rect.bottom()));
         let subject_painter = painter.with_clip_rect(subject_rect);
-        let message = truncate_to(&subject_painter, &stash.message, subject_rect.width(), body.clone());
+        let shown = graph_view::stash_display_message(&stash.message);
+        let message = truncate_to(&subject_painter, &shown, subject_rect.width(), body.clone());
         text_at(&subject_painter, subject_rect.left(), y, message, body, ui.visuals().text_color());
         let response = response.on_hover_text(format!("{}: {}", stash.reference, stash.message));
         if response.clicked() {

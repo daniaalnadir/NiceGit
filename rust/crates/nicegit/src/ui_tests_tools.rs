@@ -408,6 +408,9 @@ fn selecting_a_stash_lists_its_files() {
     git(path, &["stash", "push", "-u", "-q", "-m", "Mixed work"]);
     let mut harness = open(path);
     loaded(&mut harness);
+    // The graph draws stashes by default too; this test is about the sidebar's rows.
+    harness.state_mut().settings.show_stashes = false;
+    settle(&mut harness);
 
     harness.get_by_label_contains("Mixed work").click();
     wait(&mut harness, "the stash's files", |h| stash_files_listed(h) == 3);
@@ -431,6 +434,9 @@ fn clicking_a_stash_file_shows_its_diff() {
     git(path, &["stash", "push", "-q", "-m", "Two files"]);
     let mut harness = open(path);
     loaded(&mut harness);
+    // The graph draws stashes by default too; this test is about the sidebar's rows.
+    harness.state_mut().settings.show_stashes = false;
+    settle(&mut harness);
 
     harness.get_by_label_contains("Two files").click();
     wait(&mut harness, "the stash's files", |h| stash_files_listed(h) == 2);
@@ -464,6 +470,9 @@ fn restore_a_file_from_a_stash_through_the_inspector() {
     std::fs::write(path.join("other.txt"), "other work\n").unwrap();
     let mut harness = open(path);
     loaded(&mut harness);
+    // The graph draws stashes by default too; this test is about the sidebar's rows.
+    harness.state_mut().settings.show_stashes = false;
+    settle(&mut harness);
 
     harness.get_by_label_contains("Two files").click();
     wait(&mut harness, "the stash's files", |h| stash_files_listed(h) == 2);
@@ -1018,11 +1027,15 @@ fn the_show_menu_draws_a_stash_row_that_selects_the_stash() {
     git(path, &["stash", "push", "-q", "-m", "Graph stash"]);
     let mut harness = open(path);
     loaded(&mut harness);
+    wait(&mut harness, "the stash row in the graph", stash_row_shown);
     settle(&mut harness);
-    assert!(!stash_row_shown(&harness), "stashes are not drawn until asked");
+
+    set_graph_show(&mut harness, "Stashes", false);
+    wait(&mut harness, "the stash row to go", |h| !stash_row_shown(h));
+    assert!(!harness.state().settings.show_stashes, "the choice is kept in the settings");
 
     set_graph_show(&mut harness, "Stashes", true);
-    wait(&mut harness, "the stash row in the graph", stash_row_shown);
+    wait(&mut harness, "the stash row back in the graph", stash_row_shown);
     settle(&mut harness);
     harness
         .query_all(egui_kittest::kittest::By::new().role(Role::Button).label_contains("stash@{0}"))

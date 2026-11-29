@@ -8,6 +8,7 @@
 - Delete the checked-out branch from its menu: NiceGit switches to main (or another local branch) first, when the branch is merged into it.
 - The Stage, Stash and Discard buttons on each run of changed lines now always show, as proper buttons, instead of only on hover.
 - Error messages in the status bar have Show details, which opens the whole message and Git's output above the bar, selectable and with a Copy button.
+- Stashes show in the graph by default, branching off the commit they were made on, with an amber stash icon and label and a readable message ("Stashed changes on main" for an unnamed stash). Turn them off from the graph's Show menu.
 - Fixed: sidebar rows with a marker or count no longer push their name to the right.
 
 ## 2.4.0 - Meet Sprig
