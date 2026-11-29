@@ -1065,37 +1065,52 @@ impl NiceGitApp {
         if !rect.intersects(ui.clip_rect()) {
             return;
         }
-        let lane_color = theme::graph_color(row.color);
-        let alpha = if selected {
+        let tint = |alpha: u8| Color32::from_rgba_unmultiplied(c.stash.r(), c.stash.g(), c.stash.b(), alpha);
+        let painter = ui.painter().with_clip_rect(rect);
+        // Washed in the stash colour, not the base lane's, so stashes read as their own kind of row.
+        let wash = if selected {
             58
         } else if response.hovered() {
-            24
+            26
         } else {
-            0
+            10
         };
-        let painter = ui.painter().with_clip_rect(rect);
-        painter.rect_filled(rect, 0.0, Color32::from_rgba_unmultiplied(lane_color.r(), lane_color.g(), lane_color.b(), alpha));
+        painter.rect_filled(rect, 0.0, tint(wash));
         let layout = self.settings.history_columns.layout(rect.left(), rect.right(), graph_width);
         let cell = |span: egui::Rangef| egui::Rect::from_x_y_ranges(span, rect.y_range());
         let message_left = layout.message().min;
         painter.rect_filled(
             egui::Rect::from_min_size(egui::pos2(message_left - 4.0, rect.top()), egui::vec2(3.0, ROW_HEIGHT)),
             0.0,
-            lane_color,
+            c.stash,
         );
-        if let Some(graph) = layout.get(Column::Graph).map(cell) {
-            graph_view::paint_stash_row(&painter.with_clip_rect(graph), graph, row, background, c.stash);
+        let graph = layout.get(Column::Graph).map(cell);
+        if let Some(graph) = graph {
+            // Reaching into the row below, where the line meets the base commit's node.
+            let reach = graph.with_max_y(graph.bottom() + ROW_HEIGHT / 2.0);
+            graph_view::paint_stash_row(&ui.painter().with_clip_rect(reach), graph, row, background, c.stash);
         }
         let y = rect.center().y;
         let small = FontId::proportional(11.5);
-        // A pill in the stash colour, as a branch label is in its lane's colour.
+        // A pill tinted and outlined in the stash colour: a stash is no branch, so it is not filled
+        // solid as branch labels are. A dashed line leads from it to the node, as a branch label's
+        // line does.
         if let Some(refs) = layout.get(Column::Refs) {
             let refs_painter = painter.with_clip_rect(cell(refs));
             let text = truncate_to(&refs_painter, &format!("{} {}", icon::ARCHIVE_BOX, tr("Stash")), refs.span() - 22.0, small.clone());
-            let galley = refs_painter.layout_no_wrap(text, small, Color32::WHITE);
-            let pill = egui::Rect::from_min_size(egui::pos2(refs.min + 10.0, y - 10.0), egui::vec2(galley.size().x + 12.0, 20.0));
-            refs_painter.rect_filled(pill, 5.0, c.stash);
-            refs_painter.galley(egui::pos2(pill.left() + 6.0, y - galley.size().y / 2.0), galley, Color32::WHITE);
+            let galley = refs_painter.layout_no_wrap(text, small, c.stash);
+            let pill = egui::Rect::from_min_size(egui::pos2(refs.min + 10.0, y - 10.0), egui::vec2(galley.size().x + 14.0, 20.0));
+            refs_painter.rect_filled(pill, 10.0, tint(if ui.visuals().dark_mode { 40 } else { 30 }));
+            refs_painter.rect_stroke(pill, 10.0, egui::Stroke::new(1.0, tint(170)), egui::StrokeKind::Inside);
+            refs_painter.galley(egui::pos2(pill.left() + 7.0, y - galley.size().y / 2.0), galley, c.stash);
+            if let Some(graph) = graph {
+                let node_x = graph_view::lane_x(graph, row.lane) - graph_view::NODE_RADIUS - 4.0;
+                let mut x = pill.right() + 4.0;
+                while x < node_x {
+                    painter.line_segment([egui::pos2(x, y), egui::pos2((x + 3.5).min(node_x), y)], egui::Stroke::new(1.5, tint(150)));
+                    x += 6.5;
+                }
+            }
         }
         // The reference, as a commit's short hash is shown.
         if let Some(span) = layout.get(Column::Id) {
@@ -1103,7 +1118,7 @@ impl NiceGitApp {
             // Proportional, not monospace: `stash@{0}` is longer than a short hash and would not fit.
             let font = FontId::proportional(11.5);
             let reference = truncate_to(&id_painter, &stash.reference, span.span() - 16.0, font.clone());
-            id_painter.text(egui::pos2(span.min + 8.0, y), egui::Align2::LEFT_CENTER, reference, font, c.muted);
+            id_painter.text(egui::pos2(span.min + 8.0, y), egui::Align2::LEFT_CENTER, reference, font, c.stash);
         }
         let body = FontId::proportional(13.5);
         let subject_rect =
@@ -1111,7 +1126,14 @@ impl NiceGitApp {
         let subject_painter = painter.with_clip_rect(subject_rect);
         let shown = graph_view::stash_display_message(&stash.message);
         let message = truncate_to(&subject_painter, &shown, subject_rect.width(), body.clone());
-        text_at(&subject_painter, subject_rect.left(), y, message, body, ui.visuals().text_color());
+        let drawn = text_at(&subject_painter, subject_rect.left(), y, message, body, ui.visuals().text_color());
+        // A named stash's message no longer says where it was made, so the branch follows, muted.
+        if let Some(branch) = graph_view::stash_branch(&stash.message) {
+            let note = tr_fmt!("on {branch}", branch = branch);
+            if drawn.right() + 60.0 < subject_rect.right() {
+                text_at(&subject_painter, drawn.right() + 8.0, y, note, FontId::proportional(11.5), c.muted);
+            }
+        }
         let response = response.on_hover_text(format!("{}: {}", stash.reference, stash.message));
         if response.clicked() {
             self.select_stash(stash);
