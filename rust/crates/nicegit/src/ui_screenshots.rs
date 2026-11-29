@@ -817,3 +817,26 @@ fn error_details_screenshot() {
     harness.state_mut().expanded_notice = Some(text);
     save(&mut harness, &folder, "error-details");
 }
+
+#[test]
+#[ignore = "renders design-review screenshots; run on request"]
+fn stash_graph_screenshot() {
+    let Some(folder) = std::env::var_os("NICEGIT_SCREENSHOTS").map(PathBuf::from) else {
+        eprintln!("Set NICEGIT_SCREENSHOTS to a folder to render screenshots.");
+        return;
+    };
+    std::fs::create_dir_all(&folder).unwrap();
+    let repo = repository();
+    let path = repo.path();
+    std::fs::write(path.join("notes.txt"), "first\nsecond\nwork in progress\n").unwrap();
+    git(path, &["stash", "push", "-q"]);
+    std::fs::write(path.join("notes.txt"), "first\nsecond\ntry another idea\n").unwrap();
+    git(path, &["stash", "push", "-q", "-m", "Try another layout"]);
+    git(path, &["commit", "-q", "--allow-empty", "-m", "Later work"]);
+    for appearance in [Appearance::Dark, Appearance::Light] {
+        let mut harness = open_rendering(path, appearance);
+        harness.state_mut().settings.show_stashes = true;
+        harness.run_steps(6);
+        save(&mut harness, &folder, &format!("stash-graph-{appearance:?}"));
+    }
+}
