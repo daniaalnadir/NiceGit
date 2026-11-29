@@ -455,7 +455,8 @@ fn show_inner(ui: &mut Ui, content: &DiffContent, options: &mut DiffOptions, fin
                     if first_row < first || first_row >= last {
                         continue;
                     }
-                    let height = (tops[first_row + 1] - tops[first_row]).min(view.style.row_height + 6.0);
+                    // Within the row itself, so the buttons never cover the line below.
+                    let height = (tops[first_row + 1] - tops[first_row]).min(view.style.row_height);
                     let area = Rect::from_min_max(
                         pos2(origin.x + viewport.min.x, origin.y + tops[first_row]),
                         pos2(origin.x + viewport.max.x - 14.0, origin.y + tops[first_row] + height),
@@ -492,7 +493,8 @@ fn block_buttons(ui: &mut Ui, buttons: BlockButtons) -> ShownButtons {
     let neutral = ui.visuals().widgets.inactive.weak_bg_fill;
     let frame = ui.scope(|ui| {
         ui.spacing_mut().item_spacing.x = 4.0;
-        ui.spacing_mut().button_padding = vec2(7.0, 1.0);
+        ui.spacing_mut().button_padding = vec2(7.0, 0.0);
+        ui.spacing_mut().interact_size.y = (ui.max_rect().height() - 1.0).max(12.0);
         // Laid out from the right, so the last added is leftmost.
         let choices: Vec<(BlockAction, &str, &str, &str)> = match buttons {
             BlockButtons::StageAndDiscard { stash } => {
@@ -514,7 +516,7 @@ fn block_buttons(ui: &mut Ui, buttons: BlockButtons) -> ShownButtons {
             BlockButtons::Unstage => vec![(BlockAction::Unstage, icon::MINUS, tr("Unstage"), tr("Unstage this change"))],
         };
         for &(choice, glyph, label, tip) in &choices {
-            let text = RichText::new(format!("{glyph} {label}")).small();
+            let text = RichText::new(format!("{glyph} {label}")).size(10.5);
             let (text, fill, stroke) = match choice {
                 BlockAction::Stage | BlockAction::Unstage => (text.color(c.accent_text), c.accent, c.accent),
                 BlockAction::Discard => (text.color(c.removed), neutral, c.removed.gamma_multiply(0.6)),

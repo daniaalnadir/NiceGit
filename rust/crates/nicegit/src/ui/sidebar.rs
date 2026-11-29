@@ -62,8 +62,8 @@ pub(crate) fn section_with_action<R>(
         add(ui);
         ui.add_space(4.0);
     });
-    ui.add_space(2.0);
-    ui.separator();
+    // Sections are set apart by space rather than rules, so the sidebar reads as one surface.
+    ui.add_space(8.0);
     action_clicked
 }
 

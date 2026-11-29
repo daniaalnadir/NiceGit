@@ -289,10 +289,10 @@ fn surface(theme: ColorTheme, dark: bool) -> Surface {
     // text edit, window stroke, and weak text, as `0xRRGGBB` values.
     let v: [u32; 12] = match (theme, dark) {
         (ColorTheme::Classic, true) => {
-            [0x1a1d24, 0x16191f, 0x101217, 0x1e222a, 0xe4e7ee, 0x1f4f3a, 0x252a34, 0x2e3440, 0x363d4b, 0x12141a, 0x4a5260, 0xa3abbb]
+            [0x1a1d24, 0x131519, 0x101217, 0x1e222a, 0xe4e7ee, 0x1f4f3a, 0x252a34, 0x2e3440, 0x363d4b, 0x12141a, 0x4a5260, 0xa3abbb]
         }
         (ColorTheme::Classic, false) => {
-            [0xffffff, 0xf7f8fa, 0xffffff, 0xf1f3f6, 0x1f232b, 0xcfefdc, 0xeceef2, 0xe2e6ec, 0xd8dde5, 0xfbfcfd, 0xdce0e6, 0x4a505c]
+            [0xffffff, 0xf2f3f6, 0xffffff, 0xf1f3f6, 0x1f232b, 0xcfefdc, 0xeceef2, 0xe2e6ec, 0xd8dde5, 0xfbfcfd, 0xdce0e6, 0x4a505c]
         }
         (ColorTheme::Blossom, false) => {
             [0xfffafc, 0xfdf3f7, 0xffffff, 0xf9e8ef, 0x2e1b26, 0xf7d3e2, 0xf5e4ec, 0xefd7e3, 0xe6c8d7, 0xfffcfd, 0xebd3dd, 0x6e4e5f]
@@ -410,6 +410,27 @@ pub fn of(ui: &egui::Ui) -> Colors {
 }
 
 /// The family for headings, branch names, and primary buttons: Inter SemiBold.
+/// The gap between the window's floating cards and around them.
+pub const CARD_GAP: i8 = 8;
+
+/// A floating card: the main surface that content sits on, raised off the window's chrome with a
+/// hairline edge and a soft shadow.
+pub fn card(ui: &egui::Ui) -> egui::Frame {
+    let c = of(ui);
+    let dark = ui.visuals().dark_mode;
+    egui::Frame::new()
+        .fill(ui.visuals().window_fill)
+        .corner_radius(CornerRadius::same(12))
+        .stroke(Stroke::new(1.0, if dark { c.border.gamma_multiply(0.9) } else { c.border }))
+        .shadow(egui::epaint::Shadow {
+            offset: [0, 2],
+            blur: 14,
+            spread: 0,
+            color: if dark { Color32::from_black_alpha(90) } else { Color32::from_black_alpha(16) },
+        })
+        .inner_margin(Margin::same(1))
+}
+
 pub fn strong_family() -> FontFamily {
     FontFamily::Name("strong".into())
 }
@@ -499,6 +520,9 @@ fn visuals(theme: ColorTheme, dark: bool) -> Visuals {
     visuals.widgets.hovered.bg_fill = visuals.widgets.hovered.weak_bg_fill;
     visuals.widgets.hovered.bg_stroke = Stroke::new(1.0, c.border);
     visuals.widgets.active.weak_bg_fill = s.widget_active;
+    // A focused window's title bar is drawn in the open fill; a faint tint of the window keeps it
+    // part of the window instead of a grey strip across its top.
+    visuals.widgets.open.weak_bg_fill = s.faint;
     // Fields and checkboxes get a visible edge and a fill distinct from the window.
     visuals.widgets.inactive.bg_stroke = Stroke::new(1.0, c.border);
     visuals.text_edit_bg_color = Some(s.text_edit_bg);
@@ -599,11 +623,11 @@ mod tests {
 
         let dark_surface = surface(ColorTheme::Classic, true);
         assert_eq!(dark_surface.window, Color32::from_rgb(0x1a, 0x1d, 0x24));
-        assert_eq!(dark_surface.panel, Color32::from_rgb(0x16, 0x19, 0x1f));
+        assert_eq!(dark_surface.panel, Color32::from_rgb(0x13, 0x15, 0x19));
         assert_eq!(dark_surface.selection, Color32::from_rgb(0x1f, 0x4f, 0x3a));
         assert_eq!(dark_surface.window_stroke, Color32::from_rgb(0x4a, 0x52, 0x60));
         let light_surface = surface(ColorTheme::Classic, false);
-        assert_eq!(light_surface.panel, Color32::from_rgb(0xf7, 0xf8, 0xfa));
+        assert_eq!(light_surface.panel, Color32::from_rgb(0xf2, 0xf3, 0xf6));
         assert_eq!(light_surface.selection, Color32::from_rgb(0xcf, 0xef, 0xdc));
         assert_eq!(light_surface.weak_text, Color32::from_rgb(0x4a, 0x50, 0x5c));
     }
