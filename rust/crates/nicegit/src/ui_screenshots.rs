@@ -840,3 +840,19 @@ fn stash_graph_screenshot() {
         save(&mut harness, &folder, &format!("stash-graph-{appearance:?}"));
     }
 }
+
+#[test]
+#[ignore = "renders design-review screenshots; run on request"]
+fn toolbar_width_screenshots() {
+    let Some(folder) = std::env::var_os("NICEGIT_SCREENSHOTS").map(PathBuf::from) else {
+        eprintln!("Set NICEGIT_SCREENSHOTS to a folder to render screenshots.");
+        return;
+    };
+    std::fs::create_dir_all(&folder).unwrap();
+    let repo = repository();
+    for width in [1800.0, 1440.0, 1100.0, 900.0] {
+        let mut harness = open_rendering_at(repo.path(), Appearance::Dark, egui::vec2(width, 700.0));
+        harness.run_steps(6);
+        save(&mut harness, &folder, &format!("toolbar-{width}"));
+    }
+}

@@ -83,9 +83,10 @@ See [Contributing](../CONTRIBUTING.md), [Security](../SECURITY.md), and
   applies whatever the branches shown are, and it is not remembered across restarts.
 - Choose what the graph draws from the header's Show menu, which changes nothing in Git. "Remote
   branch labels" hides labels such as `origin/main`; a local branch that tracks one keeps its
-  label, and the commits stay in the graph. "Tag labels" hides tag labels. "Stashes", off by
+  label, and the commits stay in the graph. "Tag labels" hides tag labels. "Stashes", on by
   default, draws each stash as a row directly above the commit it was made on, when that commit
-  is loaded, with `stash@{n}` and its message. Clicking the row selects the stash, as the
+  is loaded: an amber tile joined to that commit by a curved line, with its short hash and its
+  message ("WIP on main" for a stash saved without one). Clicking the row selects the stash, as the
   sidebar does, and lists its files in the inspector. Stashes are not drawn while a filter is
   on, and Up and Down skip them. The choices are remembered across restarts.
 - Review staged and unstaged file changes.

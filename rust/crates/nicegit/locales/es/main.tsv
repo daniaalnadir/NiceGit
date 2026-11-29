@@ -77,7 +77,6 @@ Pull (merge)	Traer (fusión)
 Pull (rebase)	Traer (rebase)
 Fetch, then merge the upstream's commits into the current branch	Obtener y luego fusionar los commits del upstream en la rama actual
 Fetch, then replay the current branch's commits onto the upstream	Obtener y luego reproducir los commits de la rama actual sobre el upstream
-{label}: {tooltip}	{label}: {tooltip}
 Save or close the file you are editing first.	Guarda o cierra primero el archivo que estás editando.
 Hide the terminal (Ctrl-`); its shells keep running	Ocultar la terminal (Ctrl-`); sus shells siguen en ejecución
 Welcome to NiceGit	Bienvenido a NiceGit

@@ -77,7 +77,6 @@ Pull (merge)	Puxar (mesclagem)
 Pull (rebase)	Puxar (rebase)
 Fetch, then merge the upstream's commits into the current branch	Buscar e depois mesclar os commits do upstream no branch atual
 Fetch, then replay the current branch's commits onto the upstream	Buscar e depois reaplicar os commits do branch atual sobre o upstream
-{label}: {tooltip}	{label}: {tooltip}
 Save or close the file you are editing first.	Salve ou feche primeiro o arquivo que você está editando.
 Hide the terminal (Ctrl-`); its shells keep running	Ocultar o terminal (Ctrl-`); seus shells continuam em execução
 Welcome to NiceGit	Bem-vindo ao NiceGit

@@ -150,7 +150,7 @@ pub fn paint_stash_row(painter: &Painter, rect: Rect, row: &StashRow, background
 }
 
 /// The message a stash shows in the history. Git's own wording for a stash saved without a
-/// message, "WIP on <branch>: <hash> <subject>", becomes "Stashed changes on <branch>", and
+/// message, "WIP on <branch>: <hash> <subject>", becomes "WIP on <branch>", and
 /// "On <branch>: <text>", as saved with a message, shows just the text. Anything else is kept.
 pub fn stash_display_message(message: &str) -> String {
     let message = message.trim();
@@ -159,11 +159,7 @@ pub fn stash_display_message(message: &str) -> String {
     }
     if let Some(rest) = message.strip_prefix("WIP on ") {
         let Some((branch, _)) = rest.split_once(": ") else { return message.to_string() };
-        return if branch == "(no branch)" {
-            tr("Stashed changes").to_string()
-        } else {
-            tr_fmt!("Stashed changes on {branch}", branch = branch)
-        };
+        return if branch == "(no branch)" { tr("Stashed changes").to_string() } else { tr_fmt!("WIP on {branch}", branch = branch) };
     }
     if let Some(rest) = message.strip_prefix("On ") {
         let Some((_, text)) = rest.split_once(": ") else { return message.to_string() };
@@ -428,8 +424,8 @@ mod tests {
 
     #[test]
     fn a_stash_saved_without_a_message_names_its_branch() {
-        assert_eq!(stash_display_message("WIP on main: 14dcf1e Add a second line"), "Stashed changes on main");
-        assert_eq!(stash_display_message("WIP on feature/a: b2c3d4e Fix: the thing"), "Stashed changes on feature/a");
+        assert_eq!(stash_display_message("WIP on main: 14dcf1e Add a second line"), "WIP on main");
+        assert_eq!(stash_display_message("WIP on feature/a: b2c3d4e Fix: the thing"), "WIP on feature/a");
     }
 
     #[test]

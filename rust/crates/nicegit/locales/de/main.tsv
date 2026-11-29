@@ -77,7 +77,6 @@ Pull (merge)	Pull (Merge)
 Pull (rebase)	Pull (Rebase)
 Fetch, then merge the upstream's commits into the current branch	Abrufen, dann die Commits des Upstreams in den aktuellen Branch mergen
 Fetch, then replay the current branch's commits onto the upstream	Abrufen, dann die Commits des aktuellen Branches auf den Upstream neu anwenden
-{label}: {tooltip}	{label}: {tooltip}
 Save or close the file you are editing first.	Die bearbeitete Datei zuerst speichern oder schließen.
 Hide the terminal (Ctrl-`); its shells keep running	Terminal ausblenden (Strg-`); seine Shells laufen weiter
 Welcome to NiceGit	Willkommen bei NiceGit

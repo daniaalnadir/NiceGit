@@ -464,15 +464,16 @@ fn the_main_window_stays_usable_while_the_editor_is_open() {
 }
 
 #[test]
-fn compact_toolbar_icons_name_themselves_on_hover() {
-    // At 1440 points with both sidebars and the Changes panel open, the toolbar shows icons
-    // alone; each still has its name as its accessible label and at the start of its tooltip.
+fn toolbar_buttons_keep_their_labels_and_overflow_into_more() {
+    // At 1440 points with both sidebars and the Changes panel open, not every button fits. Those
+    // shown keep their labels, the rest are in the More menu, and none is shown as an icon alone.
     let repo = repository();
     let mut harness = open(repo.path());
     loaded(&mut harness);
-    assert!(!shows(&harness, "Fetch: Download from all remotes"), "no tooltip before hovering");
+    assert!(harness.query_by_label("More").is_some(), "the buttons that do not fit are in the More menu");
     harness.get_by_label("Fetch").hover();
-    wait(&mut harness, "the tooltip", |h| shows(h, "Fetch: Download from all remotes"));
+    wait(&mut harness, "the tooltip", |h| shows(h, "Download from all remotes"));
+    assert!(!shows(&harness, "Fetch: Download from all remotes"), "the label shows on the button, not in the tooltip");
 }
 
 /// Chooses what the toolbar's Fetch and Pull button does, from the menu beside it.

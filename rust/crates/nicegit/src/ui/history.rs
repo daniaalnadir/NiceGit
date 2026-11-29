@@ -1105,20 +1105,16 @@ impl NiceGitApp {
             refs_painter.galley(egui::pos2(pill.left() + 7.0, y - galley.size().y / 2.0), galley, c.stash);
             if let Some(graph) = graph {
                 let node_x = graph_view::lane_x(graph, row.lane) - graph_view::NODE_RADIUS - 4.0;
-                let mut x = pill.right() + 4.0;
-                while x < node_x {
-                    painter.line_segment([egui::pos2(x, y), egui::pos2((x + 3.5).min(node_x), y)], egui::Stroke::new(1.5, tint(150)));
-                    x += 6.5;
+                if node_x > pill.right() + 4.0 {
+                    painter.line_segment([egui::pos2(pill.right() + 2.0, y), egui::pos2(node_x, y)], egui::Stroke::new(1.5, tint(200)));
                 }
             }
         }
-        // The reference, as a commit's short hash is shown.
+        // The stash commit's short hash, as a commit's is shown.
         if let Some(span) = layout.get(Column::Id) {
             let id_painter = painter.with_clip_rect(cell(span));
-            // Proportional, not monospace: `stash@{0}` is longer than a short hash and would not fit.
-            let font = FontId::proportional(11.5);
-            let reference = truncate_to(&id_painter, &stash.reference, span.span() - 16.0, font.clone());
-            id_painter.text(egui::pos2(span.min + 8.0, y), egui::Align2::LEFT_CENTER, reference, font, c.stash);
+            let font = FontId::monospace(11.5);
+            id_painter.text(egui::pos2(span.min + 8.0, y), egui::Align2::LEFT_CENTER, short(&stash.hash), font, c.stash);
         }
         let body = FontId::proportional(13.5);
         let subject_rect =

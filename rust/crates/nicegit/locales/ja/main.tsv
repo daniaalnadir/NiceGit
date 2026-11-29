@@ -77,7 +77,6 @@ Pull (merge)	プル（マージ）
 Pull (rebase)	プル（リベース）
 Fetch, then merge the upstream's commits into the current branch	取得してから、上流のコミットを現在のブランチにマージします
 Fetch, then replay the current branch's commits onto the upstream	取得してから、現在のブランチのコミットを上流の上に付け替えます
-{label}: {tooltip}	{label}: {tooltip}
 Save or close the file you are editing first.	編集中のファイルを先に保存するか閉じてください。
 Hide the terminal (Ctrl-`); its shells keep running	ターミナルを隠します (Ctrl-`)。シェルは実行されたままです
 Welcome to NiceGit	NiceGit へようこそ
