@@ -796,3 +796,24 @@ fn theme_screenshots() {
         save(&mut harness, &folder, name);
     }
 }
+
+#[test]
+#[ignore = "renders design-review screenshots; run on request"]
+fn error_details_screenshot() {
+    let Some(folder) = std::env::var_os("NICEGIT_SCREENSHOTS").map(PathBuf::from) else {
+        eprintln!("Set NICEGIT_SCREENSHOTS to a folder to render screenshots.");
+        return;
+    };
+    std::fs::create_dir_all(&folder).unwrap();
+    let repo = repository();
+    let mut harness = open_rendering(repo.path(), Appearance::Dark);
+    let text = "Could not push main: the remote rejected it.".to_string();
+    harness.state_mut().notice = Some(crate::app::Notice {
+        text: text.clone(),
+        is_error: true,
+        action: None,
+        detail: Some("To github.com:example/app.git\n ! [rejected]        main -> main (fetch first)\nerror: failed to push some refs to 'github.com:example/app.git'\nhint: Updates were rejected because the remote contains work that you do not\nhint: have locally. Integrate the remote changes (e.g.\nhint: 'git pull ...') before pushing again.".into()),
+    });
+    harness.state_mut().expanded_notice = Some(text);
+    save(&mut harness, &folder, "error-details");
+}

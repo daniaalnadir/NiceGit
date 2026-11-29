@@ -688,6 +688,9 @@ pub struct NiceGitApp {
     pub settings: Settings,
     pub busy: Option<String>,
     pub notice: Option<Notice>,
+    /// The text of the error notice whose details are open above the status bar. A new notice
+    /// has different text, so its details start closed.
+    pub expanded_notice: Option<String>,
     pub dialog: Option<Dialog>,
     pub tools: Vec<Box<dyn ToolWindow>>,
     pub palette: Option<crate::ui::palette::PaletteState>,
@@ -839,6 +842,7 @@ impl NiceGitApp {
             settings,
             busy: None,
             notice: None,
+            expanded_notice: None,
             dialog: None,
             tools: Vec::new(),
             merge_tool_exit: None,

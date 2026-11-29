@@ -3701,3 +3701,27 @@ fn a_commit_git_cannot_sign_is_refused_with_the_signing_notice() {
     assert_eq!(git(path, &["rev-parse", "HEAD"]), before, "nothing was committed");
     assert_eq!(harness.state().repo().unwrap().draft.summary, "Cannot sign", "the message comes back to the commit box");
 }
+
+#[test]
+fn an_error_notice_expands_to_show_its_whole_message_and_git_output() {
+    let repo = repository();
+    let mut harness = open(repo.path());
+    loaded(&mut harness);
+    harness.state_mut().notice = Some(crate::app::Notice {
+        text: "Could not push main.".into(),
+        is_error: true,
+        action: None,
+        detail: Some("fatal: the remote end hung up unexpectedly\nerror: failed to push some refs".into()),
+    });
+    settle(&mut harness);
+    assert!(!shows(&harness, "failed to push some refs"), "Git's output starts hidden");
+
+    harness.get_by_label_contains("Show details").click();
+    settle(&mut harness);
+    assert!(shows(&harness, "Error details"), "the details panel opens");
+    assert!(shows(&harness, "failed to push some refs"), "Git's whole output is shown");
+
+    harness.get_by_label_contains("Hide details").click();
+    settle(&mut harness);
+    assert!(!shows(&harness, "Error details"), "the details panel closes");
+}

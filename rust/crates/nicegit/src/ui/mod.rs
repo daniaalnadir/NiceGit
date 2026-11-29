@@ -324,6 +324,7 @@ impl NiceGitApp {
             egui::Panel::bottom("statusbar")
                 .frame(egui::Frame::new().inner_margin(egui::Margin::symmetric(14, 5)))
                 .show(ui, |ui| self.status_bar(ui));
+            self.notice_details(ui);
             self.terminal_panel(ui);
             self.operation_banner(ui);
             self.bisect_banner(ui);
@@ -532,6 +533,59 @@ impl NiceGitApp {
         self.dialog = Some(dialogs::Dialog::new_repository(initial_branch));
     }
 
+    /// The open error notice's whole message and Git's output, above the status bar, selectable
+    /// and scrollable, with buttons to copy it or find the command in the command log.
+    fn notice_details(&mut self, ui: &mut egui::Ui) {
+        let Some(notice) = self.notice.as_ref().filter(|n| n.is_error && self.expanded_notice.as_deref() == Some(n.text.as_str())) else {
+            return;
+        };
+        let c = theme::of(ui);
+        let (text, detail) = (notice.text.clone(), notice.detail.clone());
+        let full = match &detail {
+            Some(detail) => format!("{text}\n\n{}\n{detail}", tr("Git said:")),
+            None => text.clone(),
+        };
+        let (mut copy, mut show_log, mut close) = (false, false, false);
+        egui::Panel::bottom("notice details")
+            .resizable(false)
+            .frame(
+                egui::Frame::new().fill(c.removed_bg).inner_margin(egui::Margin::symmetric(14, 8)).stroke(egui::Stroke::new(1.0, c.border)),
+            )
+            .show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new(icon::WARNING_CIRCLE).color(c.danger));
+                    ui.label(RichText::new(tr("Error details")).strong().color(c.danger));
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        close = ui
+                            .add(egui::Button::new(RichText::new(icon::X).small()).frame(false))
+                            .on_hover_text(tr("Hide details"))
+                            .clicked();
+                        if detail.is_some() {
+                            show_log = ui.button(tr("Show in command log")).clicked();
+                        }
+                        copy = ui.button(format!("{}  {}", icon::COPY, tr("Copy"))).clicked();
+                    });
+                });
+                egui::ScrollArea::vertical().max_height(220.0).min_scrolled_height(160.0).auto_shrink([false, true]).show(ui, |ui| {
+                    ui.add(egui::Label::new(RichText::new(&text).color(ui.visuals().text_color())).wrap().selectable(true));
+                    if let Some(detail) = &detail {
+                        ui.add_space(4.0);
+                        ui.label(RichText::new(tr("Git said:")).small().color(c.muted));
+                        ui.add(egui::Label::new(RichText::new(detail.trim_end()).monospace()).wrap().selectable(true));
+                    }
+                });
+            });
+        if copy {
+            ui.ctx().copy_text(full);
+        }
+        if show_log {
+            self.open_tool(Box::new(crate::tools::command_log::CommandLogWindow::new()));
+        }
+        if close {
+            self.expanded_notice = None;
+        }
+    }
+
     fn status_bar(&mut self, ui: &mut egui::Ui) {
         let c = theme::of(ui);
         let Some(snapshot) = self.snapshot().cloned() else { return };
@@ -547,12 +601,21 @@ impl NiceGitApp {
                 // rather than pushing them out of view; the whole message is in its tooltip.
                 let (mut dismiss, mut pull, mut identity, mut stash) = (false, false, false, false);
                 let mut show_log = false;
+                let mut toggle_details: Option<bool> = None;
                 let mut fix_gpg: Option<String> = None;
                 let mut open_link: Option<String> = None;
                 let mut retry_commit: Option<crate::app::HookRetry> = None;
                 let mut apply_into: Option<(nicegit_core::Stash, bool)> = None;
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     dismiss = ui.add(egui::Button::new(RichText::new(icon::X).small()).frame(false)).on_hover_text(tr("Dismiss")).clicked();
+                    // An error's whole message, and Git's own words, open in a panel above the bar.
+                    if notice.is_error {
+                        let open = self.expanded_notice.as_deref() == Some(notice.text.as_str());
+                        let (glyph, label) = if open { (icon::CARET_DOWN, tr("Hide details")) } else { (icon::CARET_UP, tr("Show details")) };
+                        if ui.link(format!("{glyph} {label}")).clicked() {
+                            toggle_details = Some(!open);
+                        }
+                    }
                     // A failed Git command is listed in the command log, with its output.
                     if notice.is_error && detail.is_some() {
                         show_log = ui.link(tr("Show in command log")).clicked();
@@ -609,6 +672,9 @@ impl NiceGitApp {
                         copy_menu(&label, &full);
                     });
                 });
+                if let Some(open) = toggle_details {
+                    self.expanded_notice = open.then(|| self.notice.as_ref().map(|n| n.text.clone())).flatten();
+                }
                 if let Some(file) = fix_gpg {
                     self.notice = None;
                     self.remove_empty_gpg_format(file);
