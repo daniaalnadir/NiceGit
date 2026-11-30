@@ -434,16 +434,6 @@ fn show_inner(ui: &mut Ui, content: &DiffContent, options: &mut DiffOptions, fin
             // The rows that overlap the visible part of the diff.
             let first = tops.partition_point(|top| *top <= viewport.min.y).saturating_sub(1);
             let last = tops.partition_point(|top| *top < viewport.max.y).min(rows);
-            // The run of changed lines under the pointer, whose buttons show on its first row.
-            let hovered = buttons.and_then(|buttons| {
-                let pointer = ui.input(|input| input.pointer.hover_pos()).filter(|pointer| ui.clip_rect().contains(*pointer))?;
-                let y = pointer.y - origin.y;
-                content.blocks().iter().find_map(|block| {
-                    let first_row = block.iter().map(|&line| row_of_line(line)).min()?;
-                    let last_row = block.iter().map(|&line| row_of_line(line)).max()?;
-                    (tops[first_row] <= y && y < tops[last_row + 1]).then_some((buttons, block, first_row))
-                })
-            });
             for row in first..last {
                 let rect = Rect::from_min_size(origin + vec2(0.0, tops[row]), vec2(view.style.total, tops[row + 1] - tops[row]));
                 if words {
@@ -454,81 +444,91 @@ fn show_inner(ui: &mut Ui, content: &DiffContent, options: &mut DiffOptions, fin
                     draw_unified_row(ui, row, rect, &view, options, &mut response);
                 }
             }
-            // Drawn after the rows, so the buttons sit over the line they belong to.
-            let buttons_id = view.drag_id.with("block buttons");
-            let mut drawn = None;
-            if let Some((buttons, block, row)) = hovered {
-                let height = (tops[row + 1] - tops[row]).min(view.style.row_height + 6.0);
-                let area = Rect::from_min_max(
-                    pos2(origin.x + viewport.min.x, origin.y + tops[row]),
-                    pos2(origin.x + viewport.max.x - 14.0, origin.y + tops[row] + height),
-                );
-                let builder = egui::UiBuilder::new().max_rect(area).layout(egui::Layout::right_to_left(egui::Align::Center));
-                let shown = ui.scope_builder(builder, |ui| block_buttons(ui, buttons)).inner;
-                drawn = Some(shown.rect);
-                if let Some(action) = shown.action {
-                    response.block_action = Some((action, block.clone()));
+            // Drawn after the rows, so the buttons sit over the line they belong to. Every run of
+            // changed lines whose first row is visible shows its buttons on that row.
+            let mut drawn = Vec::new();
+            if let Some(buttons) = buttons {
+                for block in content.blocks() {
+                    let Some(first_row) = block.iter().map(|&line| row_of_line(line)).min() else {
+                        continue;
+                    };
+                    if first_row < first || first_row >= last {
+                        continue;
+                    }
+                    let height = (tops[first_row + 1] - tops[first_row]).min(view.style.row_height + 6.0);
+                    let area = Rect::from_min_max(
+                        pos2(origin.x + viewport.min.x, origin.y + tops[first_row]),
+                        pos2(origin.x + viewport.max.x - 14.0, origin.y + tops[first_row] + height),
+                    );
+                    let builder = egui::UiBuilder::new()
+                        .id_salt(("block buttons", first_row))
+                        .max_rect(area)
+                        .layout(egui::Layout::right_to_left(egui::Align::Center));
+                    let shown = ui.scope_builder(builder, |ui| block_buttons(ui, buttons)).inner;
+                    drawn.push(shown.rect);
+                    if let Some(action) = shown.action {
+                        response.block_action = Some((action, block.clone()));
+                    }
                 }
             }
             // Where the buttons are, so a press on them does not also select the line beneath.
-            ui.ctx().data_mut(|data| data.insert_temp(buttons_id, drawn));
+            ui.ctx().data_mut(|data| data.insert_temp(view.drag_id.with("block buttons"), drawn));
         });
     });
     response
 }
 
-/// The buttons drawn on a hovered run of changed lines and the one pressed, if any.
+/// The buttons drawn on a run of changed lines and the one pressed, if any.
 struct ShownButtons {
     rect: Rect,
     action: Option<BlockAction>,
 }
 
-/// Draws a run of changed lines' buttons from the right, in a frame that keeps them readable
-/// over the code beneath.
+/// Draws a run of changed lines' buttons from the right as framed buttons. Stage and Unstage are
+/// primary, Stash is neutral, and Discard is neutral with destructive text and outline.
 fn block_buttons(ui: &mut Ui, buttons: BlockButtons) -> ShownButtons {
     let c = theme::of(ui);
     let mut action = None;
-    let frame = egui::Frame::new()
-        .fill(ui.visuals().window_fill)
-        .stroke(Stroke::new(1.0, c.border))
-        .corner_radius(6.0)
-        .inner_margin(egui::Margin::symmetric(3, 1))
-        .show(ui, |ui| {
-            ui.spacing_mut().item_spacing.x = 2.0;
-            ui.spacing_mut().button_padding = vec2(6.0, 1.0);
-            // Laid out from the right, so the last added is leftmost.
-            let choices: Vec<(BlockAction, &str, &str, &str)> = match buttons {
-                BlockButtons::StageAndDiscard { stash } => {
-                    let mut choices = vec![
-                        (
-                            BlockAction::Discard,
-                            icon::ARROW_COUNTER_CLOCKWISE,
-                            tr("Discard"),
-                            tr("Discard this change from the file. You can undo it."),
-                        ),
-                        (BlockAction::Stage, icon::PLUS, tr("Stage"), tr("Stage this change")),
-                    ];
-                    if stash {
-                        choices.insert(
-                            1,
-                            (BlockAction::Stash, icon::ARCHIVE, tr("Stash"), tr("Stash this change and remove it from the file")),
-                        );
-                    }
+    let neutral = ui.visuals().widgets.inactive.weak_bg_fill;
+    let frame = ui.scope(|ui| {
+        ui.spacing_mut().item_spacing.x = 4.0;
+        ui.spacing_mut().button_padding = vec2(7.0, 1.0);
+        // Laid out from the right, so the last added is leftmost.
+        let choices: Vec<(BlockAction, &str, &str, &str)> = match buttons {
+            BlockButtons::StageAndDiscard { stash } => {
+                let mut choices = vec![
+                    (
+                        BlockAction::Discard,
+                        icon::ARROW_COUNTER_CLOCKWISE,
+                        tr("Discard"),
+                        tr("Discard this change from the file. You can undo it."),
+                    ),
+                    (BlockAction::Stage, icon::PLUS, tr("Stage"), tr("Stage this change")),
+                ];
+                if stash {
                     choices
+                        .insert(1, (BlockAction::Stash, icon::ARCHIVE, tr("Stash"), tr("Stash this change and remove it from the file")));
                 }
-                BlockButtons::Unstage => vec![(BlockAction::Unstage, icon::MINUS, tr("Unstage"), tr("Unstage this change"))],
-            };
-            for &(choice, glyph, label, tip) in &choices {
-                let text = RichText::new(format!("{glyph} {label}")).small();
-                let text = if choice == BlockAction::Discard { text.color(c.removed) } else { text };
-                let button = ui.add(egui::Button::new(text).frame(false)).on_hover_text(tip);
-                let name = tr_fmt!("{label} this change", label = label);
-                button.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &name));
-                if button.clicked() {
-                    action = Some(choice);
-                }
+                choices
             }
-        });
+            BlockButtons::Unstage => vec![(BlockAction::Unstage, icon::MINUS, tr("Unstage"), tr("Unstage this change"))],
+        };
+        for &(choice, glyph, label, tip) in &choices {
+            let text = RichText::new(format!("{glyph} {label}")).small();
+            let (text, fill, stroke) = match choice {
+                BlockAction::Stage | BlockAction::Unstage => (text.color(c.accent_text), c.accent, c.accent),
+                BlockAction::Discard => (text.color(c.removed), neutral, c.removed.gamma_multiply(0.6)),
+                _ => (text, neutral, c.border),
+            };
+            let button = egui::Button::new(text).fill(fill).stroke(Stroke::new(1.0, stroke)).corner_radius(5.0);
+            let button = ui.add(button).on_hover_text(tip);
+            let name = tr_fmt!("{label} this change", label = label);
+            button.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &name));
+            if button.clicked() {
+                action = Some(choice);
+            }
+        }
+    });
     ShownButtons { rect: frame.response.rect, action }
 }
 
@@ -941,9 +941,9 @@ fn select_by_pointer(ui: &Ui, view: &View, rect: Rect, line: usize, options: &mu
     let (pressed, down, pointer) =
         ui.input(|input| (input.pointer.primary_pressed(), input.pointer.primary_down(), input.pointer.interact_pos()));
     // A press on a run's buttons is for the button, not the line beneath it.
-    let buttons: Option<Rect> = ui.ctx().data(|data| data.get_temp::<Option<Rect>>(view.drag_id.with("block buttons"))).flatten();
+    let buttons: Vec<Rect> = ui.ctx().data(|data| data.get_temp::<Vec<Rect>>(view.drag_id.with("block buttons"))).unwrap_or_default();
     let inside = pointer.is_some_and(|position| {
-        rect.contains(position) && position.x >= rect.left() + view.style.lead && !buttons.is_some_and(|area| area.contains(position))
+        rect.contains(position) && position.x >= rect.left() + view.style.lead && !buttons.iter().any(|area| area.contains(position))
     });
     if inside {
         ui.ctx().set_cursor_icon(CursorIcon::PointingHand);

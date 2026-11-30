@@ -1,0 +1,6 @@
+Create or check out another local branch before deleting this one.	Crea o cambia a otra rama local antes de eliminar esta.
+{branch} is checked out, so NiceGit switches to {target} first, saving uncommitted changes in a stash as checkout does. {branch} is merged into {target}, so no commits are lost.	{branch} está activa, así que NiceGit cambia primero a {target} y guarda los cambios sin confirmar en un stash, como al cambiar de rama. {branch} está fusionada en {target}, así que no se pierde ningún commit.
+{branch} has commits that are not in {target}, so Git will refuse to delete it and NiceGit will not switch. Merge it into {target} first.	{branch} tiene commits que no están en {target}, así que Git se negará a eliminarla y NiceGit no cambiará de rama. Fusiónala primero en {target}.
+Switch and delete	Cambiar y eliminar
+Switched to {target} and deleted branch {name}. Your uncommitted changes were saved in a stash; apply it from Stashes when you need them.	Se cambió a {target} y se eliminó la rama {name}. Tus cambios sin confirmar se guardaron en un stash; aplícalo desde Stashes cuando lo necesites.
+Switched to {target} and deleted branch {name}.	Se cambió a {target} y se eliminó la rama {name}.

@@ -578,3 +578,59 @@ fn history_of_these_lines_lists_the_commits_that_changed_them() {
     assert!(shows(&harness, "Add a second line · Test"), "the commit that wrote line 2 is listed");
     assert!(!shows(&harness, "Start the notes · Test"), "the commit that wrote only line 1 is not listed");
 }
+
+#[test]
+fn double_click_a_branch_label_in_the_graph_to_check_it_out() {
+    let repo = repository();
+    let path = repo.path();
+    let owned = path.to_path_buf();
+    // Short frames, so the two clicks land within the double-click interval (see the sidebar test).
+    let mut harness =
+        Harness::builder().with_size(egui::vec2(1440.0, 900.0)).with_step_dt(0.02).build_eframe(move |cc| NiceGitApp::new(cc, Some(owned)));
+    loaded(&mut harness);
+
+    let at = harness.get_by_label("Branch label feature").rect().center();
+    harness.hover_at(at);
+    harness.step();
+    click_at(&mut harness, at);
+    harness.step();
+    click_at(&mut harness, at);
+    harness.step();
+    idle(&mut harness);
+    wait(&mut harness, "the checkout", |_| git(path, &["branch", "--show-current"]) == "feature");
+}
+
+#[test]
+fn delete_the_checked_out_branch_by_switching_to_main_first() {
+    let repo = repository();
+    let path = repo.path();
+    git(path, &["switch", "-q", "feature"]);
+    let mut harness = open(path);
+    loaded(&mut harness);
+
+    harness.get_by_label("Branch label feature").click_secondary();
+    settle(&mut harness);
+    harness.get_by_label_contains("Delete…").click();
+    wait(&mut harness, "the delete confirmation", |h| h.state().dialog.is_some());
+    assert!(shows(&harness, "switches to main first"), "the confirmation says which branch is checked out instead");
+    harness.get_by_label("Switch and delete").click();
+    idle(&mut harness);
+
+    wait(&mut harness, "the branch to be deleted", |_| git(path, &["branch", "--list", "--format=%(refname:short)"]) == "main");
+    assert_eq!(git(path, &["branch", "--show-current"]), "main");
+    assert!(harness.state().notice.as_ref().is_some_and(|n| n.text.starts_with("Switched to main and deleted branch feature")));
+}
+
+#[test]
+fn the_only_branch_offers_delete_but_cannot_use_it() {
+    let repo = repository();
+    let path = repo.path();
+    git(path, &["branch", "-D", "feature"]);
+    let mut harness = open(path);
+    loaded(&mut harness);
+
+    harness.get_by_label("Branch label main").click_secondary();
+    settle(&mut harness);
+    assert!(has_label(&harness, "Delete…"), "Delete is shown on the checked-out branch");
+    assert!(!enabled(&harness, "Delete…"), "with no other branch to switch to, Delete is shown disabled");
+}

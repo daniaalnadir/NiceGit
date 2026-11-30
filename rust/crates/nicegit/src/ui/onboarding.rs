@@ -102,10 +102,10 @@ pub struct TourTargets {
     pub toolbar: Option<Rect>,
 }
 
-/// Sprig's pictures, decoded on first use.
+/// Sprig's pictures, decoded on first use and again whenever the colour theme changes.
 #[derive(Default)]
 pub struct SprigImages {
-    loaded: Option<Pictures>,
+    loaded: Option<(theme::ColorTheme, Pictures)>,
 }
 
 /// The decoded pictures of Sprig, as textures. Each is absent only if it failed to decode.
@@ -125,21 +125,92 @@ enum Pose {
 
 impl SprigImages {
     fn get(&mut self, ctx: &egui::Context) -> Pictures {
-        self.loaded
-            .get_or_insert_with(|| Pictures {
-                wave: decode(ctx, "sprig-wave", include_bytes!("../../../../assets/mascot/sprig-wave.png")),
-                point: decode(ctx, "sprig-point", include_bytes!("../../../../assets/mascot/sprig-point.png")),
-                cheer: decode(ctx, "sprig-cheer", include_bytes!("../../../../assets/mascot/sprig-cheer.png")),
-            })
-            .clone()
+        let wanted = theme::color_theme();
+        if let Some((loaded, pictures)) = &self.loaded {
+            if *loaded == wanted {
+                return pictures.clone();
+            }
+        }
+        let hue = wanted.sprig_hue();
+        // The texture names carry the theme, so each theme's pictures are told apart.
+        let name = |pose: &str| format!("sprig-{pose}-{wanted:?}");
+        let pictures = Pictures {
+            wave: decode(ctx, &name("wave"), include_bytes!("../../../../assets/mascot/sprig-wave.png"), hue),
+            point: decode(ctx, &name("point"), include_bytes!("../../../../assets/mascot/sprig-point.png"), hue),
+            cheer: decode(ctx, &name("cheer"), include_bytes!("../../../../assets/mascot/sprig-cheer.png"), hue),
+        };
+        self.loaded = Some((wanted, pictures.clone()));
+        pictures
     }
 }
 
-fn decode(ctx: &egui::Context, name: &str, bytes: &[u8]) -> Option<egui::TextureHandle> {
+/// Decodes a picture into a texture. With a hue, Sprig's greens are turned to it first.
+fn decode(ctx: &egui::Context, name: &str, bytes: &[u8], hue: Option<f32>) -> Option<egui::TextureHandle> {
     let image = image::load_from_memory(bytes).ok()?.into_rgba8();
     let size = [image.width() as usize, image.height() as usize];
-    let color = egui::ColorImage::from_rgba_unmultiplied(size, image.as_raw());
+    let mut pixels = image.into_raw();
+    if let Some(hue) = hue {
+        recolor_sprig(&mut pixels, hue);
+    }
+    let color = egui::ColorImage::from_rgba_unmultiplied(size, &pixels);
     Some(ctx.load_texture(name, color, egui::TextureOptions::LINEAR))
+}
+
+/// Turns Sprig's greens to `hue` (in degrees) in RGBA `pixels`, keeping each pixel's saturation,
+/// lightness, and alpha. Only pixels that are green and saturated are changed: the dark eyes, the
+/// white highlights, the pink cheeks, and the stars keep their colours.
+fn recolor_sprig(pixels: &mut [u8], hue: f32) {
+    for pixel in pixels.chunks_mut(4) {
+        if pixel.len() < 4 || pixel[3] == 0 {
+            continue;
+        }
+        let (h, s, l) = rgb_to_hsl(pixel[0], pixel[1], pixel[2]);
+        // The lightness floor keeps the eyes (#1F2B27) out: they are green-tinted, but too dark to be Sprig's body.
+        if (85.0..=185.0).contains(&h) && s >= 0.15 && l >= 0.2 {
+            let (r, g, b) = hsl_to_rgb(hue, s, l);
+            pixel[0] = r;
+            pixel[1] = g;
+            pixel[2] = b;
+        }
+    }
+}
+
+/// Hue in degrees (0 to 360), saturation, and lightness (both 0 to 1) of an RGB colour.
+fn rgb_to_hsl(r: u8, g: u8, b: u8) -> (f32, f32, f32) {
+    let (r, g, b) = (f32::from(r) / 255.0, f32::from(g) / 255.0, f32::from(b) / 255.0);
+    let max = r.max(g).max(b);
+    let min = r.min(g).min(b);
+    let l = (max + min) / 2.0;
+    let delta = max - min;
+    if delta <= f32::EPSILON {
+        return (0.0, 0.0, l);
+    }
+    let s = delta / (1.0 - (2.0 * l - 1.0).abs());
+    let hue = if max == r {
+        60.0 * ((g - b) / delta).rem_euclid(6.0)
+    } else if max == g {
+        60.0 * ((b - r) / delta + 2.0)
+    } else {
+        60.0 * ((r - g) / delta + 4.0)
+    };
+    (hue, s, l)
+}
+
+/// RGB bytes of a colour given by hue in degrees, saturation, and lightness.
+fn hsl_to_rgb(hue: f32, s: f32, l: f32) -> (u8, u8, u8) {
+    let chroma = (1.0 - (2.0 * l - 1.0).abs()) * s;
+    let x = chroma * (1.0 - ((hue / 60.0).rem_euclid(2.0) - 1.0).abs());
+    let m = l - chroma / 2.0;
+    let (r, g, b) = match (hue.rem_euclid(360.0) / 60.0) as u32 {
+        0 => (chroma, x, 0.0),
+        1 => (x, chroma, 0.0),
+        2 => (0.0, chroma, x),
+        3 => (0.0, x, chroma),
+        4 => (x, 0.0, chroma),
+        _ => (chroma, 0.0, x),
+    };
+    let byte = |value: f32| ((value + m).clamp(0.0, 1.0) * 255.0).round() as u8;
+    (byte(r), byte(g), byte(b))
 }
 
 impl Pictures {
@@ -652,4 +723,60 @@ fn identity_page(
         }
         moved
     })
+}
+
+#[cfg(test)]
+mod sprig_tests {
+    use super::recolor_sprig;
+
+    /// One RGBA pixel after recolouring.
+    fn recolored(rgba: [u8; 4], hue: f32) -> [u8; 4] {
+        let mut pixels = rgba.to_vec();
+        recolor_sprig(&mut pixels, hue);
+        [pixels[0], pixels[1], pixels[2], pixels[3]]
+    }
+
+    fn hue_of(rgba: [u8; 4]) -> f32 {
+        super::rgb_to_hsl(rgba[0], rgba[1], rgba[2]).0
+    }
+
+    #[test]
+    fn sprig_green_takes_the_theme_hue() {
+        // #3DBE7E, the body's middle green, turned to Blossom's pink.
+        let pixel = recolored([0x3d, 0xbe, 0x7e, 0xff], 335.0);
+        assert!((hue_of(pixel) - 335.0).abs() < 2.0, "hue {} is near 335", hue_of(pixel));
+        // Turned to Mint's green, it stays green.
+        let mint = recolored([0x3d, 0xbe, 0x7e, 0xff], 165.0);
+        assert!((hue_of(mint) - 165.0).abs() < 2.0, "hue {} is near 165", hue_of(mint));
+    }
+
+    #[test]
+    fn recolouring_keeps_lightness_and_saturation() {
+        let before = super::rgb_to_hsl(0x3d, 0xbe, 0x7e);
+        let after = recolored([0x3d, 0xbe, 0x7e, 0xff], 262.0);
+        let (_, s, l) = super::rgb_to_hsl(after[0], after[1], after[2]);
+        assert!((s - before.1).abs() < 0.02, "saturation {s} is kept");
+        assert!((l - before.2).abs() < 0.02, "lightness {l} is kept");
+    }
+
+    #[test]
+    fn the_eyes_cheeks_and_highlights_keep_their_colours() {
+        for rgba in [
+            [0x1f, 0x2b, 0x27, 0xff], // the eyes and mouth
+            [0xff, 0x8f, 0xa3, 0xff], // the pink cheeks
+            [0xff, 0xff, 0xff, 0xff], // white
+            [0xff, 0xd6, 0x6b, 0xff], // the yellow stars
+            [0x9b, 0xe7, 0xff, 0xff], // the blue stars
+        ] {
+            assert_eq!(recolored(rgba, 22.0), rgba, "{rgba:?} is unchanged");
+        }
+    }
+
+    #[test]
+    fn alpha_is_preserved_and_transparent_pixels_are_skipped() {
+        let half = recolored([0x3d, 0xbe, 0x7e, 0x80], 205.0);
+        assert_eq!(half[3], 0x80, "partly transparent alpha is kept");
+        let clear = recolored([0x3d, 0xbe, 0x7e, 0x00], 205.0);
+        assert_eq!(clear, [0x3d, 0xbe, 0x7e, 0x00], "a transparent pixel is unchanged");
+    }
 }

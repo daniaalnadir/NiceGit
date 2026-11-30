@@ -11,7 +11,7 @@ use crate::claude::ClaudeModel;
 use crate::conventional::ConventionalCommits;
 use crate::i18n::Locale;
 use crate::issue_links::IssueLinkRule;
-use crate::theme::{Appearance, GraphPalette};
+use crate::theme::{Appearance, ColorTheme, GraphPalette};
 use crate::tools::image_diff::ImageDiffMode;
 
 pub const STORAGE_KEY: &str = "nicegit.settings";
@@ -344,6 +344,8 @@ pub struct Settings {
     pub language: Language,
     pub appearance: Appearance,
     pub graph_palette: GraphPalette,
+    /// The colour theme: Classic, or a pastel tint of the interface. Older settings read as Classic.
+    pub color_theme: ColorTheme,
     pub split_diff: bool,
     /// Whether a diff shows changed words merged into one line, instead of whole lines.
     pub word_diff: bool,
@@ -416,8 +418,9 @@ pub struct Settings {
     /// and in the sidebar. Turning it off also stops reading the requests.
     #[serde(default = "default_true")]
     pub show_branch_checks: bool,
-    /// Whether the commit graph draws each stash as a row above the commit it was made on.
-    #[serde(default)]
+    /// Whether the commit graph draws each stash as a row above the commit it was made on. The
+    /// key is renamed so that settings saved while this was off still turn it on.
+    #[serde(rename = "show_stashes_in_graph", default = "default_true")]
     pub show_stashes: bool,
     /// How many unchanged lines each diff shows around its changes.
     #[serde(default)]
@@ -531,6 +534,7 @@ impl Default for Settings {
             language: Language::System,
             appearance: Appearance::System,
             graph_palette: GraphPalette::Standard,
+            color_theme: ColorTheme::Classic,
             split_diff: false,
             word_diff: false,
             larger_text: false,
@@ -559,7 +563,7 @@ impl Default for Settings {
             show_remote_labels: true,
             show_tag_labels: true,
             show_branch_checks: true,
-            show_stashes: false,
+            show_stashes: true,
             diff_context: DiffContextSetting::default(),
             image_diff_mode: ImageDiffMode::default(),
             clone_folder: None,
@@ -746,6 +750,20 @@ mod tests {
     }
 
     #[test]
+    fn settings_saved_before_the_colour_theme_read_as_classic() {
+        use crate::theme::ColorTheme;
+        let mut storage = MemoryStorage::default();
+        let settings = Settings { color_theme: ColorTheme::Blossom, ..Settings::default() };
+        eframe::set_value(&mut storage, STORAGE_KEY, &settings);
+        let saved = storage.get_string(STORAGE_KEY).expect("saved settings");
+        assert!(saved.contains(",color_theme:Blossom"), "the theme field is written: {saved}");
+        let older = saved.replacen(",color_theme:Blossom", "", 1);
+        storage.set_string(STORAGE_KEY, older);
+        let loaded: Settings = eframe::get_value(&storage, STORAGE_KEY).expect("older settings");
+        assert_eq!(loaded.color_theme, ColorTheme::Classic);
+    }
+
+    #[test]
     fn hidden_branches_round_trip_for_their_checkout_only() {
         let folder = Path::new("/work/repo");
         let mut settings = Settings::default();
@@ -824,7 +842,7 @@ mod tests {
     #[test]
     fn graph_display_options_start_as_labels_on_and_stashes_off() {
         let defaults = Settings::default();
-        assert!(defaults.show_remote_labels && defaults.show_tag_labels && !defaults.show_stashes);
+        assert!(defaults.show_remote_labels && defaults.show_tag_labels && defaults.show_stashes);
         let mut storage = MemoryStorage::default();
         let settings = Settings { show_tag_labels: false, show_stashes: true, ..Settings::default() };
         eframe::set_value(&mut storage, STORAGE_KEY, &settings);
@@ -839,14 +857,26 @@ mod tests {
         let saved = storage.get_string(STORAGE_KEY).expect("saved settings");
         // Remove the three fields as an older file has none of them.
         let mut older = saved.clone();
-        for field in ["show_remote_labels:true", "show_tag_labels:true", "show_stashes:false"] {
+        for field in ["show_remote_labels:true", "show_tag_labels:true", "show_stashes_in_graph:true"] {
             let before = older.clone();
             older = older.replacen(&format!(",{field}"), "", 1);
             assert_ne!(older, before, "{field} is in the saved settings");
         }
         storage.set_string(STORAGE_KEY, older);
         let loaded: Settings = eframe::get_value(&storage, STORAGE_KEY).expect("older settings still load");
-        assert!(loaded.show_remote_labels && loaded.show_tag_labels && !loaded.show_stashes);
+        assert!(loaded.show_remote_labels && loaded.show_tag_labels && loaded.show_stashes);
+    }
+
+    #[test]
+    fn a_stash_setting_saved_under_the_old_key_is_ignored() {
+        let mut storage = MemoryStorage::default();
+        eframe::set_value(&mut storage, STORAGE_KEY, &Settings::default());
+        let saved = storage.get_string(STORAGE_KEY).expect("saved settings");
+        let older = saved.replacen("show_stashes_in_graph:true", "show_stashes:false", 1);
+        assert_ne!(older, saved, "the field is in the saved settings");
+        storage.set_string(STORAGE_KEY, older);
+        let loaded: Settings = eframe::get_value(&storage, STORAGE_KEY).expect("settings with the old key still load");
+        assert!(loaded.show_stashes, "the old key is ignored, so stashes are shown");
     }
 
     #[test]

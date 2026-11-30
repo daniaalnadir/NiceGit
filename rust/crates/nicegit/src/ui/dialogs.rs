@@ -32,6 +32,13 @@ pub enum Pending {
         branch: Branch,
         force: bool,
     },
+    /// Deleting the checked-out branch: switching to `target` first, as Git refuses otherwise.
+    /// `head` is the commit shown when the confirmation opened.
+    SwitchAndDeleteBranch {
+        branch: Branch,
+        target: Branch,
+        head: Option<String>,
+    },
     /// Several local branches chosen together, each with whether it was shown as unmerged.
     DeleteBranches {
         branches: Vec<(Branch, bool)>,
@@ -615,6 +622,7 @@ impl Pending {
             Pending::Discard(_)
                 | Pending::DiscardAll(_)
                 | Pending::DeleteBranch { .. }
+                | Pending::SwitchAndDeleteBranch { .. }
                 | Pending::DeleteBranches { .. }
                 | Pending::DeleteTag { .. }
                 | Pending::DeleteRemoteBranch { .. }
@@ -1471,6 +1479,24 @@ impl NiceGitApp {
                     let entry = crate::app::HistoryEntry { title: "Delete branch".into(), detail: Some(name.clone()), step };
                     Ok((Some(tr_fmt!("Deleted branch {name}.", name = name)), Some(crate::app::Recorded::Step(entry))))
                 })
+            }
+            Pending::SwitchAndDeleteBranch { branch, target, head } => {
+                let name = branch.name.clone();
+                self.act_with_record("Delete branch", self.guard_rewrite(move |client, path| {
+                    let (deletion, stashed) = client.switch_and_delete_branch_keeping_undo(&branch, &target, head.as_deref(), path)?;
+                    let step = nicegit_core::undo::UndoStep::BranchDeletions(vec![deletion]);
+                    let entry = crate::app::HistoryEntry { title: "Delete branch".into(), detail: Some(name.clone()), step };
+                    let message = if stashed {
+                        tr_fmt!(
+                            "Switched to {target} and deleted branch {name}. Your uncommitted changes were saved in a stash; apply it from Stashes when you need them.",
+                            target = target.name,
+                            name = name
+                        )
+                    } else {
+                        tr_fmt!("Switched to {target} and deleted branch {name}.", target = target.name, name = name)
+                    };
+                    Ok((Some(message), Some(crate::app::Recorded::Step(entry))))
+                }))
             }
             Pending::DeleteBranches { branches } => {
                 let count = branches.len();

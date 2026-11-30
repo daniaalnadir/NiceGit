@@ -107,6 +107,8 @@ mod ui_tests_stacks;
 #[cfg(test)]
 mod ui_tests_stash_lines;
 #[cfg(test)]
+mod ui_tests_themes;
+#[cfg(test)]
 mod ui_tests_tools;
 #[cfg(test)]
 mod ui_tests_updates;

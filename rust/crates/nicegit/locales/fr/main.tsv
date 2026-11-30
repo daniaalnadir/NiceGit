@@ -77,7 +77,6 @@ Pull (merge)	Tirer (fusion)
 Pull (rebase)	Tirer (rebase)
 Fetch, then merge the upstream's commits into the current branch	Récupérer, puis fusionner les commits de l'amont dans la branche courante
 Fetch, then replay the current branch's commits onto the upstream	Récupérer, puis rejouer les commits de la branche courante sur l'amont
-{label}: {tooltip}	{label} : {tooltip}
 Save or close the file you are editing first.	Enregistrez ou fermez d'abord le fichier que vous modifiez.
 Hide the terminal (Ctrl-`); its shells keep running	Masquer le terminal (Ctrl-`) ; ses shells continuent de tourner
 Welcome to NiceGit	Bienvenue dans NiceGit

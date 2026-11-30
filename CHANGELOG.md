@@ -2,7 +2,22 @@
 
 ## Unreleased
 
+## 2.5.0 - Worktrees and pastel themes
+
+NiceGit 2.5 is built for working alongside coding agents: every worktree, its changes and
+the agent working in it are a click away. It adds five pastel themes, shows stashes right
+in the graph, and makes everyday actions quicker: double-click a branch label to check it
+out, delete the branch you're on, stage hunks with buttons that are always there, and open
+any error's full details.
+
 - Worktrees for working alongside coding agents: the sidebar, a new toolbar Worktree picker and the Worktrees window show each worktree's changes, lock and agent (Claude Code, Codex, Cursor), refreshed in the background. Create a worktree on a new branch from any branch or commit, or at a detached commit; lock, unlock, move and repair worktrees; and remove one with uncommitted files after NiceGit saves them as a snapshot, optionally deleting its merged branch. The graph marks branches checked out in other worktrees.
+- Pastel themes: Blossom, Mint, Lavender, Peach and Sky, in light and dark, chosen in Settings beside a matching Pastel graph palette. Sprig takes the theme's colour.
+- Double-click a branch label in the graph to check out that branch.
+- Delete the checked-out branch from its menu: NiceGit switches to main (or another local branch) first, when the branch is merged into it.
+- The Stage, Stash and Discard buttons on each run of changed lines now always show, as proper buttons, instead of only on hover.
+- Error messages in the status bar have Show details, which opens the whole message and Git's output above the bar, selectable and with a Copy button.
+- Stashes show in the graph by default, branching off the commit they were made on, as an amber tile joined to it by a curved line, with a Stash label, its short hash, and a short message ("WIP on main" for an unnamed stash). Turn them off from the graph's Show menu.
+- Toolbar buttons always keep their labels as the window narrows; the buttons that no longer fit move into the More menu.
 - Fixed: sidebar rows with a marker or count no longer push their name to the right.
 
 ## 2.4.0 - Meet Sprig

@@ -87,6 +87,8 @@ fn turning_the_feature_on_in_settings_shows_the_button_in_the_commit_box() {
     loaded(&mut harness);
     harness.state_mut().show_settings = true;
     wait(&mut harness, "the Claude switch", |h| h.query_by_label("Draft commit messages with Claude").is_some());
+    harness.get_by_label("Draft commit messages with Claude").scroll_to_me();
+    settle(&mut harness);
     harness.get_by_label("Draft commit messages with Claude").click();
     settle(&mut harness);
     assert!(harness.state().settings.draft_with_claude, "the switch is on");

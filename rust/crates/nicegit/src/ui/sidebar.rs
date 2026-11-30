@@ -1247,8 +1247,40 @@ impl NiceGitApp {
                     ui.close();
                     self.request_delete_selected_branches(snapshot);
                 }
-            } else if !branch.is_current && ui.add_enabled(idle, egui::Button::new(format!("{}  {}", icon::TRASH, tr("Delete…")))).clicked()
-            {
+            } else if branch.is_current {
+                // Git refuses to delete the branch it is on, so NiceGit switches to another first.
+                let target = switch_target_for_delete(branch, snapshot);
+                let can_delete = idle && snapshot.operation.is_none() && target.is_some();
+                let button = ui.add_enabled(can_delete, egui::Button::new(format!("{}  {}", icon::TRASH, tr("Delete…"))));
+                let button = if target.is_none() {
+                    button.on_disabled_hover_text(tr("Create or check out another local branch before deleting this one."))
+                } else {
+                    button
+                };
+                if let (true, Some(target)) = (button.clicked(), target) {
+                    ui.close();
+                    let merged = crate::app::commit_reaches(&snapshot.commits, &target.tip, &branch.tip) || target.tip == branch.tip;
+                    let message = if merged {
+                        tr_fmt!(
+                            "{branch} is checked out, so NiceGit switches to {target} first, saving uncommitted changes in a stash as checkout does. {branch} is merged into {target}, so no commits are lost.",
+                            branch = branch.name,
+                            target = target.name
+                        )
+                    } else {
+                        tr_fmt!(
+                            "{branch} has commits that are not in {target}, so Git will refuse to delete it and NiceGit will not switch. Merge it into {target} first.",
+                            branch = branch.name,
+                            target = target.name
+                        )
+                    };
+                    self.confirm(
+                        tr_fmt!("Delete branch {branch}?", branch = branch.name),
+                        message,
+                        tr("Switch and delete"),
+                        Pending::SwitchAndDeleteBranch { branch: branch.clone(), target, head: snapshot.head_hash.clone() },
+                    );
+                }
+            } else if ui.add_enabled(idle, egui::Button::new(format!("{}  {}", icon::TRASH, tr("Delete…")))).clicked() {
                 ui.close();
                 let merged = Self::branch_is_merged(branch, snapshot);
                 // Like the Mac app, this is Git's safe delete: an unmerged branch is refused.
@@ -1377,6 +1409,20 @@ impl NiceGitApp {
             }
         }
     }
+}
+
+/// The local branch to switch to before deleting the checked-out `branch`: the usual default
+/// branch names first, then any other local branch. Branches checked out in another worktree are
+/// left out, since Git refuses a second checkout.
+pub(crate) fn switch_target_for_delete(branch: &Branch, snapshot: &Snapshot) -> Option<Branch> {
+    let elsewhere = |name: &str| snapshot.worktrees.iter().any(|w| w.branch.as_deref() == Some(name) && w.path != snapshot.root_path);
+    let candidates: Vec<&Branch> =
+        snapshot.branches.iter().filter(|b| !b.is_remote && !b.is_detached() && b.name != branch.name && !elsewhere(&b.name)).collect();
+    ["main", "master", "trunk", "develop"]
+        .iter()
+        .find_map(|name| candidates.iter().find(|b| b.name == *name))
+        .or_else(|| candidates.first())
+        .map(|b| (*b).clone())
 }
 
 #[cfg(test)]

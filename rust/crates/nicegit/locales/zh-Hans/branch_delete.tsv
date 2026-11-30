@@ -1,0 +1,6 @@
+Create or check out another local branch before deleting this one.	请先创建或检出另一个本地分支，再删除此分支。
+{branch} is checked out, so NiceGit switches to {target} first, saving uncommitted changes in a stash as checkout does. {branch} is merged into {target}, so no commits are lost.	{branch} 已检出，因此 NiceGit 会先切换到 {target}，并像检出时一样将未提交的更改保存到储藏中。{branch} 已合并到 {target}，不会丢失任何提交。
+{branch} has commits that are not in {target}, so Git will refuse to delete it and NiceGit will not switch. Merge it into {target} first.	{branch} 包含 {target} 中没有的提交，因此 Git 会拒绝删除它，NiceGit 也不会切换。请先将其合并到 {target}。
+Switch and delete	切换并删除
+Switched to {target} and deleted branch {name}. Your uncommitted changes were saved in a stash; apply it from Stashes when you need them.	已切换到 {target} 并删除分支 {name}。你未提交的更改已保存到储藏中；需要时可在“储藏”中应用。
+Switched to {target} and deleted branch {name}.	已切换到 {target} 并删除分支 {name}。

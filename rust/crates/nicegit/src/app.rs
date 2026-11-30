@@ -688,6 +688,9 @@ pub struct NiceGitApp {
     pub settings: Settings,
     pub busy: Option<String>,
     pub notice: Option<Notice>,
+    /// The text of the error notice whose details are open above the status bar. A new notice
+    /// has different text, so its details start closed.
+    pub expanded_notice: Option<String>,
     pub dialog: Option<Dialog>,
     pub tools: Vec<Box<dyn ToolWindow>>,
     pub palette: Option<crate::ui::palette::PaletteState>,
@@ -732,7 +735,7 @@ pub struct NiceGitApp {
     pub(crate) quick_loads: usize,
     #[cfg(test)]
     pub(crate) full_loads: usize,
-    applied_appearance: Option<(theme::Appearance, theme::GraphPalette)>,
+    applied_appearance: Option<(theme::Appearance, theme::GraphPalette, theme::ColorTheme)>,
     pub pending_clone: Option<Task<nicegit_core::Result<PathBuf>>>,
     /// Reading the tags a remote lacks, before the push confirmation opens.
     pub pending_tag_scan: Option<TagScan>,
@@ -839,6 +842,7 @@ impl NiceGitApp {
             settings,
             busy: None,
             notice: None,
+            expanded_notice: None,
             dialog: None,
             tools: Vec::new(),
             merge_tool_exit: None,
@@ -3433,8 +3437,10 @@ impl NiceGitApp {
 
     fn apply_theme(&mut self, ctx: &egui::Context) {
         let appearance = if self.preview_light { theme::Appearance::Light } else { self.settings.appearance };
-        let wanted = (appearance, self.settings.graph_palette);
+        let wanted = (appearance, self.settings.graph_palette, self.settings.color_theme);
         if self.applied_appearance != Some(wanted) {
+            // The colour theme is set first, so the visuals are built from it.
+            theme::set_color_theme(wanted.2);
             theme::apply(ctx, wanted.0);
             theme::set_graph_palette(wanted.1);
             self.applied_appearance = Some(wanted);

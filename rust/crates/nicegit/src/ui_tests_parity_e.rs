@@ -273,6 +273,9 @@ fn pop_a_stash_from_the_sidebar_menu_after_confirming() {
     assert_eq!(git(path, &["stash", "list"]).lines().count(), 1, "one stash exists");
     let mut harness = open(path);
     loaded(&mut harness);
+    // The graph draws stashes by default too; these tests are about the sidebar's rows.
+    harness.state_mut().settings.show_stashes = false;
+    settle(&mut harness);
 
     harness.get_by_label_contains("Draft changes").click_secondary();
     settle(&mut harness);
@@ -349,6 +352,9 @@ fn rename_a_stash_from_the_sidebar_menu() {
     git(path, &["stash", "push", "-q", "-m", "Newer work"]);
     let mut harness = open(path);
     loaded(&mut harness);
+    // The graph draws stashes by default too; these tests are about the sidebar's rows.
+    harness.state_mut().settings.show_stashes = false;
+    settle(&mut harness);
 
     harness.get_by_label_contains("Older work").click_secondary();
     settle(&mut harness);
@@ -411,6 +417,9 @@ fn delete_a_stash_from_the_sidebar_menu_then_undo_it() {
     git(path, &["stash", "push", "-q", "-m", "Draft changes"]);
     let mut harness = open(path);
     loaded(&mut harness);
+    // The graph draws stashes by default too; these tests are about the sidebar's rows.
+    harness.state_mut().settings.show_stashes = false;
+    settle(&mut harness);
 
     harness.get_by_label_contains("Draft changes").click_secondary();
     settle(&mut harness);

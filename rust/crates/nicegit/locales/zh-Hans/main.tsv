@@ -77,7 +77,6 @@ Pull (merge)	拉取（合并）
 Pull (rebase)	拉取（变基）
 Fetch, then merge the upstream's commits into the current branch	先获取，然后将上游的提交合并到当前分支
 Fetch, then replay the current branch's commits onto the upstream	先获取，然后将当前分支的提交变基到上游之上
-{label}: {tooltip}	{label}：{tooltip}
 Save or close the file you are editing first.	请先保存或关闭正在编辑的文件。
 Hide the terminal (Ctrl-`); its shells keep running	隐藏终端 (Ctrl-`)；其中的 shell 会继续运行
 Welcome to NiceGit	欢迎使用 NiceGit

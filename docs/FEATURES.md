@@ -2,7 +2,7 @@
 
 NiceGit is a free Git client for macOS, Windows, and Linux, built with Rust. The goal is to make the everyday GitKraken-style workflow available without paid seats or feature gates.
 
-**Status: 2.4.0 preview.** A working desktop client under active development, not
+**Status: 2.5.0 preview.** A working desktop client under active development, not
 a drop-in replacement for every GitKraken feature. Back up important work before
 trying history-changing operations. NiceGit is an independent project and is not
 affiliated with GitKraken.
@@ -83,9 +83,10 @@ See [Contributing](../CONTRIBUTING.md), [Security](../SECURITY.md), and
   applies whatever the branches shown are, and it is not remembered across restarts.
 - Choose what the graph draws from the header's Show menu, which changes nothing in Git. "Remote
   branch labels" hides labels such as `origin/main`; a local branch that tracks one keeps its
-  label, and the commits stay in the graph. "Tag labels" hides tag labels. "Stashes", off by
+  label, and the commits stay in the graph. "Tag labels" hides tag labels. "Stashes", on by
   default, draws each stash as a row directly above the commit it was made on, when that commit
-  is loaded, with `stash@{n}` and its message. Clicking the row selects the stash, as the
+  is loaded: an amber tile joined to that commit by a curved line, with its short hash and its
+  message ("WIP on main" for a stash saved without one). Clicking the row selects the stash, as the
   sidebar does, and lists its files in the inspector. Stashes are not drawn while a filter is
   on, and Up and Down skip them. The choices are remembered across restarts.
 - Review staged and unstaged file changes.
@@ -152,8 +153,10 @@ See [Contributing](../CONTRIBUTING.md), [Security](../SECURITY.md), and
   applies a chosen profile the same way Repository Settings' Apply does; Manage identities opens
   the Saved profiles section. The commit box shows "Committing as" with the author it will use,
   or warns when no identity is set.
-- Settings (Command-comma): System, Light, or Dark appearance; Standard, colour-blind safe,
-  or Muted graph colours; and default diff options.
+- Settings (Command-comma): System, Light, or Dark appearance; a Classic theme or one of five
+  pastel themes (Blossom, Mint, Lavender, Peach, Sky), each with light and dark variants, which
+  also recolour Sprig; Standard, colour-blind safe, Muted, or Pastel graph colours; and default
+  diff options.
 - Updates: NiceGit asks GitHub once a day for the newest release's version number, through the
   system `curl`, and sends nothing else. When a newer version exists, a notice along the bottom
   of the window offers Download, which opens the releases page, and Dismiss, which hides that
@@ -270,7 +273,10 @@ See [Contributing](../CONTRIBUTING.md), [Security](../SECURITY.md), and
   an earlier version.
 - Stage, unstage, and commit changes.
 - Create and checkout local branches.
-- Rename branches and delete merged branches from their context menu.
+- Rename branches and delete merged branches from their context menu. Deleting the checked-out
+  branch switches to main (or master, trunk, develop, or another local branch) first, and only
+  when the branch is merged into it.
+- Double-click a branch label in the graph, or a branch in the sidebar, to check it out.
 - Command-click local branches in the sidebar to select several, then delete them together
   from the context menu. Escape clears the selection; the current branch cannot be chosen.
 - Create local tags from commits, inspect their targets, and delete local tags.

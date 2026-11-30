@@ -14,19 +14,12 @@ use crate::ui::dialogs::{Dialog, InputKind};
 
 /// Space either side of a labelled button's label.
 const LABEL_PADDING: f32 = 7.0;
+/// The narrowest a button is, and the width of the More menu.
 const COMPACT_WIDTH: f32 = 34.0;
 /// The width of the arrow beside a button that has a menu of choices.
 const CARET_WIDTH: f32 = 16.0;
 /// The room between two groups of buttons: space, a thin rule, and space.
 const GROUP_GAP: f32 = 15.0;
-
-#[derive(Clone, Copy, PartialEq)]
-enum ToolStyle {
-    /// An icon above a short label.
-    Full,
-    /// The icon alone, with the label in its tooltip.
-    Compact,
-}
 
 #[derive(Clone, Copy)]
 enum ToolAction {
@@ -79,10 +72,10 @@ impl ToolItem {
         self
     }
 
-    /// The room the button takes in `style`, including its arrow.
-    fn width(&self, ui: &Ui, style: ToolStyle) -> f32 {
+    /// The room the button takes, including its arrow.
+    fn width(&self, ui: &Ui) -> f32 {
         let caret = self.menu || self.history.is_some();
-        tool_width(ui, &self.label, style) + 2.0 + if caret { CARET_WIDTH + 2.0 } else { 0.0 }
+        tool_width(ui, &self.label) + 2.0 + if caret { CARET_WIDTH + 2.0 } else { 0.0 }
     }
 }
 
@@ -141,12 +134,12 @@ fn history_list(ui: &mut Ui, titles: &[String]) {
 }
 
 /// A small count on a toolbar button's icon, at its upper right.
-fn badge(ui: &Ui, rect: egui::Rect, count: usize, style: ToolStyle) {
+fn badge(ui: &Ui, rect: egui::Rect, count: usize) {
     let c = theme::of(ui);
     let text = if count > 99 { "99+".to_string() } else { count.to_string() };
     let galley = ui.painter().layout_no_wrap(text, egui::FontId::proportional(9.5), c.accent_text);
     // Over the icon: lower in a labelled button, where the label sits above it.
-    let icon_top = if style == ToolStyle::Full { rect.bottom() - 26.0 } else { rect.center().y - 12.0 };
+    let icon_top = rect.bottom() - 26.0;
     let size = egui::vec2((galley.size().x + 7.0).max(15.0), 15.0);
     let badge = egui::Rect::from_min_size(egui::pos2(rect.center().x + 3.0, icon_top - 3.0), size);
     ui.painter().rect_filled(badge, 7.5, c.accent);
@@ -168,16 +161,12 @@ fn menu_caret(ui: &mut Ui, label: &str, hover: &str) -> egui::Response {
     response
 }
 
-/// A toolbar button: an icon above a short label, or the icon alone when space is tight.
-fn tool(ui: &mut Ui, glyph: &str, label: &str, tooltip: &str, enabled: bool, style: ToolStyle) -> egui::Response {
+/// A toolbar button: an icon below its short label, which always shows.
+fn tool(ui: &mut Ui, glyph: &str, label: &str, tooltip: &str, enabled: bool) -> egui::Response {
     let c = theme::of(ui);
-    let size = egui::vec2(tool_width(ui, label, style), 44.0);
+    let size = egui::vec2(tool_width(ui, label), 44.0);
     let (rect, response) = ui.allocate_exact_size(size, if enabled { egui::Sense::click() } else { egui::Sense::hover() });
-    let response = if style == ToolStyle::Compact {
-        response.on_hover_text(tr_fmt!("{label}: {tooltip}", label = label, tooltip = tooltip))
-    } else {
-        response.on_hover_text(tooltip)
-    };
+    let response = response.on_hover_text(tooltip);
     // Screen readers and UI tests find the button by its label.
     response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, label));
     if ui.is_rect_visible(rect) {
@@ -188,40 +177,28 @@ fn tool(ui: &mut Ui, glyph: &str, label: &str, tooltip: &str, enabled: bool, sty
         // text in both themes and keeps about 3:1 contrast on the toolbar background. Scaling its
         // alpha instead washed it out to near-invisible on light backgrounds.
         let color = if enabled { ui.visuals().text_color() } else { c.muted };
-        if style == ToolStyle::Full {
-            ui.painter().text(
-                rect.center_top() + egui::vec2(0.0, 4.0),
-                egui::Align2::CENTER_TOP,
-                label,
-                egui::FontId::proportional(11.0),
-                color,
-            );
-            ui.painter().text(
-                rect.center_bottom() - egui::vec2(0.0, 3.0),
-                egui::Align2::CENTER_BOTTOM,
-                glyph,
-                egui::FontId::proportional(20.0),
-                color,
-            );
-        } else {
-            // A compact cell is narrower than most labels, so it shows the icon alone; the label
-            // is in the tooltip and the accessible name.
-            ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, glyph, egui::FontId::proportional(20.0), color);
-        }
+        ui.painter().text(
+            rect.center_top() + egui::vec2(0.0, 4.0),
+            egui::Align2::CENTER_TOP,
+            label,
+            egui::FontId::proportional(11.0),
+            color,
+        );
+        ui.painter().text(
+            rect.center_bottom() - egui::vec2(0.0, 3.0),
+            egui::Align2::CENTER_BOTTOM,
+            glyph,
+            egui::FontId::proportional(20.0),
+            color,
+        );
     }
     response
 }
 
-/// How wide a toolbar button is: as wide as its label needs, or a compact icon cell.
-fn tool_width(ui: &Ui, label: &str, style: ToolStyle) -> f32 {
-    match style {
-        ToolStyle::Full => {
-            let text =
-                ui.ctx().fonts_mut(|fonts| fonts.layout_no_wrap(label.to_string(), egui::FontId::proportional(11.0), egui::Color32::WHITE));
-            (text.size().x + 2.0 * LABEL_PADDING).max(COMPACT_WIDTH)
-        }
-        ToolStyle::Compact => COMPACT_WIDTH,
-    }
+/// How wide a toolbar button is: as wide as its label needs.
+fn tool_width(ui: &Ui, label: &str) -> f32 {
+    let text = ui.ctx().fonts_mut(|fonts| fonts.layout_no_wrap(label.to_string(), egui::FontId::proportional(11.0), egui::Color32::WHITE));
+    (text.size().x + 2.0 * LABEL_PADDING).max(COMPACT_WIDTH)
 }
 
 /// A thin vertical rule between two groups of toolbar buttons.
@@ -410,11 +387,11 @@ impl NiceGitApp {
             }
             ui.add_space(10.0);
 
-            // Labelled buttons when they all fit, icons alone when not, and a More menu for
-            // whatever still does not fit, so the toolbar stays on one row.
+            // Buttons always keep their labels; whatever does not fit goes in a More menu, so the
+            // toolbar stays on one row.
             let available = ui.available_width();
             let count: usize = groups.iter().map(Vec::len).sum();
-            let width_for = |style: ToolStyle, shown: usize| -> f32 {
+            let width_for = |shown: usize| -> f32 {
                 let mut total = 0.0;
                 let mut seen = 0;
                 for group in &groups {
@@ -428,21 +405,18 @@ impl NiceGitApp {
                         if seen >= shown {
                             break;
                         }
-                        total += item.width(ui, style);
+                        total += item.width(ui);
                         seen += 1;
                     }
                 }
                 total
             };
-            let (style, shown) = if width_for(ToolStyle::Full, count) <= available {
-                (ToolStyle::Full, count)
-            } else if width_for(ToolStyle::Compact, count) <= available {
-                (ToolStyle::Compact, count)
+            let shown = if width_for(count) <= available {
+                count
             } else {
                 // Room for the More menu and the rule before it.
                 let room = available - COMPACT_WIDTH - GROUP_GAP;
-                let fits = (0..=count).rev().find(|&n| width_for(ToolStyle::Compact, n) <= room).unwrap_or(0);
-                (ToolStyle::Compact, fits)
+                (0..=count).rev().find(|&n| width_for(n) <= room).unwrap_or(0)
             };
             let mut index = 0;
             let mut overflow: Vec<&ToolItem> = Vec::new();
@@ -454,9 +428,9 @@ impl NiceGitApp {
                 }
                 for item in group {
                     if index < shown {
-                        let button = tool(ui, item.glyph, &item.label, &item.tip, item.enabled, style);
+                        let button = tool(ui, item.glyph, &item.label, &item.tip, item.enabled);
                         if let Some(count) = item.badge {
-                            badge(ui, button.rect, count, style);
+                            badge(ui, button.rect, count);
                         }
                         if button.clicked() {
                             chosen = Some(item.action);

@@ -1,0 +1,6 @@
+Create or check out another local branch before deleting this one.	このブランチを削除する前に、別のローカルブランチを作成するかチェックアウトしてください。
+{branch} is checked out, so NiceGit switches to {target} first, saving uncommitted changes in a stash as checkout does. {branch} is merged into {target}, so no commits are lost.	{branch} はチェックアウト中のため、NiceGit はまず {target} に切り替え、チェックアウト時と同様にコミットされていない変更をスタッシュに保存します。{branch} は {target} にマージ済みなので、コミットは失われません。
+{branch} has commits that are not in {target}, so Git will refuse to delete it and NiceGit will not switch. Merge it into {target} first.	{branch} には {target} にないコミットがあるため、Git は削除を拒否し、NiceGit も切り替えません。先に {target} にマージしてください。
+Switch and delete	切り替えて削除
+Switched to {target} and deleted branch {name}. Your uncommitted changes were saved in a stash; apply it from Stashes when you need them.	{target} に切り替え、ブランチ {name} を削除しました。コミットされていない変更はスタッシュに保存されました。必要なときにスタッシュから適用してください。
+Switched to {target} and deleted branch {name}.	{target} に切り替え、ブランチ {name} を削除しました。
