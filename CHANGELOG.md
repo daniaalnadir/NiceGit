@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## 2.6.0 - A refreshed look
+
+NiceGit 2.6 gives the main window a calmer, more polished look.
+
+- A refreshed look: the history and Changes areas float as rounded cards with a fine edge and
+  soft shadow, sidebar sections are set apart by space, toolbar icons sit above their labels,
+  selected history rows are inset rounded highlights, long subjects end in an ellipsis, and
+  hunk buttons fit their line.
+
 ## 2.5.0 - Worktrees and pastel themes
 
 NiceGit 2.5 is built for working alongside coding agents: every worktree, its changes and

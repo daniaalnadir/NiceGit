@@ -139,7 +139,7 @@ fn badge(ui: &Ui, rect: egui::Rect, count: usize) {
     let text = if count > 99 { "99+".to_string() } else { count.to_string() };
     let galley = ui.painter().layout_no_wrap(text, egui::FontId::proportional(9.5), c.accent_text);
     // Over the icon: lower in a labelled button, where the label sits above it.
-    let icon_top = rect.bottom() - 26.0;
+    let icon_top = rect.top() + 3.0;
     let size = egui::vec2((galley.size().x + 7.0).max(15.0), 15.0);
     let badge = egui::Rect::from_min_size(egui::pos2(rect.center().x + 3.0, icon_top - 3.0), size);
     ui.painter().rect_filled(badge, 7.5, c.accent);
@@ -177,19 +177,20 @@ fn tool(ui: &mut Ui, glyph: &str, label: &str, tooltip: &str, enabled: bool) -> 
         // text in both themes and keeps about 3:1 contrast on the toolbar background. Scaling its
         // alpha instead washed it out to near-invisible on light backgrounds.
         let color = if enabled { ui.visuals().text_color() } else { c.muted };
+        // The icon above its label, as macOS toolbars draw them.
         ui.painter().text(
-            rect.center_top() + egui::vec2(0.0, 4.0),
+            rect.center_top() + egui::vec2(0.0, 3.0),
             egui::Align2::CENTER_TOP,
-            label,
-            egui::FontId::proportional(11.0),
+            glyph,
+            egui::FontId::proportional(19.0),
             color,
         );
         ui.painter().text(
             rect.center_bottom() - egui::vec2(0.0, 3.0),
             egui::Align2::CENTER_BOTTOM,
-            glyph,
-            egui::FontId::proportional(20.0),
-            color,
+            label,
+            egui::FontId::proportional(10.5),
+            if enabled { c.muted.lerp_to_gamma(color, 0.55) } else { color },
         );
     }
     response

@@ -697,8 +697,14 @@ impl NiceGitApp {
         } else {
             0
         };
-        // The tint spans the whole row, labels and graph too, so a selection reads as one band.
-        painter.rect_filled(rect, 0.0, Color32::from_rgba_unmultiplied(lane_color.r(), lane_color.g(), lane_color.b(), alpha));
+        // The tint spans the whole row, labels and graph too, so a selection reads as one band:
+        // a rounded pill inset from the card's edges, outlined when selected.
+        let band = rect.shrink2(egui::vec2(4.0, 1.0));
+        painter.rect_filled(band, 7.0, Color32::from_rgba_unmultiplied(lane_color.r(), lane_color.g(), lane_color.b(), alpha));
+        if selected {
+            let edge = Color32::from_rgba_unmultiplied(lane_color.r(), lane_color.g(), lane_color.b(), 110);
+            painter.rect_stroke(band, 7.0, egui::Stroke::new(1.0, edge), egui::StrokeKind::Inside);
+        }
         painter.rect_filled(egui::Rect::from_min_size(message_rect.min, egui::vec2(3.0, ROW_HEIGHT)), 0.0, lane_color);
 
         let graph_rect = layout.get(Column::Graph).map(cell);
@@ -838,7 +844,8 @@ impl NiceGitApp {
         let subject_rect = egui::Rect::from_min_max(egui::pos2(message_left + 10.0, rect.top()), egui::pos2(subject_right, rect.bottom()));
         let subject_painter = painter.with_clip_rect(subject_rect);
         let subject_font = if is_head { FontId::new(13.5, egui::FontFamily::Proportional) } else { body.clone() };
-        let drawn = text_at(&subject_painter, subject_rect.left(), y, &commit.subject, subject_font, text);
+        let subject = truncate_to(&subject_painter, &commit.subject, subject_rect.width(), subject_font.clone());
+        let drawn = text_at(&subject_painter, subject_rect.left(), y, subject, subject_font, text);
         if is_head && drawn.right() + 90.0 < subject_right {
             text_at(&painter, drawn.right() + 10.0, y, tr("You are here"), FontId::proportional(11.0), c.accent);
         }
@@ -1075,7 +1082,11 @@ impl NiceGitApp {
         } else {
             10
         };
-        painter.rect_filled(rect, 0.0, tint(wash));
+        let band = rect.shrink2(egui::vec2(4.0, 1.0));
+        painter.rect_filled(band, 7.0, tint(wash));
+        if selected {
+            painter.rect_stroke(band, 7.0, egui::Stroke::new(1.0, tint(130)), egui::StrokeKind::Inside);
+        }
         let layout = self.settings.history_columns.layout(rect.left(), rect.right(), graph_width);
         let cell = |span: egui::Rangef| egui::Rect::from_x_y_ranges(span, rect.y_range());
         let message_left = layout.message().min;
@@ -1548,16 +1559,24 @@ fn truncate_to(painter: &egui::Painter, text: &str, width: f32, font: FontId) ->
     if fits(text) {
         return text.to_string();
     }
+    // Width grows with length, so a binary search finds the longest prefix that fits in a
+    // handful of layouts rather than one per character.
     let chars: Vec<char> = text.chars().collect();
-    let mut end = chars.len();
-    while end > 1 {
-        end -= 1;
-        let candidate: String = chars[..end].iter().collect::<String>() + "…";
-        if fits(&candidate) {
-            return candidate;
+    let with_ellipsis = |end: usize| chars[..end].iter().collect::<String>().trim_end().to_string() + "…";
+    let (mut low, mut high) = (0, chars.len() - 1);
+    while low < high {
+        let middle = (low + high).div_ceil(2);
+        if fits(&with_ellipsis(middle)) {
+            low = middle;
+        } else {
+            high = middle - 1;
         }
     }
-    "…".into()
+    if low == 0 {
+        "…".into()
+    } else {
+        with_ellipsis(low)
+    }
 }
 
 /// An opaque, darker version of `color`, so white label text stays readable on it.

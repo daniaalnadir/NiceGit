@@ -266,8 +266,8 @@ impl NiceGitApp {
     }
 
     pub fn layout(&mut self, ui: &mut egui::Ui) {
-        let c = theme::of(ui);
         let panel = egui::Frame::new().fill(ui.visuals().panel_fill).inner_margin(egui::Margin::ZERO);
+        let gap = theme::CARD_GAP;
         // The update notice spans the bottom of the window, so it is declared before the side panels.
         self.update_notice(ui);
         // Side panels scale with the window so the history keeps a usable width on small screens.
@@ -281,7 +281,7 @@ impl NiceGitApp {
                 .resizable(true)
                 .default_size(220.0_f32.min(width * 0.16))
                 .size_range(150.0..=320.0_f32.min(width * 0.22).max(150.0))
-                .frame(panel.fill(c.subtle_bg))
+                .frame(panel)
                 .show(ui, |ui| self.repositories_column(ui));
             edges.push(("repositories", PanelEdge::Right(shown.response.rect)));
         }
@@ -291,6 +291,7 @@ impl NiceGitApp {
                 .default_size(260.0_f32.min(width * 0.2))
                 .size_range(180.0..=440.0_f32.min(width * 0.3).max(180.0))
                 .frame(panel)
+                .show_separator_line(false)
                 .show(ui, |ui| self.sidebar(ui));
             self.tour_targets.sidebar = Some(shown.response.rect);
             edges.push(("sidebar", PanelEdge::Right(shown.response.rect)));
@@ -298,51 +299,65 @@ impl NiceGitApp {
                 .resizable(true)
                 .default_size(400.0_f32.min(width * 0.28))
                 .size_range(260.0..=640.0_f32.min(width * 0.4).max(260.0))
-                .frame(panel)
+                // The Changes panel floats as a card beside the history's, on the window's chrome.
+                .frame(panel.inner_margin(egui::Margin { left: 0, right: gap, top: gap, bottom: gap }))
+                .show_separator_line(false)
                 .show(ui, |ui| {
-                    if matches!(
-                        self.repo().map(|r| &r.selection),
-                        Some(Selection::Commit { .. } | Selection::CommitFile { .. } | Selection::Stash { .. })
-                    ) {
-                        self.inspector(ui);
-                    } else {
-                        self.changes_panel(ui);
-                    }
+                    theme::card(ui).show(ui, |ui| {
+                        ui.set_min_size(ui.available_size());
+                        if matches!(
+                            self.repo().map(|r| &r.selection),
+                            Some(Selection::Commit { .. } | Selection::CommitFile { .. } | Selection::Stash { .. })
+                        ) {
+                            self.inspector(ui);
+                        } else {
+                            self.changes_panel(ui);
+                        }
+                    });
                 });
             self.tour_targets.changes = Some(shown.response.rect);
             edges.push(("changes", PanelEdge::Left(shown.response.rect)));
         }
-        egui::CentralPanel::default().frame(egui::Frame::new().fill(ui.visuals().window_fill)).show(ui, |ui| {
+        let central = if self.snapshot().is_some() {
+            egui::Frame::new().fill(ui.visuals().panel_fill).inner_margin(egui::Margin::same(gap))
+        } else {
+            egui::Frame::new().fill(ui.visuals().window_fill)
+        };
+        egui::CentralPanel::default().frame(central).show(ui, |ui| {
             if self.snapshot().is_none() {
                 self.empty_window(ui);
                 return;
             }
-            let toolbar = egui::Panel::top("toolbar")
-                .frame(egui::Frame::new().inner_margin(egui::Margin::symmetric(14, 8)))
-                .show(ui, |ui| self.toolbar(ui));
-            self.tour_targets.toolbar = Some(toolbar.response.rect);
-            egui::Panel::bottom("statusbar")
-                .frame(egui::Frame::new().inner_margin(egui::Margin::symmetric(14, 5)))
-                .show(ui, |ui| self.status_bar(ui));
-            self.notice_details(ui);
-            self.terminal_panel(ui);
-            self.operation_banner(ui);
-            self.bisect_banner(ui);
-            // A file's diff takes the whole main area in place of the history, so long lines
-            // and side-by-side views have room; History or Escape goes back.
-            if self.showing_diff() {
-                egui::Frame::new().fill(ui.visuals().extreme_bg_color).show(ui, |ui| {
-                    ui.set_min_size(ui.available_size());
-                    if matches!(self.repo().map(|r| &r.selection), Some(Selection::CommitFile { .. })) {
-                        self.contents_panel(ui);
-                    } else {
-                        self.diff_panel(ui);
-                    }
-                });
-            } else {
-                self.tour_targets.history = Some(ui.available_rect_before_wrap());
-                self.history(ui);
-            }
+            // The history floats as a card on the window's chrome.
+            theme::card(ui).show(ui, |ui| {
+                ui.set_min_size(ui.available_size());
+                let toolbar = egui::Panel::top("toolbar")
+                    .frame(egui::Frame::new().inner_margin(egui::Margin::symmetric(14, 8)))
+                    .show(ui, |ui| self.toolbar(ui));
+                self.tour_targets.toolbar = Some(toolbar.response.rect);
+                egui::Panel::bottom("statusbar")
+                    .frame(egui::Frame::new().inner_margin(egui::Margin::symmetric(14, 5)))
+                    .show(ui, |ui| self.status_bar(ui));
+                self.notice_details(ui);
+                self.terminal_panel(ui);
+                self.operation_banner(ui);
+                self.bisect_banner(ui);
+                // A file's diff takes the whole main area in place of the history, so long lines
+                // and side-by-side views have room; History or Escape goes back.
+                if self.showing_diff() {
+                    egui::Frame::new().fill(ui.visuals().extreme_bg_color).show(ui, |ui| {
+                        ui.set_min_size(ui.available_size());
+                        if matches!(self.repo().map(|r| &r.selection), Some(Selection::CommitFile { .. })) {
+                            self.contents_panel(ui);
+                        } else {
+                            self.diff_panel(ui);
+                        }
+                    });
+                } else {
+                    self.tour_targets.history = Some(ui.available_rect_before_wrap());
+                    self.history(ui);
+                }
+            });
         });
         restore_on_double_click(ui.ctx(), &edges);
     }
