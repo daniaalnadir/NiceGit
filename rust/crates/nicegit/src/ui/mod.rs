@@ -369,6 +369,16 @@ impl NiceGitApp {
     /// The window shown while no repository is open: the three ways to start one, the recent
     /// repositories that still exist, and a tip. The buttons call what the repository menu's
     /// items call. The content scrolls, so a small window never clips it.
+    /// Sprig in `pose`, `width` points wide, centred in `ui`. Nothing is drawn if the picture failed
+    /// to load, so callers keep their text either way.
+    pub(crate) fn sprig_picture(&mut self, ui: &mut egui::Ui, pose: onboarding::Pose, width: f32) {
+        if let Some(texture) = self.sprig.texture(ui.ctx(), pose) {
+            let size = texture.size_vec2();
+            let height = width * size.y / size.x.max(1.0);
+            ui.add(egui::Image::new((texture.id(), egui::vec2(width, height))).alt_text("Sprig"));
+        }
+    }
+
     fn welcome_screen(&mut self, ui: &mut egui::Ui) {
         let c = theme::of(ui);
         let recent: Vec<std::path::PathBuf> =
@@ -383,8 +393,8 @@ impl NiceGitApp {
                     ui.set_width(width);
                     ui.add_space(28.0);
                     ui.vertical_centered(|ui| {
-                        ui.label(RichText::new(icon::GIT_BRANCH).size(48.0).color(c.accent));
-                        ui.add_space(6.0);
+                        self.sprig_picture(ui, onboarding::Pose::Wave, 112.0);
+                        ui.add_space(4.0);
                         ui.label(RichText::new(tr("Welcome to NiceGit")).size(26.0).strong());
                         ui.label(RichText::new(tr("A fast Git client that keeps your work safe.")).color(c.muted));
                     });
@@ -475,9 +485,9 @@ impl NiceGitApp {
         let error = self.repo().and_then(|r| r.error.clone());
         let loading = self.repo().is_some_and(|r| r.loading);
         ui.vertical_centered(|ui| {
-            ui.add_space(ui.available_height() * 0.28);
-            ui.label(RichText::new(icon::GIT_BRANCH).size(54.0).color(c.accent));
-            ui.add_space(6.0);
+            ui.add_space(ui.available_height() * 0.22);
+            self.sprig_picture(ui, onboarding::Pose::Wave, 104.0);
+            ui.add_space(4.0);
             ui.label(RichText::new("NiceGit").size(28.0).strong());
             ui.add_space(2.0);
             if self.git_missing {

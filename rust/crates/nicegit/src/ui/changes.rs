@@ -309,6 +309,15 @@ impl NiceGitApp {
         list_area(ui, "changes-unstaged", unstaged_height, |ui| {
             if unstaged.is_empty() && !all_unstaged.is_empty() {
                 ui.label(RichText::new(format!("   {}", tr("No matching files"))).small().color(c.muted));
+            } else if unstaged.is_empty() && all_staged.is_empty() {
+                // Nothing to commit at all: Sprig cheers, and says where changes will appear.
+                ui.vertical_centered(|ui| {
+                    ui.add_space(((ui.available_height() - 150.0) / 2.0).max(6.0));
+                    self.sprig_picture(ui, crate::ui::onboarding::Pose::Cheer, 72.0);
+                    ui.add_space(2.0);
+                    ui.label(RichText::new(tr("All clean")).size(15.0).strong());
+                    ui.label(RichText::new(tr("Nothing to commit. Files you change show up here.")).small().color(c.muted));
+                });
             } else if unstaged.is_empty() {
                 ui.label(RichText::new(format!("   {}", tr("No unstaged changes"))).small().color(c.muted));
             } else if tree {
