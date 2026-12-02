@@ -218,7 +218,7 @@ impl NiceGitApp {
             .as_mut()
             .and_then(|task| task.get())
             .is_some_and(|result| matches!(result, Ok(FileView::Submodule(_))));
-        egui::Frame::new().fill(ui.visuals().panel_fill).inner_margin(egui::Margin::symmetric(14, 7)).show(ui, |ui| {
+        egui::Frame::new().fill(ui.visuals().faint_bg_color).inner_margin(egui::Margin::symmetric(14, 7)).show(ui, |ui| {
             ui.horizontal(|ui| {
                 if ui
                     .button(format!("{}  {}", icon::CARET_LEFT, tr("History")))

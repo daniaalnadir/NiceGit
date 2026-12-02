@@ -2,7 +2,7 @@
 
 NiceGit is a free Git client for macOS, Windows, and Linux, built with Rust. The goal is to make the everyday GitKraken-style workflow available without paid seats or feature gates.
 
-**Status: 2.6.0 preview.** A working desktop client under active development, not
+**Status: 2.7.0 preview.** A working desktop client under active development, not
 a drop-in replacement for every GitKraken feature. Back up important work before
 trying history-changing operations. NiceGit is an independent project and is not
 affiliated with GitKraken.
@@ -154,9 +154,11 @@ See [Contributing](../CONTRIBUTING.md), [Security](../SECURITY.md), and
   the Saved profiles section. The commit box shows "Committing as" with the author it will use,
   or warns when no identity is set.
 - Settings (Command-comma): System, Light, or Dark appearance; a Classic theme or one of five
-  pastel themes (Blossom, Mint, Lavender, Peach, Sky), each with light and dark variants, which
-  also recolour Sprig; Standard, colour-blind safe, Muted, or Pastel graph colours; and default
-  diff options.
+  pastel themes (Blossom, Mint, Lavender, Peach, Sky), each with light and dark variants, shown
+  as miniature windows to choose from. A pastel theme paints the window behind the cards in a
+  soft gradient between two hues, tints every surface and the accent, and recolours Sprig.
+  Graph colours are Standard, colour-blind safe, Muted, or Pastel, whose first line takes the
+  pastel theme's own hue. Settings also holds the default diff options.
 - Updates: NiceGit asks GitHub once a day for the newest release's version number, through the
   system `curl`, and sends nothing else. When a newer version exists, a notice along the bottom
   of the window offers Download, which opens the releases page, and Dismiss, which hides that

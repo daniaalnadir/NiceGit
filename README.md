@@ -4,25 +4,33 @@
 
 [Website](https://daniaalnadir.github.io/NiceGit/) · [Download](https://github.com/daniaalnadir/NiceGit/releases/latest) · [Feature guide](docs/FEATURES.md)
 
-![NiceGit showing a repository's commit graph, branches, and staged changes](docs/images/nicegit-cross-platform.png)
+![NiceGit in the Blossom theme, showing a repository's commit graph with a stash, its branches and worktrees, and staged changes](docs/images/nicegit-blossom-light.png)
 
-NiceGit puts your repositories, branches, history, and changes in one window.
-Follow how commits connect, review and stage changes line by line, and rewrite history
-with confidence: destructive actions confirm first, check that nothing changed behind
-your back, and can usually be undone.
+NiceGit puts your repositories, branches, worktrees, history, and changes in one window.
+Follow how commits connect, review and stage changes line by line, keep an eye on the coding
+agents working in your worktrees, and rewrite history with confidence: destructive actions
+confirm first, check that nothing changed behind your back, and can usually be undone.
 
 There is no account, subscription, or paid tier, and nothing is sent anywhere except by
 Git itself and an optional daily check for a new version, which you can turn off in Settings.
 Built with Rust, and released under the [MIT License](LICENSE).
 
 > **Preview software:** NiceGit is under active development. Back up important work
-> before trying history-changing operations. The current version is 2.6.0.
+> before trying history-changing operations. The current version is 2.7.0.
 
 ## Highlights
 
+**Work alongside coding agents**
+- Every linked worktree in the sidebar and a toolbar Worktree picker, each with its changes,
+  lock, and the agent working in it (Claude Code, Codex, Cursor), refreshed in the background.
+- Create a worktree on a new branch from any branch or commit, then lock, move, repair, or
+  remove it. Removing one with uncommitted files saves them as a snapshot first.
+- The graph marks branches checked out in other worktrees.
+
 **See your history**
 - A commit graph with stable lanes and colours, branch and tag labels, author initials,
-  and your uncommitted work connected to the commit it builds on.
+  and your uncommitted work connected to the commit it builds on. Stashes branch off the
+  commit they were saved on, and double-clicking a branch label checks it out.
 - Blame any file, browse a file's history across renames, and compare any two commits
   or a commit with your working files, side by side or in one column.
 - Search every branch's history by message, author, code change, or commit ID
@@ -33,8 +41,8 @@ Built with Rust, and released under the [MIT License](LICENSE).
 **Make changes**
 - Stage and unstage whole files or individual lines, edit working files in place, and
   keep a separate commit draft for each checkout.
-- Hover a change in a diff to stage, unstage, or discard just that change, and step
-  through every changed file without leaving the diff.
+- Stage, unstage, stash, or discard each run of changed lines with the buttons beside it,
+  and step through every changed file without leaving the diff.
 - Interactive rebase: drag to reorder, and pick, reword, edit, squash, fix up, or drop
   commits. Edit the message of any commit on the branch, or fold staged changes into an
   older commit with Fix up, or absorb staged changes into the unpushed commits that last
@@ -70,7 +78,9 @@ Built with Rust, and released under the [MIT License](LICENSE).
   and push in one step, and drag a folder onto the window to open it.
 - Start messages from your commit.template, and add Signed-off-by and Co-authored-by lines
   from a menu.
-- Light and dark appearance, and a colour-blind safe graph palette (Command-comma).
+- Make it yours (Command-comma): light and dark appearance, a Classic theme or five pastel
+  themes (Blossom, Mint, Lavender, Peach, Sky) that colour the whole window, and Standard,
+  colour-blind safe, Muted, or Pastel graph colours.
 - Works with VoiceOver, Narrator, NVDA and Orca: every control and row has a spoken label.
 - Available in English, German, French, Spanish, Brazilian Portuguese, Japanese and Simplified Chinese.
 - Pull requests and issues, creating pull requests, Open on GitHub, and cloning from your

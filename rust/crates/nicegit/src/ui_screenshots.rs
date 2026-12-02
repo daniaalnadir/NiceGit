@@ -856,3 +856,32 @@ fn toolbar_width_screenshots() {
         save(&mut harness, &folder, &format!("toolbar-{width}"));
     }
 }
+
+/// The README's image: the website's demo repository in Blossom, light, with pastel graph
+/// colours, at twice the scale. Build the repository with `scripts/website-demo-repository.sh`
+/// and pass its `Weather` folder as `NICEGIT_SCREENSHOT_REPO`.
+#[test]
+#[ignore = "renders the README screenshot; run on request"]
+fn readme_screenshot() {
+    let (Some(folder), Some(repo)) =
+        (std::env::var_os("NICEGIT_SCREENSHOTS").map(PathBuf::from), std::env::var_os("NICEGIT_SCREENSHOT_REPO").map(PathBuf::from))
+    else {
+        eprintln!("Set NICEGIT_SCREENSHOTS to a folder and NICEGIT_SCREENSHOT_REPO to the demo repository.");
+        return;
+    };
+    std::fs::create_dir_all(&folder).unwrap();
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(1440.0, 900.0))
+        .with_pixels_per_point(2.0)
+        .wgpu()
+        .build_eframe(move |cc| NiceGitApp::new(cc, Some(repo)));
+    harness.state_mut().settings.appearance = Appearance::Light;
+    harness.state_mut().settings.color_theme = crate::theme::ColorTheme::Blossom;
+    harness.state_mut().settings.graph_palette = crate::theme::GraphPalette::Pastel;
+    // The repositories column would show the demo's temporary path, and its width leaves the
+    // toolbar too little room for Fetch, Pull, and Push.
+    harness.state_mut().settings.show_repositories = false;
+    loaded(&mut harness);
+    settle(&mut harness);
+    save(&mut harness, &folder, "nicegit-blossom-light");
+}

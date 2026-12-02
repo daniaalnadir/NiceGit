@@ -117,18 +117,12 @@ impl NiceGitApp {
                     }
                 });
                 ui.label(RichText::new(tr("Theme")).small().color(c.muted));
-                ui.horizontal_wrapped(|ui| {
+                ui.add_space(2.0);
+                // One row of tiles also sets the window's width, which the footer's links need.
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing = egui::vec2(8.0, 10.0);
                     for choice in theme::ColorTheme::ALL {
-                        // The button's left padding leaves room for the swatch painted at its start.
-                        let response = ui
-                            .scope(|ui| {
-                                ui.style_mut().spacing.button_padding.x = 24.0;
-                                ui.add(egui::Button::selectable(self.settings.color_theme == choice, choice.title()).wrap_mode(egui::TextWrapMode::Extend))
-                            })
-                            .inner;
-                        let center = egui::pos2(response.rect.left() + 12.0, response.rect.center().y);
-                        ui.painter().circle_filled(center, 5.5, choice.swatch());
-                        if response.clicked() {
+                        if theme_tile(ui, choice, self.settings.color_theme == choice).clicked() {
                             self.settings.color_theme = choice;
                         }
                     }
@@ -545,4 +539,69 @@ impl NiceGitApp {
             }
         });
     }
+}
+
+/// A theme's tile in Settings: a miniature window in that theme's backdrop, sidebar, card, and
+/// accent, with its name beneath.
+fn theme_tile(ui: &mut egui::Ui, choice: theme::ColorTheme, selected: bool) -> egui::Response {
+    use egui::{pos2, vec2, CornerRadius, Rect, Stroke};
+    let dark = ui.visuals().dark_mode;
+    let c = theme::of(ui);
+    let (rect, response) = ui.allocate_exact_size(vec2(88.0, 80.0), egui::Sense::click());
+    let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
+    if !ui.is_rect_visible(rect) {
+        return response;
+    }
+    let p = theme::preview(choice, dark);
+    let painter = ui.painter();
+    let preview = Rect::from_min_size(rect.min, vec2(rect.width(), 60.0));
+    let hovered = response.hovered();
+    // The backdrop gradient, inset so the rounded frame drawn over it covers its square corners.
+    theme::paint_backdrop_of(painter, preview.shrink(1.0), choice, dark);
+    let ring = ui.visuals().window_fill;
+    painter.rect_stroke(preview.expand(2.0), CornerRadius::same(10), Stroke::new(4.0, ring), egui::StrokeKind::Inside);
+    // Sidebar lines on the backdrop.
+    for (row, width) in [(0, 15.0), (1, 20.0), (2, 12.0)] {
+        let y = preview.top() + 14.0 + row as f32 * 8.0;
+        painter.line_segment(
+            [pos2(preview.left() + 9.0, y), pos2(preview.left() + 9.0 + width, y)],
+            Stroke::new(2.5, p.text.gamma_multiply(0.35)),
+        );
+    }
+    // The floating card, with a selected row, an accent pill, and two graph lines.
+    let card = Rect::from_min_max(pos2(preview.left() + 34.0, preview.top() + 8.0), pos2(preview.right() - 7.0, preview.bottom() - 7.0));
+    painter.rect(card, CornerRadius::same(5), p.window, Stroke::new(1.0, p.border), egui::StrokeKind::Inside);
+    let row = Rect::from_min_size(pos2(card.left() + 3.0, card.top() + 12.0), vec2(card.width() - 6.0, 9.0));
+    painter.rect_filled(row, CornerRadius::same(3), p.selection);
+    painter.rect_filled(Rect::from_min_size(pos2(card.left() + 6.0, card.top() + 4.0), vec2(16.0, 5.0)), CornerRadius::same(3), p.accent);
+    for (i, y) in [card.top() + 16.5, card.top() + 28.0, card.top() + 38.0].into_iter().enumerate() {
+        painter.circle_filled(pos2(card.left() + 12.0, y), 2.6, if i == 1 { p.accent.gamma_multiply(0.6) } else { p.accent });
+        painter.line_segment(
+            [pos2(card.left() + 19.0, y), pos2(card.right() - 6.0 - i as f32 * 5.0, y)],
+            Stroke::new(2.0, p.text.gamma_multiply(0.3)),
+        );
+    }
+    painter.line_segment(
+        [pos2(card.left() + 12.0, card.top() + 16.5), pos2(card.left() + 12.0, card.top() + 38.0)],
+        Stroke::new(1.5, p.accent),
+    );
+    // The frame: the current accent and a check when chosen, a soft edge otherwise.
+    let frame = if selected {
+        Stroke::new(2.0, c.accent)
+    } else if hovered {
+        Stroke::new(1.0, c.muted)
+    } else {
+        Stroke::new(1.0, c.border)
+    };
+    painter.rect_stroke(preview.shrink(2.0), CornerRadius::same(6), frame, egui::StrokeKind::Outside);
+    if selected {
+        let badge = pos2(preview.right() - 2.0, preview.top() + 2.0);
+        painter.circle_filled(badge, 8.0, c.accent);
+        painter.text(badge, egui::Align2::CENTER_CENTER, egui_phosphor::regular::CHECK, egui::FontId::proportional(10.5), c.accent_text);
+    }
+    let font = if selected { theme::strong(12.0) } else { egui::FontId::proportional(12.0) };
+    let text = if selected || hovered { ui.visuals().text_color() } else { c.muted };
+    painter.text(pos2(rect.center().x, preview.bottom() + 12.0), egui::Align2::CENTER_CENTER, choice.title(), font, text);
+    response.widget_info(|| egui::WidgetInfo::selected(egui::Role::RadioButton, true, selected, choice.title()));
+    response
 }

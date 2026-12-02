@@ -266,7 +266,11 @@ impl NiceGitApp {
     }
 
     pub fn layout(&mut self, ui: &mut egui::Ui) {
-        let panel = egui::Frame::new().fill(ui.visuals().panel_fill).inner_margin(egui::Margin::ZERO);
+        // The backdrop is painted once across the window, and the side panels let it show through.
+        if self.snapshot().is_some() {
+            theme::paint_backdrop(ui.painter(), ui.max_rect(), ui.visuals().dark_mode);
+        }
+        let panel = egui::Frame::new().inner_margin(egui::Margin::ZERO);
         let gap = theme::CARD_GAP;
         // The update notice spans the bottom of the window, so it is declared before the side panels.
         self.update_notice(ui);
@@ -319,7 +323,7 @@ impl NiceGitApp {
             edges.push(("changes", PanelEdge::Left(shown.response.rect)));
         }
         let central = if self.snapshot().is_some() {
-            egui::Frame::new().fill(ui.visuals().panel_fill).inner_margin(egui::Margin::same(gap))
+            egui::Frame::new().inner_margin(egui::Margin::same(gap))
         } else {
             egui::Frame::new().fill(ui.visuals().window_fill)
         };
@@ -964,7 +968,7 @@ impl NiceGitApp {
         // The controls need about 670 points beside History and the file steps, so the header
         // stays on one row only from 960 points, leaving room for the name.
         let wide = panel_width >= 960.0;
-        egui::Frame::new().fill(ui.visuals().panel_fill).inner_margin(egui::Margin::symmetric(14, 7)).show(ui, |ui| {
+        egui::Frame::new().fill(ui.visuals().faint_bg_color).inner_margin(egui::Margin::symmetric(14, 7)).show(ui, |ui| {
             ui.horizontal(|ui| {
                 let back =
                     ui.button(format!("{}  {}", icon::CARET_LEFT, tr("History"))).on_hover_text(tr("Back to the commit history (Esc)"));
