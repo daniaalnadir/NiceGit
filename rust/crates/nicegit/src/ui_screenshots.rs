@@ -885,3 +885,35 @@ fn readme_screenshot() {
     settle(&mut harness);
     save(&mut harness, &folder, "nicegit-blossom-light");
 }
+
+/// A long side-by-side diff with changes spread through it, for the Before and After headings and
+/// the change overview beside the scroll bar.
+#[test]
+#[ignore = "renders design-review screenshots; run on request"]
+fn diff_overview_screenshot() {
+    let Some(folder) = std::env::var_os("NICEGIT_SCREENSHOTS").map(PathBuf::from) else {
+        eprintln!("Set NICEGIT_SCREENSHOTS to a folder to render screenshots.");
+        return;
+    };
+    std::fs::create_dir_all(&folder).unwrap();
+    let repo = repository();
+    let path = repo.path();
+    let original: Vec<String> = (1..=320).map(|n| format!("let value_{n} = compute({n});")).collect();
+    std::fs::write(path.join("long.rs"), original.join("\n") + "\n").unwrap();
+    git(path, &["add", "long.rs"]);
+    git(path, &["commit", "-q", "-m", "Add a long file"]);
+    let mut changed = original.clone();
+    for n in [12, 13, 14, 90, 91, 170, 240, 241, 242, 243, 300] {
+        changed[n] = format!("let value_{n} = compute_faster({n}, &cache);");
+    }
+    changed.insert(60, "// A note added in the middle.".into());
+    changed.remove(200);
+    std::fs::write(path.join("long.rs"), changed.join("\n") + "\n").unwrap();
+    for appearance in [Appearance::Light, Appearance::Dark] {
+        let mut wide = open_rendering_at(path, appearance, egui::vec2(1920.0, 1080.0));
+        wide.state_mut().settings.split_diff = true;
+        wide.get_all_by_label("long.rs").next().expect("the changed file").click();
+        wait(&mut wide, "the diff", |h| h.state().repo().is_some_and(|r| r.diff.is_some() && !r.diff_loading));
+        save(&mut wide, &folder, &format!("diff-overview-{appearance:?}"));
+    }
+}
