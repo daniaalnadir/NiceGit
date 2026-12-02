@@ -133,17 +133,18 @@ pub fn stash_lanes(entries: &[Entry]) -> usize {
 pub fn paint_stash_row(painter: &Painter, rect: Rect, row: &StashRow, background: Color32, fill: Color32) {
     let (x, y) = (lane_x(rect, row.lane), rect.center().y);
     let to = Pos2::new(lane_x(rect, row.toward), rect.bottom());
-    let stroke = Stroke::new(1.75, fill);
+    // The same weight as the graph's other lines, so the stash reads as one of them.
+    let stroke = Stroke::new(2.0, fill);
     if row.toward == row.lane {
         // Straight down to the next stash on the same base.
         dashed_path(painter, &[Pos2::new(x, y), to], stroke);
     } else {
-        // Down into the base commit's node in the row below, curving across as a branch leaves
-        // its parent. `painter` must reach that far; the base's node is drawn over the end.
+        // Down out of the stash and round in a smooth elbow into the side of the base commit's
+        // node in the row below, the way a branch line joins its parent. `painter` must reach
+        // that far; the base's node is drawn over the end.
         let to = Pos2::new(to.x, rect.bottom() + rect.height() / 2.0);
-        let bend = (to.y - y) / 2.0;
-        let curve = [Pos2::new(x, y), Pos2::new(x, y + bend), Pos2::new(to.x, to.y - bend), to];
-        dashed_path(painter, &bezier_points(curve, 32), stroke);
+        let curve = [Pos2::new(x, y), Pos2::new(x, y + (to.y - y) * 0.9), Pos2::new(x + (to.x - x) * 0.35, to.y), to];
+        dashed_path(painter, &bezier_points(curve, 40), stroke);
     }
     let as_row = GraphRow { lane: row.lane, lane_count: row.lane + 1, segments: row.passing.clone(), color: row.color, line: 0 };
     paint_row(painter, rect, &as_row, Node::Stash { fill }, background);
@@ -195,8 +196,8 @@ fn bezier_points(curve: [Pos2; 4], count: usize) -> Vec<Pos2> {
 
 /// A path through `points` drawn as short rounded dashes, carried evenly across its corners.
 fn dashed_path(painter: &Painter, points: &[Pos2], stroke: Stroke) {
-    const DASH: f32 = 3.5;
-    const GAP: f32 = 3.0;
+    const DASH: f32 = 5.0;
+    const GAP: f32 = 3.5;
     // How far into the current dash (positive) or gap (negative) the pattern is.
     let mut phase = DASH;
     let mut dash: Vec<Pos2> = Vec::new();
