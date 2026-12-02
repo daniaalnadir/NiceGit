@@ -3,3 +3,5 @@ Nothing to commit. Files you change show up here.	コミットするものはあ
 Light mode theme	ライトモードのテーマ
 Dark mode theme	ダークモードのテーマ
 Use a different theme in dark mode	ダークモードでは別のテーマを使う
+{agent} is working here: {count} changed files	{agent} がここで作業中: 変更されたファイル {count} 件
+Made by {agent}, with no changes yet	{agent} が作成、まだ変更はありません

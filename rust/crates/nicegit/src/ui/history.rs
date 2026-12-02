@@ -197,11 +197,16 @@ fn scope_title(scope: HistoryScope) -> &'static str {
 /// A label's icons: what goes before its name (the checked-out mark, or a tag), and where the branch
 /// lives, drawn together after the name: a laptop for local, a cloud for remote, both for a local
 /// branch shown with the remote branch it tracks.
-fn label_icons(label: &Label) -> (String, String) {
+fn label_icons(label: &Label, others: &OtherCheckouts) -> (String, String) {
     let lead = |glyph: &str| format!("{glyph} ");
     // A thin space keeps the laptop and cloud apart without spreading the label.
     let place = |glyphs: &[&str]| format!(" {}", glyphs.join("\u{2009}"));
-    let other_lead = if label.checked_out.is_some() { lead(icon::FOLDERS) } else { String::new() };
+    // A coding agent's worktree leads with a robot rather than a folder.
+    let other_lead = match label.checked_out.as_ref() {
+        Some(path) if others.agents.contains_key(path) => lead(icon::ROBOT),
+        Some(_) => lead(icon::FOLDERS),
+        None => String::new(),
+    };
     match label.kind {
         // The checked-out branch; a detached HEAD has no branch, so no place.
         LabelKind::Head if label.branch.is_some() => (lead(icon::CHECK), place(&[icon::LAPTOP])),
@@ -211,7 +216,7 @@ fn label_icons(label: &Label) -> (String, String) {
         LabelKind::Remote => (String::new(), place(&[icon::CLOUD])),
         LabelKind::Both => (other_lead, place(&[icon::LAPTOP, icon::CLOUD])),
         LabelKind::Tag => (lead(icon::TAG), String::new()),
-        LabelKind::Worktree => (lead(icon::FOLDERS), String::new()),
+        LabelKind::Worktree => (if other_lead.is_empty() { lead(icon::FOLDERS) } else { other_lead }, String::new()),
     }
 }
 
@@ -228,7 +233,7 @@ impl NiceGitApp {
         let filter = repo.commit_filter.trim().to_lowercase();
         let marked = repo.marked.clone();
         // Where other worktrees have branches checked out, read once for the whole list.
-        let others = OtherCheckouts::of(&snapshot);
+        let others = OtherCheckouts::with_status(&snapshot, &repo.worktree_summaries);
         let total_commits = snapshot.commits.len();
 
         // A scope change is applied after the frame, once nothing borrows the repository.
@@ -600,10 +605,18 @@ impl NiceGitApp {
                     continue;
                 };
                 match entry {
-                    Entry::Commit(index) => {
-                        self.history_row(ui, *index, &snapshot, &others, graph_width, background, filter.is_empty(), &marked)
-                    }
-                    Entry::Stash(row) => self.stash_row(ui, row, &snapshot, graph_width, background),
+                    Entry::Commit(index) => self.history_row(
+                        ui,
+                        *index,
+                        position,
+                        &snapshot,
+                        &others,
+                        graph_width,
+                        background,
+                        filter.is_empty(),
+                        &marked,
+                    ),
+                    Entry::Stash(row) => self.stash_row(ui, row, position, &snapshot, graph_width, background),
                 }
             }
         });
@@ -625,6 +638,7 @@ impl NiceGitApp {
         &mut self,
         ui: &mut Ui,
         index: usize,
+        position: usize,
         snapshot: &Snapshot,
         others: &OtherCheckouts,
         graph_width: f32,
@@ -700,10 +714,15 @@ impl NiceGitApp {
         // The tint spans the whole row, labels and graph too, so a selection reads as one band:
         // a rounded pill inset from the card's edges, outlined when selected.
         let band = rect.shrink2(egui::vec2(4.0, 1.0));
-        painter.rect_filled(band, 7.0, Color32::from_rgba_unmultiplied(lane_color.r(), lane_color.g(), lane_color.b(), alpha));
         if selected {
+            // The selection slides in from the row it was on, over the list rather than this row.
+            let band = slid_selection(ui, band, position);
+            let list = ui.painter();
+            list.rect_filled(band, 7.0, Color32::from_rgba_unmultiplied(lane_color.r(), lane_color.g(), lane_color.b(), alpha));
             let edge = Color32::from_rgba_unmultiplied(lane_color.r(), lane_color.g(), lane_color.b(), 110);
-            painter.rect_stroke(band, 7.0, egui::Stroke::new(1.0, edge), egui::StrokeKind::Inside);
+            list.rect_stroke(band, 7.0, egui::Stroke::new(1.0, edge), egui::StrokeKind::Inside);
+        } else {
+            painter.rect_filled(band, 7.0, Color32::from_rgba_unmultiplied(lane_color.r(), lane_color.g(), lane_color.b(), alpha));
         }
         painter.rect_filled(egui::Rect::from_min_size(message_rect.min, egui::vec2(3.0, ROW_HEIGHT)), 0.0, lane_color);
 
@@ -758,6 +777,8 @@ impl NiceGitApp {
         let requests = self.shown_requests();
         let mut check_dots = Vec::new();
         let mut branch_pills: Vec<(egui::Rect, Branch, Option<String>)> = Vec::new();
+        // Whether a coding agent has uncommitted work on a branch labelled here.
+        let mut agent_working = false;
         let mut tag_pills: Vec<(egui::Rect, String)> = Vec::new();
         let mut worktree_pills: Vec<(egui::Rect, String)> = Vec::new();
         if let (false, Some(refs)) = (all_labels.is_empty(), layout.get(Column::Refs)) {
@@ -769,7 +790,7 @@ impl NiceGitApp {
             for (i, label) in all_labels.iter().take(shown).enumerate() {
                 let remaining = all_labels.len() - shown;
                 let suffix = if i == shown - 1 && remaining > 0 { format!(" +{remaining}") } else { String::new() };
-                let (lead, place) = label_icons(label);
+                let (lead, place) = label_icons(label, others);
                 let check = check_for(requests.as_deref(), label.branch.as_ref());
                 let dot_space = if check.is_some() { DOT_SPACE } else { 0.0 };
                 let available = (label_limit - x - 6.0).max(30.0);
@@ -821,8 +842,19 @@ impl NiceGitApp {
                 }
                 let tooltip = label.checked_out.as_ref().map(|path| {
                     let name = label.branch.as_ref().map_or_else(|| label.text.clone(), |b| b.display_name());
-                    format!("{name}\n{}", tr_fmt!("Checked out in worktree {path}", path = path))
+                    let place = tr_fmt!("Checked out in worktree {path}", path = path);
+                    match others.agents.get(path) {
+                        Some(agent) if agent.working() => format!(
+                            "{name}\n{place}\n{}",
+                            tr_fmt!("{agent} is working here: {count} changed files", agent = agent.name, count = agent.changed)
+                        ),
+                        Some(agent) => format!("{name}\n{place}\n{}", tr_fmt!("Made by {agent}, with no changes yet", agent = agent.name)),
+                        None => format!("{name}\n{place}"),
+                    }
                 });
+                if label.checked_out.as_ref().and_then(|path| others.agents.get(path)).is_some_and(|agent| agent.working()) {
+                    agent_working = true;
+                }
                 match label.branch.as_ref() {
                     Some(branch) => branch_pills.push((pill, branch.clone(), tooltip)),
                     None if label.kind == LabelKind::Tag => tag_pills.push((pill, label.text.clone())),
@@ -846,6 +878,20 @@ impl NiceGitApp {
                     [egui::pos2(last_right + 2.0, y), egui::pos2(node_x, y)],
                     egui::Stroke::new(1.5, lane_color.gamma_multiply(0.8)),
                 );
+            }
+        }
+
+        // A coding agent at work on this commit's branch: a ring breathes around the node.
+        if let (true, Some(graph_rect)) = (agent_working, graph_rect) {
+            let lane = if draw_graph { row.lane } else { 0 };
+            let center = egui::pos2(graph_view::lane_x(graph_rect, lane), y);
+            let still = ui.style().animation_time == 0.0;
+            let time = ui.input(|i| i.time);
+            let breath = if still { 0.6 } else { 0.5 + 0.5 * (time * std::f64::consts::TAU / 1.8).sin() as f32 };
+            let ring = graph_view::NODE_RADIUS + 3.0 + 2.5 * breath;
+            ui.painter().with_clip_rect(graph_rect).circle_stroke(center, ring, egui::Stroke::new(2.0, c.accent.gamma_multiply(0.35 + 0.5 * breath)));
+            if !still {
+                ui.ctx().request_repaint_after(std::time::Duration::from_millis(33));
             }
         }
 
@@ -1072,7 +1118,7 @@ impl NiceGitApp {
     /// A stash's row, listed above the commit it was made on: its node in the graph, `stash@{n}`,
     /// and its message, truncated as a commit's subject is. A click selects the stash as the
     /// sidebar does, so the inspector lists its files.
-    fn stash_row(&mut self, ui: &mut Ui, row: &graph_view::StashRow, snapshot: &Snapshot, graph_width: f32, background: Color32) {
+    fn stash_row(&mut self, ui: &mut Ui, row: &graph_view::StashRow, position: usize, snapshot: &Snapshot, graph_width: f32, background: Color32) {
         let c = theme::of(ui);
         let Some(stash) = snapshot.stashes.get(row.stash).cloned() else { return };
         let selected = matches!(self.repo().map(|r| &r.selection), Some(Selection::Stash { hash, .. }) if *hash == stash.hash);
@@ -1093,9 +1139,12 @@ impl NiceGitApp {
             10
         };
         let band = rect.shrink2(egui::vec2(4.0, 1.0));
-        painter.rect_filled(band, 7.0, tint(wash));
         if selected {
-            painter.rect_stroke(band, 7.0, egui::Stroke::new(1.0, tint(130)), egui::StrokeKind::Inside);
+            let band = slid_selection(ui, band, position);
+            ui.painter().rect_filled(band, 7.0, tint(wash));
+            ui.painter().rect_stroke(band, 7.0, egui::Stroke::new(1.0, tint(130)), egui::StrokeKind::Inside);
+        } else {
+            painter.rect_filled(band, 7.0, tint(wash));
         }
         let layout = self.settings.history_columns.layout(rect.left(), rect.right(), graph_width);
         let cell = |span: egui::Rangef| egui::Rect::from_x_y_ranges(span, rect.y_range());
@@ -1564,6 +1613,20 @@ impl NiceGitApp {
 }
 
 /// Shortens `text` with an ellipsis so it fits in `width` points.
+/// Where the selection band of the row at `position` is drawn this frame: moving from the row
+/// that was selected before, so a new selection slides into place. A jump of more than a screen
+/// of rows, or reduced motion, puts it there at once.
+fn slid_selection(ui: &Ui, band: egui::Rect, position: usize) -> egui::Rect {
+    let id = egui::Id::unique("history selection slide");
+    let target = position as f32;
+    let time = ui.style().animation_time * 1.7;
+    let mut shown = ui.ctx().animate_value_with_time(id, target, time);
+    if (shown - target).abs() > 12.0 {
+        shown = ui.ctx().animate_value_with_time(id, target, 0.0);
+    }
+    band.translate(egui::vec2(0.0, (shown - target) * ROW_HEIGHT))
+}
+
 fn truncate_to(painter: &egui::Painter, text: &str, width: f32, font: FontId) -> String {
     let fits = |t: &str| painter.layout_no_wrap(t.to_string(), font.clone(), Color32::WHITE).size().x <= width;
     if fits(text) {
@@ -1634,6 +1697,49 @@ mod tests {
     use nicegit_core::Worktree;
 
     #[test]
+    fn a_coding_agents_branch_leads_with_a_robot_and_shows_its_work() {
+        let commit = Commit {
+            hash: "abc1234".into(),
+            short_hash: "abc1234".into(),
+            parents: Vec::new(),
+            refs: vec!["agent-fix".into()],
+            subject: "Work".into(),
+            author_name: String::new(),
+            author_email: String::new(),
+            relative_date: String::new(),
+            commit_time: None,
+        };
+        let path = "/repo/.claude/worktrees/agent-fix";
+        let snapshot = Snapshot {
+            root_path: "/repo".into(),
+            current_branch: "main".into(),
+            branches: vec![Branch {
+                name: "agent-fix".into(),
+                is_current: false,
+                is_remote: false,
+                tip: "abc1234".into(),
+                subject: "Work".into(),
+                upstream: None,
+            }],
+            worktrees: vec![
+                Worktree { path: "/repo".into(), branch: Some("main".into()), head: Some("1111111".into()), ..Default::default() },
+                Worktree { path: path.into(), branch: Some("agent-fix".into()), head: Some("abc1234".into()), ..Default::default() },
+            ],
+            ..Default::default()
+        };
+        let summaries = [nicegit_core::WorktreeSummary { path: path.into(), changed_paths: 3, ..Default::default() }];
+        let others = OtherCheckouts::with_status(&snapshot, &summaries);
+        let agent = others.agents.get(path).copied().expect("the agent's worktree");
+        assert_eq!(agent.name, "Claude");
+        assert!(agent.working(), "three changed files are live work");
+        let found = labels(&commit, &snapshot, &[], LabelShow { remote: true, tags: true }, &others);
+        let label = found.iter().find(|label| label.text == "agent-fix").expect("the agent's branch label");
+        assert!(label_icons(label, &others).0.starts_with(icon::ROBOT));
+        // Before its status is read, the agent's worktree is not shown as working.
+        assert!(!OtherCheckouts::of(&snapshot).agents[path].working());
+    }
+
+    #[test]
     fn a_detached_head_in_another_worktree_is_labelled_by_its_folder() {
         let commit = Commit {
             hash: "abc1234".into(),
@@ -1677,11 +1783,11 @@ mod tests {
         let detached = found.iter().find(|label| label.kind == LabelKind::Worktree).expect("the detached worktree's label");
         assert_eq!(detached.text, "side");
         assert_eq!(detached.checked_out.as_deref(), Some("/work/side"));
-        assert_eq!(label_icons(detached), (format!("{} ", icon::FOLDERS), String::new()));
+        assert_eq!(label_icons(detached, &others), (format!("{} ", icon::FOLDERS), String::new()));
 
         let local = found.iter().find(|label| label.text == "feature").expect("the branch label");
         assert_eq!(local.checked_out.as_deref(), Some("/work/feature"), "the branch names the worktree that has it");
-        assert!(label_icons(local).0.starts_with(icon::FOLDERS), "a branch checked out elsewhere leads with the folder");
+        assert!(label_icons(local, &others).0.starts_with(icon::FOLDERS), "a branch checked out elsewhere leads with the folder");
     }
 
     #[test]

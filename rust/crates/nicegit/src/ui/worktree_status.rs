@@ -25,12 +25,40 @@ pub(crate) struct OtherCheckouts {
     pub branches: HashMap<String, String>,
     /// Commit to the folder name and path of the worktree whose detached HEAD is that commit.
     pub detached: HashMap<String, (String, String)>,
+    /// Worktree path to the coding agent that made it, and how many paths it has changed.
+    pub agents: HashMap<String, AgentAt>,
+}
+
+/// A coding agent's worktree, as the graph shows it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct AgentAt {
+    /// The agent's name, such as "Claude".
+    pub name: &'static str,
+    /// The paths with uncommitted changes in its worktree, from the last status read.
+    pub changed: usize,
+}
+
+impl AgentAt {
+    /// Whether the agent has uncommitted work, which the graph marks as live.
+    pub(crate) fn working(self) -> bool {
+        self.changed > 0
+    }
 }
 
 impl OtherCheckouts {
+    #[cfg(test)]
     pub(crate) fn of(snapshot: &Snapshot) -> Self {
+        Self::with_status(snapshot, &[])
+    }
+
+    /// The other checkouts, with each agent worktree's changes from `summaries`.
+    pub(crate) fn with_status(snapshot: &Snapshot, summaries: &[WorktreeSummary]) -> Self {
         let mut found = Self::default();
         for worktree in snapshot.worktrees.iter().filter(|w| !w.is_bare && w.path != snapshot.root_path) {
+            if let Some(name) = worktree.agent() {
+                let changed = summaries.iter().find(|s| s.path == worktree.path).map_or(0, |s| s.changed_paths);
+                found.agents.insert(worktree.path.clone(), AgentAt { name, changed });
+            }
             if let Some(branch) = worktree.branch.as_ref().filter(|_| !worktree.is_detached) {
                 found.branches.insert(branch.clone(), worktree.path.clone());
             }
