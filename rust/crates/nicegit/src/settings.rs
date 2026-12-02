@@ -346,6 +346,10 @@ pub struct Settings {
     pub graph_palette: GraphPalette,
     /// The colour theme: Classic, or a pastel tint of the interface. Older settings read as Classic.
     pub color_theme: ColorTheme,
+    /// Whether dark appearance uses `dark_color_theme` instead of `color_theme`.
+    pub use_dark_theme: bool,
+    /// The colour theme for dark appearance, when `use_dark_theme` is on.
+    pub dark_color_theme: ColorTheme,
     pub split_diff: bool,
     /// Whether a diff shows changed words merged into one line, instead of whole lines.
     pub word_diff: bool,
@@ -535,6 +539,8 @@ impl Default for Settings {
             appearance: Appearance::System,
             graph_palette: GraphPalette::Standard,
             color_theme: ColorTheme::Classic,
+            use_dark_theme: false,
+            dark_color_theme: ColorTheme::Classic,
             split_diff: false,
             word_diff: false,
             larger_text: false,

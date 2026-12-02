@@ -735,7 +735,9 @@ pub struct NiceGitApp {
     pub(crate) quick_loads: usize,
     #[cfg(test)]
     pub(crate) full_loads: usize,
-    applied_appearance: Option<(theme::Appearance, theme::GraphPalette, theme::ColorTheme)>,
+    applied_appearance: Option<(theme::Appearance, theme::GraphPalette, theme::ColorTheme, theme::ColorTheme)>,
+    /// The old theme's colour and when the change happened, while a theme change fades in.
+    theme_fade: Option<(egui::Color32, f64)>,
     pub pending_clone: Option<Task<nicegit_core::Result<PathBuf>>>,
     /// Reading the tags a remote lacks, before the push confirmation opens.
     pub pending_tag_scan: Option<TagScan>,
@@ -871,6 +873,7 @@ impl NiceGitApp {
             #[cfg(test)]
             full_loads: 0,
             applied_appearance: None,
+            theme_fade: None,
             pending_clone: None,
             pending_tag_scan: None,
             pending_cherry_review: None,
@@ -3437,15 +3440,40 @@ impl NiceGitApp {
 
     fn apply_theme(&mut self, ctx: &egui::Context) {
         let appearance = if self.preview_light { theme::Appearance::Light } else { self.settings.appearance };
-        let wanted = (appearance, self.settings.graph_palette, self.settings.color_theme);
+        let dark_theme = if self.settings.use_dark_theme { self.settings.dark_color_theme } else { self.settings.color_theme };
+        let wanted = (appearance, self.settings.graph_palette, self.settings.color_theme, dark_theme);
+        theme::note_showing_dark(ctx.theme() == egui::Theme::Dark);
         if self.applied_appearance != Some(wanted) {
-            // The colour theme is set first, so the visuals are built from it.
-            theme::set_color_theme(wanted.2);
+            // A change of theme fades in from the old theme's colour, unless motion is reduced;
+            // the first theme of the session just appears.
+            if self.applied_appearance.is_some() && !self.settings.reduce_motion {
+                let old = ctx.style_of(ctx.theme()).visuals.panel_fill;
+                self.theme_fade = Some((old, ctx.input(|i| i.time)));
+            }
+            // The colour themes are set first, so the visuals are built from them.
+            theme::set_color_themes(wanted.2, wanted.3);
             theme::apply(ctx, wanted.0);
             theme::set_graph_palette(wanted.1);
             self.applied_appearance = Some(wanted);
         }
         crate::syntax::set_enabled(self.settings.syntax_highlighting);
+        self.paint_theme_fade(ctx);
+    }
+
+    /// Paints the old theme's colour over the window, fading out, after the theme changes.
+    fn paint_theme_fade(&mut self, ctx: &egui::Context) {
+        const FADE_SECONDS: f64 = 0.28;
+        let Some((color, start)) = self.theme_fade else { return };
+        let t = (ctx.input(|i| i.time) - start) / FADE_SECONDS;
+        if !(0.0..1.0).contains(&t) {
+            self.theme_fade = None;
+            return;
+        }
+        // Ease out, so the new theme settles in gently.
+        let remaining = (1.0 - t as f32).powi(2);
+        let painter = ctx.layer_painter(egui::LayerId::new(egui::Order::Foreground, egui::Id::unique("theme fade")));
+        painter.rect_filled(ctx.content_rect(), 0.0, color.gamma_multiply(remaining * 0.85));
+        ctx.request_repaint();
     }
 
     /// The running bisect, once its status has been read after the last refresh.
