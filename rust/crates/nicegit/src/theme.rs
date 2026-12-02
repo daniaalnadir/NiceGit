@@ -72,18 +72,6 @@ impl ColorTheme {
         }
     }
 
-    /// The theme's signature colour, shown beside its name in Settings.
-    pub fn swatch(self) -> Color32 {
-        match self {
-            ColorTheme::Classic => Color32::from_rgb(0x3f, 0xc1, 0x7f),
-            ColorTheme::Blossom => Color32::from_rgb(0xf9, 0xb8, 0xd0),
-            ColorTheme::Mint => Color32::from_rgb(0xa8, 0xe6, 0xcf),
-            ColorTheme::Lavender => Color32::from_rgb(0xcb, 0xb8, 0xf5),
-            ColorTheme::Peach => Color32::from_rgb(0xff, 0xc9, 0xa3),
-            ColorTheme::Sky => Color32::from_rgb(0xa8, 0xd8, 0xf5),
-        }
-    }
-
     /// The hue Sprig takes, in degrees. Classic is `None`: Sprig keeps its own greens.
     pub fn sprig_hue(self) -> Option<f32> {
         match self {
@@ -140,15 +128,16 @@ const MUTED: [Color32; 8] = [
     Color32::from_rgb(0x8c, 0x92, 0x9c),
 ];
 
+/// Candy pastels: light enough to stay soft, saturated enough to hold a line on any backdrop.
 const PASTEL: [Color32; 8] = [
-    Color32::from_rgb(0xf4, 0xa6, 0xc0),
-    Color32::from_rgb(0x9e, 0xe3, 0xc5),
-    Color32::from_rgb(0xb9, 0xa6, 0xe8),
-    Color32::from_rgb(0xff, 0xc0, 0x9a),
-    Color32::from_rgb(0x9f, 0xd3, 0xf2),
-    Color32::from_rgb(0xf6, 0xe0, 0x8a),
-    Color32::from_rgb(0x8a, 0xdf, 0xe0),
-    Color32::from_rgb(0xb5, 0xb0, 0xc8),
+    Color32::from_rgb(0xf5, 0x89, 0xb7),
+    Color32::from_rgb(0x4f, 0xcc, 0x92),
+    Color32::from_rgb(0xb5, 0x9f, 0xff),
+    Color32::from_rgb(0xf4, 0x97, 0x52),
+    Color32::from_rgb(0x49, 0xbd, 0xff),
+    Color32::from_rgb(0xcd, 0xaf, 0x33),
+    Color32::from_rgb(0x00, 0xcc, 0xcc),
+    Color32::from_rgb(0xd6, 0x93, 0xea),
 ];
 
 static PALETTE: AtomicU8 = AtomicU8::new(0);
@@ -168,8 +157,15 @@ pub fn graph_palette() -> GraphPalette {
 
 /// The colour of graph line `index` in the chosen palette.
 pub fn graph_color(index: usize) -> Color32 {
-    let colors = graph_palette().colors();
-    colors[index % colors.len()]
+    let palette = graph_palette();
+    let colors = palette.colors();
+    // The pastel lanes are in the colour themes' order, so a pastel theme's first line takes
+    // its own hue.
+    let offset = match (palette, color_theme()) {
+        (GraphPalette::Pastel, theme) if theme != ColorTheme::Classic => theme as usize - 1,
+        _ => 0,
+    };
+    colors[(index + offset) % colors.len()]
 }
 
 pub const GRAPH_COLOR_COUNT: usize = 8;
@@ -237,30 +233,61 @@ struct Tint {
     border: Color32,
 }
 
+/// The two hues, in OKLCH degrees, a pastel theme is built from: the main hue tints every
+/// surface and the accent, and the second sweeps across the window's backdrop beside it.
+fn hues(theme: ColorTheme) -> Option<(f32, f32)> {
+    match theme {
+        ColorTheme::Classic => None,
+        ColorTheme::Blossom => Some((354.0, 318.0)),
+        ColorTheme::Mint => Some((165.0, 205.0)),
+        ColorTheme::Lavender => Some((293.0, 255.0)),
+        ColorTheme::Peach => Some((52.0, 18.0)),
+        ColorTheme::Sky => Some((238.0, 195.0)),
+    }
+}
+
 fn tint(theme: ColorTheme, dark: bool) -> Option<Tint> {
-    let (accent, accent_text, muted, subtle_bg, card_bg, border) = match (theme, dark) {
-        (ColorTheme::Classic, _) => return None,
-        // Light: the accent is a deep tone of the hue, so it reads as text on the pastel panels.
-        (ColorTheme::Blossom, false) => (0xa3285e, 0xffffff, 0x7a5566, 0xf9e8ef, 0xffffff, 0xebd3dd),
-        (ColorTheme::Mint, false) => (0x14704f, 0xffffff, 0x4f6b60, 0xe3f5ec, 0xffffff, 0xd2eadf),
-        (ColorTheme::Lavender, false) => (0x5b3db0, 0xffffff, 0x6a5e8a, 0xeeeaf8, 0xffffff, 0xddd6f0),
-        (ColorTheme::Peach, false) => (0x9c4208, 0xffffff, 0x7a5440, 0xf9eadf, 0xffffff, 0xeedbcb),
-        (ColorTheme::Sky, false) => (0x1e5f96, 0xffffff, 0x4d6578, 0xe3f0fa, 0xffffff, 0xd0e4f3),
-        // Dark: a pastel accent, with dark text on it.
-        (ColorTheme::Blossom, true) => (0xf5a9c8, 0x2a1520, 0xa88c9a, 0x2a2026, 0x2c2228, 0x3d2f37),
-        (ColorTheme::Mint, true) => (0xa8e6cf, 0x0d2319, 0x93afa3, 0x1e2925, 0x1f2a25, 0x2a3b34),
-        (ColorTheme::Lavender, true) => (0xc9b6f2, 0x1e1233, 0x9d92bd, 0x252032, 0x262235, 0x332e47),
-        (ColorTheme::Peach, true) => (0xf7c4a0, 0x2a1608, 0xa89080, 0x2a221c, 0x2c241e, 0x3b3029),
-        (ColorTheme::Sky, true) => (0xa8d8f5, 0x0e2233, 0x8da6ba, 0x1e2936, 0x202c3a, 0x2b3a4b),
-    };
-    Some(Tint {
-        accent: hex(accent),
-        accent_text: hex(accent_text),
-        muted: hex(muted),
-        subtle_bg: hex(subtle_bg),
-        card_bg: hex(card_bg),
-        border: hex(border),
+    let (h, _) = hues(theme)?;
+    Some(if dark {
+        Tint {
+            // A vivid pastel accent, with deep text on it.
+            accent: oklch(0.80, 0.135, h),
+            accent_text: oklch(0.22, 0.05, h),
+            muted: oklch(0.74, 0.05, h),
+            subtle_bg: oklch(0.235, 0.032, h),
+            card_bg: oklch(0.25, 0.035, h),
+            border: oklch(0.32, 0.045, h),
+        }
+    } else {
+        Tint {
+            // A deep, saturated tone of the hue, so it reads as text on the coloured backdrop.
+            accent: oklch(0.44, 0.15, h),
+            accent_text: Color32::WHITE,
+            muted: oklch(0.45, 0.06, h),
+            subtle_bg: oklch(0.965, 0.022, h),
+            card_bg: Color32::WHITE,
+            border: oklch(0.885, 0.042, h),
+        }
     })
+}
+
+/// A colour from OKLCH lightness (0 to 1), chroma, and hue in degrees, clamped into sRGB.
+pub fn oklch(l: f32, c: f32, hue: f32) -> Color32 {
+    let (a, b) = (c * hue.to_radians().cos(), c * hue.to_radians().sin());
+    let l_ = (l + 0.396_337_8 * a + 0.215_803_76 * b).powi(3);
+    let m_ = (l - 0.105_561_35 * a - 0.063_854_17 * b).powi(3);
+    let s_ = (l - 0.089_484_18 * a - 1.291_485_5 * b).powi(3);
+    let linear = [
+        4.076_741_7 * l_ - 3.307_711_6 * m_ + 0.230_969_94 * s_,
+        -1.268_438 * l_ + 2.609_757_4 * m_ - 0.341_319_4 * s_,
+        -0.004_196_086 * l_ - 0.703_418_6 * m_ + 1.707_614_7 * s_,
+    ];
+    let encode = |v: f32| {
+        let v = v.clamp(0.0, 1.0);
+        let v = if v <= 0.003_130_8 { 12.92 * v } else { 1.055 * v.powf(1.0 / 2.4) - 0.055 };
+        (v * 255.0).round() as u8
+    };
+    Color32::from_rgb(encode(linear[0]), encode(linear[1]), encode(linear[2]))
 }
 
 /// A colour from its `0xRRGGBB` value.
@@ -272,6 +299,9 @@ fn hex(value: u32) -> Color32 {
 struct Surface {
     window: Color32,
     panel: Color32,
+    /// The window backdrop's corners, top left, top right, bottom left, and bottom right: the
+    /// chrome the sidebars sit on and the cards float over.
+    backdrop: [Color32; 4],
     extreme: Color32,
     faint: Color32,
     text: Color32,
@@ -285,49 +315,56 @@ struct Surface {
 }
 
 fn surface(theme: ColorTheme, dark: bool) -> Surface {
+    let Some((h, h2)) = hues(theme) else {
+        return classic_surface(dark);
+    };
+    if dark {
+        Surface {
+            window: oklch(0.205, 0.028, h),
+            panel: oklch(0.245, 0.06, h),
+            backdrop: [oklch(0.285, 0.075, h), oklch(0.255, 0.07, h2), oklch(0.215, 0.05, h), oklch(0.235, 0.06, h2)],
+            extreme: oklch(0.17, 0.022, h),
+            faint: oklch(0.235, 0.032, h),
+            text: oklch(0.95, 0.018, h),
+            selection: oklch(0.38, 0.095, h),
+            widget_inactive: oklch(0.27, 0.04, h),
+            widget_hovered: oklch(0.32, 0.05, h),
+            widget_active: oklch(0.37, 0.06, h),
+            text_edit_bg: oklch(0.17, 0.022, h),
+            window_stroke: oklch(0.42, 0.06, h),
+            weak_text: oklch(0.80, 0.04, h),
+        }
+    } else {
+        Surface {
+            window: oklch(0.995, 0.006, h),
+            panel: oklch(0.895, 0.07, h),
+            backdrop: [oklch(0.885, 0.078, h), oklch(0.905, 0.07, h2), oklch(0.915, 0.055, h2), oklch(0.875, 0.08, h)],
+            extreme: Color32::WHITE,
+            faint: oklch(0.97, 0.018, h),
+            text: oklch(0.24, 0.045, h),
+            selection: oklch(0.86, 0.095, h),
+            widget_inactive: oklch(0.955, 0.028, h),
+            widget_hovered: oklch(0.925, 0.045, h),
+            widget_active: oklch(0.895, 0.06, h),
+            text_edit_bg: oklch(0.99, 0.008, h),
+            window_stroke: oklch(0.86, 0.05, h),
+            weak_text: oklch(0.42, 0.055, h),
+        }
+    }
+}
+
+fn classic_surface(dark: bool) -> Surface {
     // Each row is window, panel, extreme, faint, text, selection, inactive, hovered, active,
     // text edit, window stroke, and weak text, as `0xRRGGBB` values.
-    let v: [u32; 12] = match (theme, dark) {
-        (ColorTheme::Classic, true) => {
-            [0x1a1d24, 0x131519, 0x101217, 0x1e222a, 0xe4e7ee, 0x1f4f3a, 0x252a34, 0x2e3440, 0x363d4b, 0x12141a, 0x4a5260, 0xa3abbb]
-        }
-        (ColorTheme::Classic, false) => {
-            [0xffffff, 0xf2f3f6, 0xffffff, 0xf1f3f6, 0x1f232b, 0xcfefdc, 0xeceef2, 0xe2e6ec, 0xd8dde5, 0xfbfcfd, 0xdce0e6, 0x4a505c]
-        }
-        (ColorTheme::Blossom, false) => {
-            [0xfffafc, 0xfdf3f7, 0xffffff, 0xf9e8ef, 0x2e1b26, 0xf7d3e2, 0xf5e4ec, 0xefd7e3, 0xe6c8d7, 0xfffcfd, 0xebd3dd, 0x6e4e5f]
-        }
-        (ColorTheme::Blossom, true) => {
-            [0x241b20, 0x1e171b, 0x150f13, 0x2a2026, 0xf6e6ee, 0x4d2c3e, 0x2e2329, 0x3a2c34, 0x47363f, 0x150f13, 0x5a4550, 0xbfa4b2]
-        }
-        (ColorTheme::Mint, false) => {
-            [0xf9fffc, 0xeff9f5, 0xffffff, 0xe3f5ec, 0x1a2e27, 0xcfefe0, 0xe6f4ed, 0xdcefe6, 0xd0e9dd, 0xfbfefd, 0xd2eadf, 0x4f6b60]
-        }
-        (ColorTheme::Mint, true) => {
-            [0x19231f, 0x151d1a, 0x0f1512, 0x1e2925, 0xe3f5ee, 0x1f4b3b, 0x22302a, 0x2b3b34, 0x35463f, 0x0f1512, 0x3e5249, 0xb0c9be]
-        }
-        (ColorTheme::Lavender, false) => {
-            [0xfcfbff, 0xf6f4fc, 0xffffff, 0xeeeaf8, 0x25193a, 0xe0d8f7, 0xeeebf8, 0xe5dff5, 0xdbd3f0, 0xfdfcff, 0xddd6f0, 0x5e5278]
-        }
-        (ColorTheme::Lavender, true) => {
-            [0x201c2b, 0x1a1724, 0x13111b, 0x252032, 0xece8f8, 0x3a3060, 0x2a2540, 0x352f4e, 0x403a5c, 0x13111b, 0x4a4262, 0xb7aed2]
-        }
-        (ColorTheme::Peach, false) => {
-            [0xfffbf7, 0xfdf5ef, 0xffffff, 0xf9eadf, 0x3a2416, 0xf8dcc4, 0xf5e8dc, 0xeedbc8, 0xe6cbb3, 0xfffcf9, 0xeedbcb, 0x7a5440]
-        }
-        (ColorTheme::Peach, true) => {
-            [0x261e19, 0x1f1915, 0x16110d, 0x2a221c, 0xf7e9df, 0x4a3322, 0x2f2620, 0x3b2f27, 0x48392f, 0x16110d, 0x5c4a3b, 0xc8ae9c]
-        }
-        (ColorTheme::Sky, false) => {
-            [0xf9fcff, 0xf0f7fc, 0xffffff, 0xe3f0fa, 0x1b2a3a, 0xcde6f7, 0xe5f0f9, 0xdaebf7, 0xcfe3f3, 0xfbfdff, 0xd0e4f3, 0x4d6578]
-        }
-        (ColorTheme::Sky, true) => {
-            [0x1a2430, 0x151d27, 0x0f151d, 0x1e2936, 0xe4eef8, 0x1f4262, 0x223040, 0x2c3b4d, 0x37475a, 0x0f151d, 0x3e5066, 0xafc4d6]
-        }
+    let v: [u32; 12] = if dark {
+        [0x1a1d24, 0x131519, 0x101217, 0x1e222a, 0xe4e7ee, 0x1f4f3a, 0x252a34, 0x2e3440, 0x363d4b, 0x12141a, 0x4a5260, 0xa3abbb]
+    } else {
+        [0xffffff, 0xf2f3f6, 0xffffff, 0xf1f3f6, 0x1f232b, 0xcfefdc, 0xeceef2, 0xe2e6ec, 0xd8dde5, 0xfbfcfd, 0xdce0e6, 0x4a505c]
     };
     Surface {
         window: hex(v[0]),
         panel: hex(v[1]),
+        backdrop: [hex(v[1]); 4],
         extreme: hex(v[2]),
         faint: hex(v[3]),
         text: hex(v[4]),
@@ -339,6 +376,60 @@ fn surface(theme: ColorTheme, dark: bool) -> Surface {
         window_stroke: hex(v[10]),
         weak_text: hex(v[11]),
     }
+}
+
+/// The colours a theme's preview tile in Settings draws with.
+pub struct Preview {
+    pub window: Color32,
+    pub text: Color32,
+    pub accent: Color32,
+    pub border: Color32,
+    pub selection: Color32,
+}
+
+pub fn preview(theme: ColorTheme, dark: bool) -> Preview {
+    let s = surface(theme, dark);
+    let c = colors_for(theme, dark);
+    Preview { window: s.window, text: s.text, accent: c.accent, border: c.border, selection: s.selection }
+}
+
+/// Paints the window's backdrop over `rect`: a soft gradient between the colour theme's hues, or
+/// Classic's plain panel colour. The sidebars sit straight on it and the cards float above it.
+pub fn paint_backdrop(painter: &egui::Painter, rect: egui::Rect, dark: bool) {
+    paint_backdrop_of(painter, rect, color_theme(), dark);
+}
+
+/// Paints `theme`'s backdrop over `rect`, for the window or a theme's preview tile.
+pub fn paint_backdrop_of(painter: &egui::Painter, rect: egui::Rect, theme: ColorTheme, dark: bool) {
+    let [tl, tr, bl, br] = surface(theme, dark).backdrop;
+    if tl == tr && tl == bl && tl == br {
+        painter.rect_filled(rect, 0.0, tl);
+        return;
+    }
+    let (columns, rows) = (12u32, 8u32);
+    let mut mesh = egui::Mesh::default();
+    let mix = |a: Color32, b: Color32, t: f32| egui::Rgba::from(a) * (1.0 - t) + egui::Rgba::from(b) * t;
+    for row in 0..=rows {
+        let v = row as f32 / rows as f32;
+        for column in 0..=columns {
+            let u = column as f32 / columns as f32;
+            // Smoothstep both ways, so the hues meet in a soft wash rather than a straight ramp.
+            let (su, sv) = (u * u * (3.0 - 2.0 * u), v * v * (3.0 - 2.0 * v));
+            let top = mix(tl, tr, su);
+            let bottom = mix(bl, br, su);
+            let color = top * (1.0 - sv) + bottom * sv;
+            mesh.colored_vertex(egui::pos2(rect.left() + u * rect.width(), rect.top() + v * rect.height()), color.into());
+        }
+    }
+    let stride = columns + 1;
+    for row in 0..rows {
+        for column in 0..columns {
+            let i = row * stride + column;
+            mesh.add_triangle(i, i + 1, i + stride);
+            mesh.add_triangle(i + 1, i + stride + 1, i + stride);
+        }
+    }
+    painter.add(mesh);
 }
 
 /// The panel background of `theme` in light or dark, for the interface tests.
@@ -597,12 +688,17 @@ mod tests {
                 let s = surface(theme, dark);
                 let c = colors_for(theme, dark);
                 let name = format!("{theme:?} {}", if dark { "dark" } else { "light" });
-                assert!(contrast(s.text, s.panel) >= 7.0, "{name}: text on the panel");
                 assert!(contrast(s.text, s.window) >= 7.0, "{name}: text on the window");
                 assert!(contrast(c.accent, s.window) >= 4.5, "{name}: accent on the window");
-                assert!(contrast(c.accent, s.panel) >= 4.5, "{name}: accent on the panel");
                 assert!(contrast(c.accent_text, c.accent) >= 4.5, "{name}: text on the accent");
-                assert!(contrast(c.muted, s.panel) >= 4.5, "{name}: muted text on the panel");
+                assert!(contrast(c.muted, s.window) >= 4.5, "{name}: muted text on the window");
+                // The sidebars sit straight on the backdrop, so text must hold across all of it.
+                for (corner, fill) in [s.panel].into_iter().chain(s.backdrop).enumerate() {
+                    assert!(contrast(s.text, fill) >= 7.0, "{name}: text on backdrop {corner}");
+                    assert!(contrast(c.accent, fill) >= 4.5, "{name}: accent on backdrop {corner}");
+                    assert!(contrast(c.muted, fill) >= 4.5, "{name}: muted text on backdrop {corner}");
+                    assert!(contrast(s.weak_text, fill) >= 4.5, "{name}: weak text on backdrop {corner}");
+                }
                 assert!(contrast(c.danger, s.window) >= 3.0, "{name}: danger on the window");
             }
         }
