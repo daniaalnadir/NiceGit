@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Bolder pastel themes: the window behind the cards is a soft gradient between two of the
+  theme's hues, surfaces and the accent take the theme's colour, and Settings shows each theme
+  as a miniature window. The pastel graph colours are richer, and the first line takes the
+  theme's hue.
+- A stash's line now curves into its base commit at the same weight as the graph's other lines.
+
 ## 2.6.0 - A refreshed look
 
 NiceGit 2.6 gives the main window a calmer, more polished look.

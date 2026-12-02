@@ -154,9 +154,11 @@ See [Contributing](../CONTRIBUTING.md), [Security](../SECURITY.md), and
   the Saved profiles section. The commit box shows "Committing as" with the author it will use,
   or warns when no identity is set.
 - Settings (Command-comma): System, Light, or Dark appearance; a Classic theme or one of five
-  pastel themes (Blossom, Mint, Lavender, Peach, Sky), each with light and dark variants, which
-  also recolour Sprig; Standard, colour-blind safe, Muted, or Pastel graph colours; and default
-  diff options.
+  pastel themes (Blossom, Mint, Lavender, Peach, Sky), each with light and dark variants, shown
+  as miniature windows to choose from. A pastel theme paints the window behind the cards in a
+  soft gradient between two hues, tints every surface and the accent, and recolours Sprig.
+  Graph colours are Standard, colour-blind safe, Muted, or Pastel, whose first line takes the
+  pastel theme's own hue. Settings also holds the default diff options.
 - Updates: NiceGit asks GitHub once a day for the newest release's version number, through the
   system `curl`, and sends nothing else. When a newer version exists, a notice along the bottom
   of the window offers Download, which opens the releases page, and Dismiss, which hides that
