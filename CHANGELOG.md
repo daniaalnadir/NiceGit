@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 2.7.0 - Bold pastels
+
+NiceGit 2.7 makes the pastel themes bold: each one colours the whole window in a soft gradient
+behind floating cards, with a matching accent and graph.
+
 - Bolder pastel themes: the window behind the cards is a soft gradient between two of the
   theme's hues, surfaces and the accent take the theme's colour, and Settings shows each theme
   as a miniature window. The pastel graph colours are richer, and the first line takes the
