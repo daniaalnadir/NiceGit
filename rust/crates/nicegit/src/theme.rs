@@ -364,7 +364,12 @@ fn classic_surface(dark: bool) -> Surface {
     Surface {
         window: hex(v[0]),
         panel: hex(v[1]),
-        backdrop: [hex(v[1]); 4],
+        // A faint wash from green, Classic's accent, to slate, so the cards still lift off it.
+        backdrop: if dark {
+            [oklch(0.215, 0.016, 165.0), oklch(0.205, 0.018, 255.0), oklch(0.185, 0.012, 255.0), oklch(0.2, 0.014, 165.0)]
+        } else {
+            [oklch(0.968, 0.012, 165.0), oklch(0.966, 0.01, 255.0), oklch(0.972, 0.008, 255.0), oklch(0.965, 0.013, 165.0)]
+        },
         extreme: hex(v[2]),
         faint: hex(v[3]),
         text: hex(v[4]),

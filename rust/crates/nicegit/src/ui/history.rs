@@ -806,6 +806,16 @@ impl NiceGitApp {
                     painter.rect_stroke(pill, 5.0, egui::Stroke::new(1.5, Color32::WHITE.gamma_multiply(0.85)), egui::StrokeKind::Inside);
                 }
                 painter.galley(egui::pos2(pill.left() + 6.0 + dot_space, y - galley.size().y / 2.0), galley, Color32::WHITE);
+                // A shortened name opens out to its full length while the pointer rests on it,
+                // drawn above the rows so it can run past its column.
+                if text != label.text && ui.rect_contains_pointer(pill.intersect(cell(refs))) {
+                    let whole = painter.layout_no_wrap(format!("{lead}{}{place}{suffix}", label.text), small.clone(), Color32::WHITE);
+                    let open = egui::Rect::from_min_size(pill.min, egui::vec2(whole.size().x + 12.0 + dot_space, pill.height()));
+                    let top = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Tooltip, egui::Id::new("history-full-label")));
+                    top.rect_filled(open.expand(3.0), 8.0, ui.visuals().window_fill.gamma_multiply(0.9));
+                    top.rect_filled(open, 5.0, fill);
+                    top.galley(egui::pos2(open.left() + 6.0 + dot_space, y - whole.size().y / 2.0), whole, Color32::WHITE);
+                }
                 if let Some(check) = check {
                     check_dots.push((egui::pos2(pill.left() + 6.0 + DOT_SPACE / 2.0, y), check, i));
                 }
@@ -1115,7 +1125,7 @@ impl NiceGitApp {
             refs_painter.rect_stroke(pill, 10.0, egui::Stroke::new(1.0, tint(170)), egui::StrokeKind::Inside);
             refs_painter.galley(egui::pos2(pill.left() + 7.0, y - galley.size().y / 2.0), galley, c.stash);
             if let Some(graph) = graph {
-                let node_x = graph_view::lane_x(graph, row.lane) - graph_view::NODE_RADIUS - 4.0;
+                let node_x = graph_view::stash_x(graph, row.lane) - graph_view::NODE_RADIUS - 4.0;
                 if node_x > pill.right() + 4.0 {
                     painter.line_segment([egui::pos2(pill.right() + 2.0, y), egui::pos2(node_x, y)], egui::Stroke::new(1.5, tint(200)));
                 }

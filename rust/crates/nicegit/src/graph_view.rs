@@ -56,6 +56,15 @@ pub fn lane_x(rect: Rect, lane: usize) -> f32 {
     rect.left() + LEFT_PADDING + NODE_RADIUS + lane as f32 * LANE_WIDTH
 }
 
+/// How far right of its lane a stash's tile sits: half a lane, so the line from the tile has room
+/// to curve into its base commit instead of squeezing between two nodes.
+pub const STASH_SHIFT: f32 = LANE_WIDTH / 2.0;
+
+/// The centre x of a stash tile in `lane`.
+pub fn stash_x(rect: Rect, lane: usize) -> f32 {
+    lane_x(rect, lane) + STASH_SHIFT
+}
+
 /// Lines the history list in order, with each stash drawn as a row directly above its base
 /// commit's row. A stash whose base is not among `rows` is left out. Stashes sharing a base keep
 /// the order given, so stash@{0} comes first.
@@ -120,7 +129,8 @@ pub fn stash_lanes(entries: &[Entry]) -> usize {
     entries
         .iter()
         .filter_map(|entry| match entry {
-            Entry::Stash(row) => Some(row.lane + 1),
+            // A stash's tile sits half a lane right of its lane, so count one lane more.
+            Entry::Stash(row) => Some(row.lane + 2),
             Entry::Commit(_) => None,
         })
         .max()
@@ -131,23 +141,23 @@ pub fn stash_lanes(entries: &[Entry]) -> usize {
 /// to the next stash or into its base commit's node in the row below, and the node itself, filled
 /// with `fill`. `painter` must reach half a row below `rect` for the line to the base.
 pub fn paint_stash_row(painter: &Painter, rect: Rect, row: &StashRow, background: Color32, fill: Color32) {
-    let (x, y) = (lane_x(rect, row.lane), rect.center().y);
-    let to = Pos2::new(lane_x(rect, row.toward), rect.bottom());
+    let (x, y) = (stash_x(rect, row.lane), rect.center().y);
+    // The lines passing through the row stay in their lanes.
+    paint_segments(painter, rect, &row.passing);
     // The same weight as the graph's other lines, so the stash reads as one of them.
     let stroke = Stroke::new(2.0, fill);
     if row.toward == row.lane {
-        // Straight down to the next stash on the same base.
-        dashed_path(painter, &[Pos2::new(x, y), to], stroke);
+        // Straight down to the next stash on the same base, which sits in the same place.
+        dashed_path(painter, &[Pos2::new(x, y), Pos2::new(x, rect.bottom())], stroke);
     } else {
         // Down out of the stash and round in a smooth elbow into the side of the base commit's
         // node in the row below, the way a branch line joins its parent. `painter` must reach
         // that far; the base's node is drawn over the end.
-        let to = Pos2::new(to.x, rect.bottom() + rect.height() / 2.0);
-        let curve = [Pos2::new(x, y), Pos2::new(x, y + (to.y - y) * 0.9), Pos2::new(x + (to.x - x) * 0.35, to.y), to];
-        dashed_path(painter, &bezier_points(curve, 40), stroke);
+        let to = Pos2::new(lane_x(rect, row.toward), rect.bottom() + rect.height() / 2.0);
+        let curve = [Pos2::new(x, y), Pos2::new(x, y + (to.y - y) * 0.85), Pos2::new(x + (to.x - x) * 0.4, to.y), to];
+        dashed_path(painter, &bezier_points(curve, 48), stroke);
     }
-    let as_row = GraphRow { lane: row.lane, lane_count: row.lane + 1, segments: row.passing.clone(), color: row.color, line: 0 };
-    paint_row(painter, rect, &as_row, Node::Stash { fill }, background);
+    paint_node(painter, Pos2::new(x, y), Node::Stash { fill }, color(row.color), background);
 }
 
 /// The message a stash shows in the history. Git's own wording for a stash saved without a
@@ -260,8 +270,15 @@ pub fn initials(name: &str) -> String {
 /// Paints one row: lines entering from the row above, lines leaving towards the row below,
 /// and the node.
 pub fn paint_row(painter: &Painter, rect: Rect, row: &GraphRow, node: Node, background: Color32) {
+    paint_segments(painter, rect, &row.segments);
+    let center = Pos2::new(lane_x(rect, row.lane), rect.center().y);
+    paint_node(painter, center, node, color(row.color), background);
+}
+
+/// Paints the lines of one row: those entering from the row above and those leaving below.
+fn paint_segments(painter: &Painter, rect: Rect, segments: &[GraphSegment]) {
     let (top, middle, bottom) = (rect.top(), rect.center().y, rect.bottom());
-    for segment in &row.segments {
+    for segment in segments {
         let start = Pos2::new(lane_x(rect, segment.from_lane), if segment.starts_at_node { middle } else { top });
         let end = Pos2::new(lane_x(rect, segment.to_lane), if segment.ends_at_node { middle } else { bottom });
         let stroke = Stroke::new(2.0, color(segment.color));
@@ -274,8 +291,10 @@ pub fn paint_row(painter: &Painter, rect: Rect, row: &GraphRow, node: Node, back
             painter.add(CubicBezierShape::from_points_stroke(points, false, Color32::TRANSPARENT, PathStroke::from(stroke)));
         }
     }
-    let center = Pos2::new(lane_x(rect, row.lane), middle);
-    let node_color = color(row.color);
+}
+
+/// Paints a row's node centred on `center`.
+fn paint_node(painter: &Painter, center: Pos2, node: Node, node_color: Color32, background: Color32) {
     match node {
         Node::WorkingTree => {
             painter.circle_filled(center, NODE_RADIUS, background);
@@ -412,7 +431,7 @@ mod tests {
         let (_, none) = list(&commits, "c1", &[]);
         assert_eq!(stash_lanes(&none), 0);
         let (_, one) = list(&commits, "c1", &[stash(0, Some("c0"))]);
-        assert_eq!(stash_lanes(&one), 2, "a stash beside lane 0 needs lane 1");
+        assert_eq!(stash_lanes(&one), 3, "a stash beside lane 0 sits half a lane past lane 1");
     }
 
     #[test]
