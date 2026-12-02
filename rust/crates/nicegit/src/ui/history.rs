@@ -811,7 +811,7 @@ impl NiceGitApp {
                 if text != label.text && ui.rect_contains_pointer(pill.intersect(cell(refs))) {
                     let whole = painter.layout_no_wrap(format!("{lead}{}{place}{suffix}", label.text), small.clone(), Color32::WHITE);
                     let open = egui::Rect::from_min_size(pill.min, egui::vec2(whole.size().x + 12.0 + dot_space, pill.height()));
-                    let top = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Tooltip, egui::Id::new("history-full-label")));
+                    let top = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Tooltip, egui::Id::unique("history-full-label")));
                     top.rect_filled(open.expand(3.0), 8.0, ui.visuals().window_fill.gamma_multiply(0.9));
                     top.rect_filled(open, 5.0, fill);
                     top.galley(egui::pos2(open.left() + 6.0 + dot_space, y - whole.size().y / 2.0), whole, Color32::WHITE);
