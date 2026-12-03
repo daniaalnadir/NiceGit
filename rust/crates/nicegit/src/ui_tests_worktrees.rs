@@ -84,11 +84,14 @@ fn create_a_worktree_on_a_new_branch_from_the_interface() {
     type_into(&mut harness, "Branch name", "fresh-line");
     replace_text(&mut harness, "Parent folder", &parent.path().display().to_string());
     settle(&mut harness);
-    click_contains(&mut harness, "Create worktree");
-    idle(&mut harness);
-
+    // On a slow runner a click can land before the button is ready, and `idle` then returns at
+    // once because nothing started; it failed this way on Windows CI. Wait until the button is
+    // enabled, click it, and wait for the folder itself.
     let created = parent.path().join("fresh-line");
-    assert!(created.is_dir(), "the worktree folder was created");
+    wait(&mut harness, "Create worktree to be enabled", |h| enabled(h, "Create worktree"));
+    click_contains(&mut harness, "Create worktree");
+    wait(&mut harness, "the worktree folder to be created", |_| created.is_dir());
+    idle(&mut harness);
     assert!(git(repo.path(), &["worktree", "list"]).contains("[fresh-line]"), "the worktree is listed");
     assert!(!git(repo.path(), &["branch", "--list", "fresh-line"]).is_empty(), "the new branch exists");
     assert!(harness.state().notice.as_ref().is_some_and(|n| n.text.starts_with("Created a worktree for fresh-line")));

@@ -801,10 +801,14 @@ fn create_and_remove_a_worktree_from_the_interface() {
     replace_text(&mut harness, "Parent folder", &parent.path().display().to_string());
     harness.get_by_label_contains("Create worktree").scroll_to_me();
     harness.run_steps(3);
-    harness.get_by_label_contains("Create worktree").click();
-    idle(&mut harness);
     let created = parent.path().join("feature");
-    assert!(created.join("notes.txt").exists(), "the worktree folder was created");
+    // On a slow runner a click can land before the button is ready, and `idle` then returns at
+    // once because nothing started; it failed this way on Windows CI. Wait until the button is
+    // enabled, click it, and wait for the folder itself.
+    wait(&mut harness, "Create worktree to be enabled", |h| enabled(h, "Create worktree"));
+    harness.get_by_label_contains("Create worktree").click();
+    wait(&mut harness, "the worktree folder to be created", |_| created.join("notes.txt").exists());
+    idle(&mut harness);
     assert!(git(repo.path(), &["worktree", "list"]).contains("[feature]"));
 
     // Remove it again from its card, after confirming.
@@ -818,9 +822,10 @@ fn create_and_remove_a_worktree_from_the_interface() {
     harness.get_by_label_contains("Remove worktree").scroll_to_me();
     harness.run_steps(3);
     harness.get_by_label_contains("Remove worktree").click();
+    // Wait for the folder itself, for the same reason.
+    wait(&mut harness, "the worktree folder to be removed", |_| !created.exists());
     idle(&mut harness);
     assert!(!git(repo.path(), &["worktree", "list"]).contains("[feature]"));
-    assert!(!created.exists());
 }
 
 #[test]
