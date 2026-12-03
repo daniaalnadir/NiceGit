@@ -615,9 +615,9 @@ impl NiceGitApp {
                 };
                 match entry {
                     Entry::Commit(index) => {
-                        self.history_row(ui, *index, position, &snapshot, &others, graph_width, background, filter.is_empty(), &marked)
+                        self.history_row(ui, *index, &snapshot, &others, graph_width, background, filter.is_empty(), &marked)
                     }
-                    Entry::Stash(row) => self.stash_row(ui, row, position, &snapshot, graph_width, background),
+                    Entry::Stash(row) => self.stash_row(ui, row, &snapshot, graph_width, background),
                 }
             }
         });
@@ -639,7 +639,6 @@ impl NiceGitApp {
         &mut self,
         ui: &mut Ui,
         index: usize,
-        position: usize,
         snapshot: &Snapshot,
         others: &OtherCheckouts,
         graph_width: f32,
@@ -715,15 +714,10 @@ impl NiceGitApp {
         // The tint spans the whole row, labels and graph too, so a selection reads as one band:
         // a rounded pill inset from the card's edges, outlined when selected.
         let band = rect.shrink2(egui::vec2(4.0, 1.0));
+        painter.rect_filled(band, 7.0, Color32::from_rgba_unmultiplied(lane_color.r(), lane_color.g(), lane_color.b(), alpha));
         if selected {
-            // The selection slides in from the row it was on, over the list rather than this row.
-            let band = slid_selection(ui, band, position);
-            let list = ui.painter();
-            list.rect_filled(band, 7.0, Color32::from_rgba_unmultiplied(lane_color.r(), lane_color.g(), lane_color.b(), alpha));
             let edge = Color32::from_rgba_unmultiplied(lane_color.r(), lane_color.g(), lane_color.b(), 110);
-            list.rect_stroke(band, 7.0, egui::Stroke::new(1.0, edge), egui::StrokeKind::Inside);
-        } else {
-            painter.rect_filled(band, 7.0, Color32::from_rgba_unmultiplied(lane_color.r(), lane_color.g(), lane_color.b(), alpha));
+            painter.rect_stroke(band, 7.0, egui::Stroke::new(1.0, edge), egui::StrokeKind::Inside);
         }
         painter.rect_filled(egui::Rect::from_min_size(message_rect.min, egui::vec2(3.0, ROW_HEIGHT)), 0.0, lane_color);
 
@@ -1127,7 +1121,6 @@ impl NiceGitApp {
         &mut self,
         ui: &mut Ui,
         row: &graph_view::StashRow,
-        position: usize,
         snapshot: &Snapshot,
         graph_width: f32,
         background: Color32,
@@ -1152,12 +1145,9 @@ impl NiceGitApp {
             10
         };
         let band = rect.shrink2(egui::vec2(4.0, 1.0));
+        painter.rect_filled(band, 7.0, tint(wash));
         if selected {
-            let band = slid_selection(ui, band, position);
-            ui.painter().rect_filled(band, 7.0, tint(wash));
-            ui.painter().rect_stroke(band, 7.0, egui::Stroke::new(1.0, tint(130)), egui::StrokeKind::Inside);
-        } else {
-            painter.rect_filled(band, 7.0, tint(wash));
+            painter.rect_stroke(band, 7.0, egui::Stroke::new(1.0, tint(130)), egui::StrokeKind::Inside);
         }
         let layout = self.settings.history_columns.layout(rect.left(), rect.right(), graph_width);
         let cell = |span: egui::Rangef| egui::Rect::from_x_y_ranges(span, rect.y_range());
@@ -1626,20 +1616,6 @@ impl NiceGitApp {
 }
 
 /// Shortens `text` with an ellipsis so it fits in `width` points.
-/// Where the selection band of the row at `position` is drawn this frame: moving from the row
-/// that was selected before, so a new selection slides into place. A jump of more than a screen
-/// of rows, or reduced motion, puts it there at once.
-fn slid_selection(ui: &Ui, band: egui::Rect, position: usize) -> egui::Rect {
-    let id = egui::Id::unique("history selection slide");
-    let target = position as f32;
-    let time = ui.style().animation_time * 1.7;
-    let mut shown = ui.ctx().animate_value_with_time(id, target, time);
-    if (shown - target).abs() > 12.0 {
-        shown = ui.ctx().animate_value_with_time(id, target, 0.0);
-    }
-    band.translate(egui::vec2(0.0, (shown - target) * ROW_HEIGHT))
-}
-
 fn truncate_to(painter: &egui::Painter, text: &str, width: f32, font: FontId) -> String {
     let fits = |t: &str| painter.layout_no_wrap(t.to_string(), font.clone(), Color32::WHITE).size().x <= width;
     if fits(text) {
