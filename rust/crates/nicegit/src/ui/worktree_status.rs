@@ -27,6 +27,39 @@ pub(crate) struct OtherCheckouts {
     pub detached: HashMap<String, (String, String)>,
     /// Worktree path to the coding agent that made it, and how many paths it has changed.
     pub agents: HashMap<String, AgentAt>,
+    /// The shown branches, looked up by name, built once per frame for every row's labels.
+    pub branches_index: Option<BranchIndex>,
+}
+
+/// Where each shown branch is in the snapshot's list, by the names the graph's labels look up.
+/// With thousands of branches, building this for each row made every frame slow.
+#[derive(Default)]
+pub(crate) struct BranchIndex {
+    /// Local branch name to its position.
+    pub locals: HashMap<String, usize>,
+    /// A remote branch's display name, such as "origin/main", to its position.
+    pub remotes: HashMap<String, usize>,
+    /// A remote branch's full ref, as an upstream names it, to its position.
+    pub remote_refs: HashMap<String, usize>,
+}
+
+impl BranchIndex {
+    /// The index of `snapshot`'s branches, leaving out `hidden` (full ref names).
+    pub(crate) fn new(snapshot: &Snapshot, hidden: &[String]) -> Self {
+        let mut index = Self::default();
+        for (position, branch) in snapshot.branches.iter().enumerate() {
+            if !hidden.is_empty() && hidden.contains(&branch.full_ref()) {
+                continue;
+            }
+            if branch.is_remote {
+                index.remotes.insert(branch.display_name(), position);
+                index.remote_refs.insert(format!("refs/{}", branch.name), position);
+            } else {
+                index.locals.insert(branch.name.clone(), position);
+            }
+        }
+        index
+    }
 }
 
 /// A coding agent's worktree, as the graph shows it.

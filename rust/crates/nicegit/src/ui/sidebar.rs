@@ -67,6 +67,21 @@ pub(crate) fn section_with_action<R>(
     action_clicked
 }
 
+/// The height of a sidebar row.
+const ROW_HEIGHT: f32 = 26.0;
+
+/// Reserves an off-screen row's space without drawing it, and says whether it did. A repository
+/// with thousands of branches otherwise builds every row each frame. The clip rect is tested
+/// rather than `is_rect_visible`, which reports everything invisible in a pass egui discards.
+fn skipped_off_screen(ui: &mut Ui) -> bool {
+    let next = egui::Rect::from_min_size(ui.cursor().min, egui::vec2(ui.available_width(), ROW_HEIGHT));
+    if ui.clip_rect().expand(ROW_HEIGHT * 4.0).intersects(next) {
+        return false;
+    }
+    ui.allocate_exact_size(next.size(), egui::Sense::hover());
+    true
+}
+
 /// A sidebar row: icon, label, optional trailing text, and an optional marker just before the
 /// trailing text. Returns the row's response.
 fn row(
@@ -95,7 +110,7 @@ fn row_with_dot(
     dot: Option<(&Dot, egui::Id)>,
 ) -> (egui::Response, Option<egui::Response>) {
     let c = theme::of(ui);
-    let height = 26.0;
+    let height = ROW_HEIGHT;
     let (rect, response) = ui.allocate_exact_size(egui::vec2(ui.available_width(), height), egui::Sense::click_and_drag());
     if selected {
         ui.painter().rect_filled(rect.shrink2(egui::vec2(6.0, 1.0)), 6.0, c.card_bg);
@@ -251,6 +266,9 @@ impl NiceGitApp {
                 ui.label(RichText::new(tr("   No local branches")).small().color(c.muted));
             }
             for branch in &locals {
+                if skipped_off_screen(ui) {
+                    continue;
+                }
                 let in_other = other_worktrees.contains(&branch.name);
                 let (glyph, color) = if branch.is_current { (icon::CHECK_CIRCLE, c.accent) } else { (icon::GIT_BRANCH, c.muted) };
                 let mut text = RichText::new(branch.display_name());
@@ -367,7 +385,7 @@ impl NiceGitApp {
                         for branch in snapshot.branches.iter().filter(|b| b.remote_name(&snapshot.remotes) == Some(remote.as_str())) {
                             let display = branch.display_name();
                             let name = display.strip_prefix(&format!("{remote}/")).unwrap_or(&display).to_string();
-                            if !matches(&display) {
+                            if !matches(&display) || skipped_off_screen(ui) {
                                 continue;
                             }
                             let hidden = hidden_refs.contains(&branch.full_ref());

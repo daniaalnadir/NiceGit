@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 use std::path::PathBuf;
 
 use egui::{Color32, FontId, RichText, Sense, Ui};
@@ -15,7 +15,7 @@ use crate::tools::{self, widgets, Task};
 use crate::ui::branch_checks::{check_for, show_dot, DOT_SPACE};
 use crate::ui::dialogs::{Dialog, InputKind, Pending};
 use crate::ui::history_columns::{self, Column};
-use crate::ui::worktree_status::OtherCheckouts;
+use crate::ui::worktree_status::{BranchIndex, OtherCheckouts};
 
 const ROW_HEIGHT: f32 = 34.0;
 
@@ -98,11 +98,23 @@ struct LabelShow {
 /// share one label; the pairing compares full ref names, since display names are ambiguous.
 /// A hidden branch has no label, even where a shown branch reaches its commit.
 fn labels(commit: &Commit, snapshot: &Snapshot, hidden: &[String], show: LabelShow, others: &OtherCheckouts) -> Vec<Label> {
-    let shown = |branch: &&Branch| hidden.is_empty() || !hidden.contains(&branch.full_ref());
-    let locals: HashMap<&str, &Branch> =
-        snapshot.branches.iter().filter(|b| !b.is_remote).filter(shown).map(|b| (b.name.as_str(), b)).collect();
-    let remotes: HashMap<String, &Branch> =
-        snapshot.branches.iter().filter(|b| b.is_remote).filter(shown).map(|b| (b.display_name(), b)).collect();
+    // The history builds the index once per frame; anything else builds its own.
+    let built;
+    let index = match &others.branches_index {
+        Some(index) => index,
+        None => {
+            built = BranchIndex::new(snapshot, hidden);
+            &built
+        }
+    };
+    let branch = |position: &usize| &snapshot.branches[*position];
+    // The remote branch `upstream` names, when it points at this commit.
+    let upstream_at_commit = |upstream: Option<String>| {
+        upstream
+            .and_then(|upstream| index.remote_refs.get(&upstream).map(branch))
+            .filter(|remote| remote.tip == commit.hash)
+            .map(Branch::display_name)
+    };
     let mut out: Vec<Label> = Vec::new();
     let mut paired: HashSet<String> = HashSet::new();
     let mut remote_labels = Vec::new();
@@ -112,10 +124,8 @@ fn labels(commit: &Commit, snapshot: &Snapshot, hidden: &[String], show: LabelSh
                 out.push(Label { text: tag.to_string(), kind: LabelKind::Tag, branch: None, checked_out: None });
             }
         } else if let Some(name) = reference.strip_prefix("HEAD -> ") {
-            let branch = locals.get(name).map(|b| (*b).clone());
-            let upstream_here = branch.as_ref().and_then(|b| b.upstream.clone()).and_then(|upstream| {
-                remotes.values().find(|r| format!("refs/{}", r.name) == upstream && r.tip == commit.hash).map(|r| r.display_name())
-            });
+            let branch = index.locals.get(name).map(|position| branch(position).clone());
+            let upstream_here = upstream_at_commit(branch.as_ref().and_then(|b| b.upstream.clone()));
             if let Some(remote) = &upstream_here {
                 paired.insert(remote.clone());
             }
@@ -130,10 +140,8 @@ fn labels(commit: &Commit, snapshot: &Snapshot, hidden: &[String], show: LabelSh
             );
         } else if reference == "HEAD" {
             out.insert(0, Label { text: "HEAD".into(), kind: LabelKind::Head, branch: None, checked_out: None });
-        } else if let Some(local) = locals.get(reference.as_str()) {
-            let upstream_here = local.upstream.clone().and_then(|upstream| {
-                remotes.values().find(|r| format!("refs/{}", r.name) == upstream && r.tip == commit.hash).map(|r| r.display_name())
-            });
+        } else if let Some(local) = index.locals.get(reference.as_str()).map(branch) {
+            let upstream_here = upstream_at_commit(local.upstream.clone());
             if let Some(remote) = &upstream_here {
                 paired.insert(remote.clone());
             }
@@ -143,12 +151,12 @@ fn labels(commit: &Commit, snapshot: &Snapshot, hidden: &[String], show: LabelSh
                 branch: Some((*local).clone()),
                 checked_out: others.branches.get(&local.name).cloned(),
             });
-        } else if let Some(remote) = remotes.get(reference.as_str()) {
+        } else if let Some(remote) = index.remotes.get(reference.as_str()).map(branch) {
             if show.remote {
                 remote_labels.push(Label {
                     text: reference.clone(),
                     kind: LabelKind::Remote,
-                    branch: Some((*remote).clone()),
+                    branch: Some(remote.clone()),
                     checked_out: None,
                 });
             }
@@ -233,7 +241,7 @@ impl NiceGitApp {
         let filter = repo.commit_filter.trim().to_lowercase();
         let marked = repo.marked.clone();
         // Where other worktrees have branches checked out, read once for the whole list.
-        let others = OtherCheckouts::with_status(&snapshot, &repo.worktree_summaries);
+        let mut others = OtherCheckouts::with_status(&snapshot, &repo.worktree_summaries);
         let total_commits = snapshot.commits.len();
 
         // A scope change is applied after the frame, once nothing borrows the repository.
@@ -246,6 +254,7 @@ impl NiceGitApp {
         // solo branch that no longer exists is ignored, as the history ignores it.
         let solo = self.solo_branch().and_then(|reference| snapshot.branches.iter().find(|b| b.full_ref() == reference).cloned());
         let hidden = self.hidden_branches();
+        others.branches_index = Some(BranchIndex::new(&snapshot, &hidden));
         let hidden_count = if hidden.is_empty() || solo.is_some() {
             0
         } else {
@@ -605,17 +614,9 @@ impl NiceGitApp {
                     continue;
                 };
                 match entry {
-                    Entry::Commit(index) => self.history_row(
-                        ui,
-                        *index,
-                        position,
-                        &snapshot,
-                        &others,
-                        graph_width,
-                        background,
-                        filter.is_empty(),
-                        &marked,
-                    ),
+                    Entry::Commit(index) => {
+                        self.history_row(ui, *index, position, &snapshot, &others, graph_width, background, filter.is_empty(), &marked)
+                    }
                     Entry::Stash(row) => self.stash_row(ui, row, position, &snapshot, graph_width, background),
                 }
             }
@@ -889,7 +890,11 @@ impl NiceGitApp {
             let time = ui.input(|i| i.time);
             let breath = if still { 0.6 } else { 0.5 + 0.5 * (time * std::f64::consts::TAU / 1.8).sin() as f32 };
             let ring = graph_view::NODE_RADIUS + 3.0 + 2.5 * breath;
-            ui.painter().with_clip_rect(graph_rect).circle_stroke(center, ring, egui::Stroke::new(2.0, c.accent.gamma_multiply(0.35 + 0.5 * breath)));
+            ui.painter().with_clip_rect(graph_rect).circle_stroke(
+                center,
+                ring,
+                egui::Stroke::new(2.0, c.accent.gamma_multiply(0.35 + 0.5 * breath)),
+            );
             if !still {
                 ui.ctx().request_repaint_after(std::time::Duration::from_millis(33));
             }
@@ -1118,7 +1123,15 @@ impl NiceGitApp {
     /// A stash's row, listed above the commit it was made on: its node in the graph, `stash@{n}`,
     /// and its message, truncated as a commit's subject is. A click selects the stash as the
     /// sidebar does, so the inspector lists its files.
-    fn stash_row(&mut self, ui: &mut Ui, row: &graph_view::StashRow, position: usize, snapshot: &Snapshot, graph_width: f32, background: Color32) {
+    fn stash_row(
+        &mut self,
+        ui: &mut Ui,
+        row: &graph_view::StashRow,
+        position: usize,
+        snapshot: &Snapshot,
+        graph_width: f32,
+        background: Color32,
+    ) {
         let c = theme::of(ui);
         let Some(stash) = snapshot.stashes.get(row.stash).cloned() else { return };
         let selected = matches!(self.repo().map(|r| &r.selection), Some(Selection::Stash { hash, .. }) if *hash == stash.hash);

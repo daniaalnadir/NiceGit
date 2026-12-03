@@ -531,10 +531,12 @@ fn split_headings(ui: &mut Ui, style: &Style) {
     let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 22.0), Sense::hover());
     let font = FontId::proportional(11.5);
     let muted = style.colors.muted;
-    for (index, (glyph, text, color)) in
-        [(egui_phosphor::regular::MINUS_CIRCLE, tr("Before"), style.colors.removed), (egui_phosphor::regular::PLUS_CIRCLE, tr("After"), style.colors.added)]
-            .into_iter()
-            .enumerate()
+    for (index, (glyph, text, color)) in [
+        (egui_phosphor::regular::MINUS_CIRCLE, tr("Before"), style.colors.removed),
+        (egui_phosphor::regular::PLUS_CIRCLE, tr("After"), style.colors.added),
+    ]
+    .into_iter()
+    .enumerate()
     {
         let left = rect.left() + index as f32 * (style.half + SPLIT_GAP) + 10.0;
         let galley = ui.painter().layout_no_wrap(glyph.to_string(), font.clone(), color);

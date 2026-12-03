@@ -102,3 +102,23 @@ fn history_frame_time_with_a_thousand_commits() {
     println!("  median {:.2} ms per frame, fastest {:.2} ms, slowest {:.2} ms", ms(median), ms(frames[0]), ms(frames[FRAMES - 1]));
     println!();
 }
+
+/// How long opening a large repository takes, from the call to the first frame that shows its
+/// history, over a few cold and warm opens. Run with NICEGIT_TIMING=1 to see where the time goes.
+#[test]
+#[ignore = "benchmark: run with --ignored --nocapture (see CONTRIBUTING.md, Performance)"]
+fn opening_a_large_repository() {
+    let Some((_generated, path)) = benchmark_repository() else { return };
+    let mut times = Vec::new();
+    for _ in 0..5 {
+        let start = Instant::now();
+        let mut harness = open(&path);
+        let built = start.elapsed().as_secs_f64() * 1000.0;
+        wait(&mut harness, "the history", |h| loaded_commits(h) > 0);
+        let shown = start.elapsed().as_secs_f64() * 1000.0;
+        println!("  harness built after {built:.1} ms, history shown after {shown:.1} ms");
+        times.push(shown);
+    }
+    times.sort_by(f64::total_cmp);
+    println!("opening a large repository: median {:.1} ms, best {:.1} ms, worst {:.1} ms", times[2], times[0], times[4]);
+}
