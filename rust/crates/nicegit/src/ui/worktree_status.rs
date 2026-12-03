@@ -25,12 +25,73 @@ pub(crate) struct OtherCheckouts {
     pub branches: HashMap<String, String>,
     /// Commit to the folder name and path of the worktree whose detached HEAD is that commit.
     pub detached: HashMap<String, (String, String)>,
+    /// Worktree path to the coding agent that made it, and how many paths it has changed.
+    pub agents: HashMap<String, AgentAt>,
+    /// The shown branches, looked up by name, built once per frame for every row's labels.
+    pub branches_index: Option<BranchIndex>,
+}
+
+/// Where each shown branch is in the snapshot's list, by the names the graph's labels look up.
+/// With thousands of branches, building this for each row made every frame slow.
+#[derive(Default)]
+pub(crate) struct BranchIndex {
+    /// Local branch name to its position.
+    pub locals: HashMap<String, usize>,
+    /// A remote branch's display name, such as "origin/main", to its position.
+    pub remotes: HashMap<String, usize>,
+    /// A remote branch's full ref, as an upstream names it, to its position.
+    pub remote_refs: HashMap<String, usize>,
+}
+
+impl BranchIndex {
+    /// The index of `snapshot`'s branches, leaving out `hidden` (full ref names).
+    pub(crate) fn new(snapshot: &Snapshot, hidden: &[String]) -> Self {
+        let mut index = Self::default();
+        for (position, branch) in snapshot.branches.iter().enumerate() {
+            if !hidden.is_empty() && hidden.contains(&branch.full_ref()) {
+                continue;
+            }
+            if branch.is_remote {
+                index.remotes.insert(branch.display_name(), position);
+                index.remote_refs.insert(format!("refs/{}", branch.name), position);
+            } else {
+                index.locals.insert(branch.name.clone(), position);
+            }
+        }
+        index
+    }
+}
+
+/// A coding agent's worktree, as the graph shows it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct AgentAt {
+    /// The agent's name, such as "Claude".
+    pub name: &'static str,
+    /// The paths with uncommitted changes in its worktree, from the last status read.
+    pub changed: usize,
+}
+
+impl AgentAt {
+    /// Whether the agent has uncommitted work, which the graph marks as live.
+    pub(crate) fn working(self) -> bool {
+        self.changed > 0
+    }
 }
 
 impl OtherCheckouts {
+    #[cfg(test)]
     pub(crate) fn of(snapshot: &Snapshot) -> Self {
+        Self::with_status(snapshot, &[])
+    }
+
+    /// The other checkouts, with each agent worktree's changes from `summaries`.
+    pub(crate) fn with_status(snapshot: &Snapshot, summaries: &[WorktreeSummary]) -> Self {
         let mut found = Self::default();
         for worktree in snapshot.worktrees.iter().filter(|w| !w.is_bare && w.path != snapshot.root_path) {
+            if let Some(name) = worktree.agent() {
+                let changed = summaries.iter().find(|s| s.path == worktree.path).map_or(0, |s| s.changed_paths);
+                found.agents.insert(worktree.path.clone(), AgentAt { name, changed });
+            }
             if let Some(branch) = worktree.branch.as_ref().filter(|_| !worktree.is_detached) {
                 found.branches.insert(branch.clone(), worktree.path.clone());
             }

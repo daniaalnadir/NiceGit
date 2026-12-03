@@ -6,7 +6,7 @@ use egui_phosphor::regular as icon;
 use nicegit_core::line_counts::LineCount;
 use nicegit_core::{Snapshot, StatusEntry, StatusKind};
 
-use crate::app::{commit_reaches, NiceGitApp, Repo, Selection};
+use crate::app::{NiceGitApp, Repo, Selection};
 use crate::i18n::{fill, tr, tr_count, tr_fmt};
 use crate::settings::FileView;
 use crate::theme;
@@ -309,6 +309,15 @@ impl NiceGitApp {
         list_area(ui, "changes-unstaged", unstaged_height, |ui| {
             if unstaged.is_empty() && !all_unstaged.is_empty() {
                 ui.label(RichText::new(format!("   {}", tr("No matching files"))).small().color(c.muted));
+            } else if unstaged.is_empty() && all_staged.is_empty() {
+                // Nothing to commit at all: Sprig cheers, and says where changes will appear.
+                ui.vertical_centered(|ui| {
+                    ui.add_space(((ui.available_height() - 150.0) / 2.0).max(6.0));
+                    self.sprig_picture(ui, crate::ui::onboarding::Pose::Cheer, 72.0);
+                    ui.add_space(2.0);
+                    ui.label(RichText::new(tr("All clean")).size(15.0).strong());
+                    ui.label(RichText::new(tr("Nothing to commit. Files you change show up here.")).small().color(c.muted));
+                });
             } else if unstaged.is_empty() {
                 ui.label(RichText::new(format!("   {}", tr("No unstaged changes"))).small().color(c.muted));
             } else if tree {
@@ -1185,18 +1194,29 @@ impl NiceGitApp {
     pub(crate) fn head_published(&self) -> bool {
         let Some(snapshot) = self.snapshot() else { return false };
         let Some(head) = &snapshot.head_hash else { return false };
-        snapshot
-            .branches
-            .iter()
-            .filter(|b| b.is_remote)
-            .any(|remote| &remote.tip == head || Self::branch_contains(snapshot, &remote.tip, head))
+        let mut tips = snapshot.branches.iter().filter(|b| b.is_remote).map(|remote| remote.tip.as_str()).peekable();
+        tips.peek().is_some() && any_reaches(&snapshot.commits, tips, head)
     }
+}
 
-    /// Whether `target` is reachable from `tip`. Called for each remote branch every frame, so it
-    /// walks the loaded commits rather than copying the snapshot.
-    fn branch_contains(snapshot: &Snapshot, tip: &str, target: &str) -> bool {
-        commit_reaches(&snapshot.commits, tip, target)
+/// Whether `target` is reachable from any of `tips` in the loaded commits. Called every frame, so it
+/// walks the history once from all the tips together: walking it once per remote branch took most
+/// of each frame in a repository with thousands of branches.
+fn any_reaches<'a>(commits: &'a [nicegit_core::Commit], tips: impl Iterator<Item = &'a str>, target: &str) -> bool {
+    let by_hash: std::collections::HashMap<&str, &nicegit_core::Commit> = commits.iter().map(|c| (c.hash.as_str(), c)).collect();
+    let mut stack: Vec<&str> = tips.collect();
+    let mut seen = std::collections::HashSet::new();
+    while let Some(hash) = stack.pop() {
+        if hash == target {
+            return true;
+        }
+        if seen.insert(hash) {
+            if let Some(commit) = by_hash.get(hash) {
+                stack.extend(commit.parents.iter().map(String::as_str));
+            }
+        }
     }
+    false
 }
 
 /// The Conventional Commits controls above the summary: a type menu, then the scope and Breaking for
@@ -1596,5 +1616,35 @@ mod tests {
         assert!(matches_filter(&file, "ünï"));
         assert!(matches_filter(&file, "ÜNÏCODE"));
         assert!(matches_filter(&file, "CAFÉ"));
+    }
+}
+
+#[cfg(test)]
+mod reach_tests {
+    use super::any_reaches;
+    use nicegit_core::Commit;
+
+    fn commit(hash: &str, parents: &[&str]) -> Commit {
+        Commit {
+            hash: hash.into(),
+            short_hash: hash.into(),
+            parents: parents.iter().map(|p| p.to_string()).collect(),
+            refs: Vec::new(),
+            subject: String::new(),
+            author_name: String::new(),
+            author_email: String::new(),
+            relative_date: String::new(),
+            commit_time: None,
+        }
+    }
+
+    #[test]
+    fn a_commit_is_published_when_any_remote_tip_reaches_it() {
+        // c3 merges c2 and b1; c1 is the root.
+        let commits = [commit("c3", &["c2", "b1"]), commit("c2", &["c1"]), commit("b1", &["c1"]), commit("c1", &[])];
+        assert!(any_reaches(&commits, ["b1"].into_iter(), "c1"), "an ancestor of one tip");
+        assert!(any_reaches(&commits, ["x", "c3"].into_iter(), "b1"), "through a merge, from the second tip");
+        assert!(!any_reaches(&commits, ["b1", "c2"].into_iter(), "c3"), "a descendant is not reached");
+        assert!(!any_reaches(&commits, std::iter::empty(), "c1"), "no tips reach nothing");
     }
 }

@@ -116,17 +116,35 @@ impl NiceGitApp {
                         ui.selectable_value(&mut self.settings.appearance, value, label);
                     }
                 });
-                ui.label(RichText::new(tr("Theme")).small().color(c.muted));
+                let separate = self.settings.use_dark_theme;
+                let title = if separate { tr("Light mode theme") } else { tr("Theme") };
+                ui.label(RichText::new(title).small().color(c.muted));
                 ui.add_space(2.0);
+                // With a separate dark theme, this row is the light one, so it previews in light.
+                let preview_dark = if separate { false } else { ui.visuals().dark_mode };
                 // One row of tiles also sets the window's width, which the footer's links need.
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing = egui::vec2(8.0, 10.0);
                     for choice in theme::ColorTheme::ALL {
-                        if theme_tile(ui, choice, self.settings.color_theme == choice).clicked() {
+                        if theme_tile(ui, choice, self.settings.color_theme == choice, preview_dark).clicked() {
                             self.settings.color_theme = choice;
                         }
                     }
                 });
+                ui.add_space(4.0);
+                crate::tools::widgets::checkbox(ui, true, &mut self.settings.use_dark_theme, tr("Use a different theme in dark mode"));
+                if self.settings.use_dark_theme {
+                    ui.label(RichText::new(tr("Dark mode theme")).small().color(c.muted));
+                    ui.add_space(2.0);
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing = egui::vec2(8.0, 10.0);
+                        for choice in theme::ColorTheme::ALL {
+                            if theme_tile(ui, choice, self.settings.dark_color_theme == choice, true).clicked() {
+                                self.settings.dark_color_theme = choice;
+                            }
+                        }
+                    });
+                }
                 ui.add_space(10.0);
                 widgets::section(ui, tr("Graph colours"));
                 for palette in [GraphPalette::Standard, GraphPalette::ColorBlindSafe, GraphPalette::Muted, GraphPalette::Pastel] {
@@ -543,9 +561,8 @@ impl NiceGitApp {
 
 /// A theme's tile in Settings: a miniature window in that theme's backdrop, sidebar, card, and
 /// accent, with its name beneath.
-fn theme_tile(ui: &mut egui::Ui, choice: theme::ColorTheme, selected: bool) -> egui::Response {
+fn theme_tile(ui: &mut egui::Ui, choice: theme::ColorTheme, selected: bool, dark: bool) -> egui::Response {
     use egui::{pos2, vec2, CornerRadius, Rect, Stroke};
-    let dark = ui.visuals().dark_mode;
     let c = theme::of(ui);
     let (rect, response) = ui.allocate_exact_size(vec2(88.0, 80.0), egui::Sense::click());
     let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);

@@ -419,6 +419,14 @@ fn show_inner(ui: &mut Ui, content: &DiffContent, options: &mut DiffOptions, fin
         let row = row_of_line(line);
         area = area.vertical_scroll_offset((tops[row] - ui.available_height() * 0.4).max(0.0));
     }
+    // A click on the change overview last frame asks for this offset.
+    let jump_id = Id::unique(("diff overview jump", content.title.as_str(), split));
+    if let Some(offset) = ui.ctx().data_mut(|data| data.remove_temp::<f32>(jump_id)) {
+        area = area.vertical_scroll_offset(offset.max(0.0));
+    }
+    if split {
+        split_headings(ui, &style);
+    }
     // Words shows no line buttons, as its rows are not single lines.
     let buttons = options.block_buttons.filter(|_| options.selectable && !words);
     let view = View { content, occurrences: &occurrences, current: options.find.current, split, style, drag_id, buttons };
@@ -428,7 +436,7 @@ fn show_inner(ui: &mut Ui, content: &DiffContent, options: &mut DiffOptions, fin
         // A solid scroll bar, rather than one that only appears on hover, shows whenever a
         // long diff continues past the panel.
         ui.spacing_mut().scroll = egui::style::ScrollStyle::solid();
-        area.show_viewport(ui, |ui, viewport| {
+        let output = area.show_viewport(ui, |ui, viewport| {
             let origin = ui.max_rect().min;
             ui.allocate_rect(Rect::from_min_size(origin, vec2(view.style.total, tops[rows])), Sense::hover());
             // The rows that overlap the visible part of the diff.
@@ -459,7 +467,8 @@ fn show_inner(ui: &mut Ui, content: &DiffContent, options: &mut DiffOptions, fin
                     let height = (tops[first_row + 1] - tops[first_row]).min(view.style.row_height);
                     let area = Rect::from_min_max(
                         pos2(origin.x + viewport.min.x, origin.y + tops[first_row]),
-                        pos2(origin.x + viewport.max.x - 14.0, origin.y + tops[first_row] + height),
+                        // Clear of the scroll bar and the change overview beside it.
+                        pos2(origin.x + viewport.max.x - 28.0, origin.y + tops[first_row] + height),
                     );
                     let builder = egui::UiBuilder::new()
                         .id_salt(("block buttons", first_row))
@@ -475,8 +484,117 @@ fn show_inner(ui: &mut Ui, content: &DiffContent, options: &mut DiffOptions, fin
             // Where the buttons are, so a press on them does not also select the line beneath.
             ui.ctx().data_mut(|data| data.insert_temp(view.drag_id.with("block buttons"), drawn));
         });
+        if !words {
+            let kinds: Vec<Option<Change>> = (0..rows).map(|row| row_change(content, split, row)).collect();
+            if let Some(offset) = overview(ui, output.inner_rect, output.state.clamped_offset().y, &tops, &kinds, &view.style.colors) {
+                ui.ctx().data_mut(|data| data.insert_temp(jump_id, offset));
+                ui.ctx().request_repaint();
+            }
+        }
     });
     response
+}
+
+/// What a row of the diff changes, for the overview: lines added, lines removed, or both side by
+/// side. Context, headers, and banners change nothing.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Change {
+    Added,
+    Removed,
+    Replaced,
+}
+
+fn row_change(content: &DiffContent, split: bool, row: usize) -> Option<Change> {
+    let kind = |line: usize| content.lines[line].kind;
+    if split {
+        match content.split[row] {
+            SplitRow::Pair { left: Some(left), right: Some(right) }
+                if kind(left) == DiffLineKind::Deletion && kind(right) == DiffLineKind::Addition =>
+            {
+                Some(Change::Replaced)
+            }
+            SplitRow::Pair { left: Some(left), .. } if kind(left) == DiffLineKind::Deletion => Some(Change::Removed),
+            SplitRow::Pair { right: Some(right), .. } if kind(right) == DiffLineKind::Addition => Some(Change::Added),
+            _ => None,
+        }
+    } else {
+        match kind(row) {
+            DiffLineKind::Addition => Some(Change::Added),
+            DiffLineKind::Deletion => Some(Change::Removed),
+            _ => None,
+        }
+    }
+}
+
+/// The "Before" and "After" headings above a side-by-side diff's two columns.
+fn split_headings(ui: &mut Ui, style: &Style) {
+    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 22.0), Sense::hover());
+    let font = FontId::proportional(11.5);
+    let muted = style.colors.muted;
+    for (index, (glyph, text, color)) in [
+        (egui_phosphor::regular::MINUS_CIRCLE, tr("Before"), style.colors.removed),
+        (egui_phosphor::regular::PLUS_CIRCLE, tr("After"), style.colors.added),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let left = rect.left() + index as f32 * (style.half + SPLIT_GAP) + 10.0;
+        let galley = ui.painter().layout_no_wrap(glyph.to_string(), font.clone(), color);
+        let width = galley.size().x;
+        ui.painter().galley(pos2(left, rect.center().y - galley.size().y / 2.0), galley, color);
+        ui.painter().text(pos2(left + width + 5.0, rect.center().y), Align2::LEFT_CENTER, text, font.clone(), muted);
+    }
+    ui.painter().hline(rect.x_range(), rect.bottom() - 0.5, Stroke::new(1.0, style.colors.border));
+}
+
+/// Paints the change overview down the diff's right edge, beside the scroll bar: a mark for each
+/// run of changed rows and a band for the part on screen. Returns the scroll offset a click or
+/// drag on it asks for. Nothing is drawn when the whole diff fits.
+fn overview(ui: &Ui, inner: Rect, offset: f32, tops: &[f32], kinds: &[Option<Change>], colors: &theme::Colors) -> Option<f32> {
+    let total = *tops.last()?;
+    if total <= inner.height() + 1.0 || kinds.iter().all(Option::is_none) {
+        return None;
+    }
+    let strip = Rect::from_min_max(pos2(inner.right() - 22.0, inner.top() + 2.0), pos2(inner.right() - 15.0, inner.bottom() - 2.0));
+    let scale = strip.height() / total;
+    let painter = ui.painter();
+    painter.rect_filled(strip.expand2(vec2(1.0, 0.0)), 3.0, colors.border.gamma_multiply(0.35));
+    let mut row = 0;
+    while row < kinds.len() {
+        let Some(change) = kinds[row] else {
+            row += 1;
+            continue;
+        };
+        let start = row;
+        while row < kinds.len() && kinds[row] == Some(change) {
+            row += 1;
+        }
+        let top = strip.top() + tops[start] * scale;
+        let bottom = (strip.top() + tops[row] * scale).max(top + 2.0);
+        let mark = Rect::from_x_y_ranges(strip.x_range(), top..=bottom);
+        match change {
+            Change::Added => {
+                painter.rect_filled(mark, 1.0, colors.added);
+            }
+            Change::Removed => {
+                painter.rect_filled(mark, 1.0, colors.removed);
+            }
+            Change::Replaced => {
+                let (left, right) = mark.split_left_right_at_fraction(0.5);
+                painter.rect_filled(left, 1.0, colors.removed);
+                painter.rect_filled(right, 1.0, colors.added);
+            }
+        }
+    }
+    let seen = Rect::from_x_y_ranges(
+        strip.expand2(vec2(2.0, 0.0)).x_range(),
+        (strip.top() + offset * scale)..=(strip.top() + (offset + inner.height()) * scale).min(strip.bottom()),
+    );
+    painter.rect_stroke(seen, 3.0, Stroke::new(1.0, colors.muted.gamma_multiply(0.7)), egui::StrokeKind::Outside);
+    let response = ui.interact(strip.expand2(vec2(4.0, 0.0)), Id::unique("diff overview"), Sense::click_and_drag());
+    let response = response.on_hover_cursor(CursorIcon::PointingHand).on_hover_text(tr("Changes in this file; click to jump"));
+    let pointer = response.interact_pointer_pos().filter(|_| response.clicked() || response.dragged())?;
+    Some((pointer.y - strip.top()) / scale - inner.height() / 2.0)
 }
 
 /// The buttons drawn on a run of changed lines and the one pressed, if any.

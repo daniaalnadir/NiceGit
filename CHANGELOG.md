@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- A theme can follow the system's appearance: tick "Use a different theme in dark mode" in
+  Settings to choose a second theme for dark mode. Changing theme fades smoothly.
+- Classic has a faint backdrop behind its cards, like the pastel themes.
+- Stashes get a wider lane, so their line has room to curve into the base commit.
+- A shortened branch label opens out to its full name when you hover over it.
+- Coding agents at work show in the graph: their branch label leads with a robot, and a soft
+  ring pulses around its commit while the agent has changes in its worktree.
+- Every diff has a change overview beside its scroll bar: click or drag it to jump to a change.
+  Side-by-side diffs have Before and After headings.
+- Sprig welcomes you on the start screens and cheers when there's nothing to commit.
+- Much faster in large repositories: with thousands of branches, scrolling the history is about
+  30 times faster, and opening a repository with 200,000 commits takes about half as long.
+
 ## 2.7.0 - Bold pastels
 
 NiceGit 2.7 makes the pastel themes bold: each one colours the whole window in a soft gradient

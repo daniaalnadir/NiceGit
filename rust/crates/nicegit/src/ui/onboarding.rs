@@ -117,13 +117,18 @@ pub struct Pictures {
 }
 
 #[derive(Clone, Copy)]
-enum Pose {
+pub(crate) enum Pose {
     Wave,
     Point,
     Cheer,
 }
 
 impl SprigImages {
+    /// Sprig in `pose`, in the current theme's colour, for the empty states outside the tour.
+    pub(crate) fn texture(&mut self, ctx: &egui::Context, pose: Pose) -> Option<egui::TextureHandle> {
+        self.get(ctx).of(pose).cloned()
+    }
+
     fn get(&mut self, ctx: &egui::Context) -> Pictures {
         let wanted = theme::color_theme();
         if let Some((loaded, pictures)) = &self.loaded {

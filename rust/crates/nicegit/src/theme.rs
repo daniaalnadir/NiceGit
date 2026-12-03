@@ -86,13 +86,32 @@ impl ColorTheme {
 }
 
 static COLOR_THEME: AtomicU8 = AtomicU8::new(0);
+/// The theme used in dark appearance, which is the same as `COLOR_THEME` unless the person chose
+/// a different one for dark mode.
+static DARK_COLOR_THEME: AtomicU8 = AtomicU8::new(0);
+/// Whether the window is showing its dark appearance, noted each frame.
+static SHOWING_DARK: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-pub fn set_color_theme(theme: ColorTheme) {
-    COLOR_THEME.store(theme as u8, Ordering::Relaxed);
+/// Sets the theme shown in light appearance and the one shown in dark appearance.
+pub fn set_color_themes(light: ColorTheme, dark: ColorTheme) {
+    COLOR_THEME.store(light as u8, Ordering::Relaxed);
+    DARK_COLOR_THEME.store(dark as u8, Ordering::Relaxed);
 }
 
+/// Notes which appearance the window is showing, so code without a `Ui` picks the right theme.
+pub fn note_showing_dark(dark: bool) {
+    SHOWING_DARK.store(dark, Ordering::Relaxed);
+}
+
+/// The theme of the appearance the window is showing.
 pub fn color_theme() -> ColorTheme {
-    ColorTheme::ALL.get(COLOR_THEME.load(Ordering::Relaxed) as usize).copied().unwrap_or_default()
+    color_theme_for(SHOWING_DARK.load(Ordering::Relaxed))
+}
+
+/// The theme shown in light (`dark` false) or dark appearance.
+pub fn color_theme_for(dark: bool) -> ColorTheme {
+    let stored = if dark { &DARK_COLOR_THEME } else { &COLOR_THEME };
+    ColorTheme::ALL.get(stored.load(Ordering::Relaxed) as usize).copied().unwrap_or_default()
 }
 
 const STANDARD: [Color32; 8] = [
@@ -200,7 +219,7 @@ pub struct Colors {
 
 /// Semantic colours for the current colour theme and appearance.
 pub fn colors(dark: bool) -> Colors {
-    colors_for(color_theme(), dark)
+    colors_for(color_theme_for(dark), dark)
 }
 
 /// Semantic colours for `theme` in light or dark. Classic is the original palette; the pastel
@@ -364,7 +383,12 @@ fn classic_surface(dark: bool) -> Surface {
     Surface {
         window: hex(v[0]),
         panel: hex(v[1]),
-        backdrop: [hex(v[1]); 4],
+        // A faint wash from green, Classic's accent, to slate, so the cards still lift off it.
+        backdrop: if dark {
+            [oklch(0.215, 0.016, 165.0), oklch(0.205, 0.018, 255.0), oklch(0.185, 0.012, 255.0), oklch(0.2, 0.014, 165.0)]
+        } else {
+            [oklch(0.968, 0.012, 165.0), oklch(0.966, 0.01, 255.0), oklch(0.972, 0.008, 255.0), oklch(0.965, 0.013, 165.0)]
+        },
         extreme: hex(v[2]),
         faint: hex(v[3]),
         text: hex(v[4]),
@@ -396,7 +420,7 @@ pub fn preview(theme: ColorTheme, dark: bool) -> Preview {
 /// Paints the window's backdrop over `rect`: a soft gradient between the colour theme's hues, or
 /// Classic's plain panel colour. The sidebars sit straight on it and the cards float above it.
 pub fn paint_backdrop(painter: &egui::Painter, rect: egui::Rect, dark: bool) {
-    paint_backdrop_of(painter, rect, color_theme(), dark);
+    paint_backdrop_of(painter, rect, color_theme_for(dark), dark);
 }
 
 /// Paints `theme`'s backdrop over `rect`, for the window or a theme's preview tile.
@@ -639,9 +663,8 @@ pub fn apply(ctx: &egui::Context, appearance: Appearance) {
         Appearance::Dark => egui::ThemePreference::Dark,
     };
     ctx.set_theme(theme);
-    let theme = color_theme();
-    ctx.set_visuals_of(egui::Theme::Dark, visuals(theme, true));
-    ctx.set_visuals_of(egui::Theme::Light, visuals(theme, false));
+    ctx.set_visuals_of(egui::Theme::Dark, visuals(color_theme_for(true), true));
+    ctx.set_visuals_of(egui::Theme::Light, visuals(color_theme_for(false), false));
     ctx.all_styles_mut(|style| {
         style.text_styles = [
             (TextStyle::Heading, FontId::new(17.0, strong_family())),
