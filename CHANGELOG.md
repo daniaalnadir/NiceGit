@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A new app icon: Sprig, the NiceGit sprout, in Blossom pink.
+
 - A theme can follow the system's appearance: tick "Use a different theme in dark mode" in
   Settings to choose a second theme for dark mode. Changing theme fades smoothly.
 - Classic has a faint backdrop behind its cards, like the pastel themes.
