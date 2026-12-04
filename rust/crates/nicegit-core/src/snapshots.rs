@@ -102,6 +102,18 @@ fn path_from_bytes(bytes: &[u8]) -> PathBuf {
     PathBuf::from(String::from_utf8_lossy(bytes).into_owned())
 }
 
+/// Copies the index to `copy` with the original's modification time. Git rechecks the contents
+/// of an entry recorded in the same clock tick as the index was written ("racily clean"), since
+/// its size and time alone cannot show an edit made in that tick. A copy stamped with the time
+/// it was made looks newer than those entries, so Git would trust them and miss the edit; on
+/// Linux, where `fs::copy` sets a new time, about one snapshot in 500 taken just after a commit
+/// left out a same-size edit.
+fn copy_index(index: &Path, copy: &Path) -> std::io::Result<()> {
+    fs::copy(index, copy)?;
+    let written = fs::metadata(index)?.modified()?;
+    fs::File::options().write(true).open(copy)?.set_modified(written)
+}
+
 /// The working tree's current state as a tree object, with untracked files that are not ignored,
 /// and without files over `max_file_bytes`. Nothing in the real index or the working files changes.
 pub fn working_tree_now(client: &GitClient, directory: &Path, max_file_bytes: u64) -> Result<String> {
@@ -113,7 +125,7 @@ pub fn working_tree_now(client: &GitClient, directory: &Path, max_file_bytes: u6
     // A linked worktree's index lives in its own Git directory, which `git_directory` names.
     let real_index = git_directory.join("index");
     if real_index.is_file() {
-        fs::copy(&real_index, &index).map_err(|error| io_failure(command, error))?;
+        copy_index(&real_index, &index).map_err(|error| io_failure(command, error))?;
     }
     let index_text = index.to_string_lossy().into_owned();
     let environment = [("GIT_INDEX_FILE", index_text.as_str())];
@@ -394,6 +406,18 @@ fn set_executable(_file: &Path, _executable: bool) -> std::io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_copied_index_keeps_the_time_it_was_written() {
+        let folder = tempfile::tempdir().unwrap();
+        let (index, copy) = (folder.path().join("index"), folder.path().join("copy"));
+        fs::write(&index, b"DIRC").unwrap();
+        let written = UNIX_EPOCH + std::time::Duration::from_nanos(1_700_000_000_123_456_789);
+        fs::File::options().write(true).open(&index).unwrap().set_modified(written).unwrap();
+        copy_index(&index, &copy).unwrap();
+        assert_eq!(fs::read(&copy).unwrap(), b"DIRC");
+        assert_eq!(fs::metadata(&copy).unwrap().modified().unwrap(), fs::metadata(&index).unwrap().modified().unwrap());
+    }
 
     #[test]
     fn iso_time_formats_utc() {

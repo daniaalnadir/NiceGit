@@ -3,6 +3,8 @@
 ## Unreleased
 
 - A new app icon: Sprig, the NiceGit sprout, in Blossom pink.
+- Fixed: on Linux, a snapshot taken just after a commit could occasionally leave out an edit
+  that kept the file the same size.
 
 - A theme can follow the system's appearance: tick "Use a different theme in dark mode" in
   Settings to choose a second theme for dark mode. Changing theme fades smoothly.
