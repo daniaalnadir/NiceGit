@@ -1,5 +1,6 @@
-//! Checking GitHub for a newer NiceGit, once a day or when Settings' Check now asks. The check
-//! runs on a background thread; its answer is handled here and shown by `ui::updates`.
+//! Checking GitHub for a newer NiceGit: once a day, when Settings' Check now asks, or from the Help
+//! menu's Check for updates, whose window installs what it finds. The check runs on a background
+//! thread; its answer is handled here and shown by `ui::updates`.
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -34,6 +35,14 @@ pub enum UpdateStatus {
     Available(String),
     /// Why the check could not be made, in a few words.
     Failed(String),
+}
+
+/// The Check for updates window. It checks when opened, and a newer version it finds installs
+/// by itself, without a confirmation, once nothing blocks it.
+#[derive(Debug, Default)]
+pub struct UpdateWindow {
+    /// The version whose install this window started, so a failed install is not retried by itself.
+    pub started: Option<String>,
 }
 
 /// The address that opens a new bug report, with this build's version and platform filled in. It
@@ -121,6 +130,31 @@ impl NiceGitApp {
             self.settings.latest_version = None;
             self.update_status = Some(UpdateStatus::UpToDate);
         }
+    }
+
+    /// Opens the Check for updates window and starts a check, unless an install is already running
+    /// or finished, which the window then shows instead.
+    pub fn open_update_window(&mut self) {
+        self.update_window = Some(UpdateWindow::default());
+        if self.install.is_none() && self.installed_update.is_none() {
+            self.start_update_check(true);
+        }
+    }
+
+    /// While the window is open, starts installing the newer version it found: once per version,
+    /// when this copy can install it and no action or unsaved edit is in the way.
+    pub fn install_found_update(&mut self) {
+        let Some(window) = self.update_window.as_ref() else { return };
+        let Some(UpdateStatus::Available(version)) = self.update_status.clone() else { return };
+        let installed = self.installed_update.as_ref().is_some_and(|(installed, _)| *installed == version);
+        if window.started.as_ref() == Some(&version) || installed || !crate::install::offers_install(&version) || !self.install_allowed() {
+            return;
+        }
+        if let Some(window) = self.update_window.as_mut() {
+            window.started = Some(version.clone());
+        }
+        self.install_failure = None;
+        self.start_install(version);
     }
 
     /// The newer version the notice should offer, when it was not dismissed.

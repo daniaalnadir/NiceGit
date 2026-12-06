@@ -59,6 +59,8 @@ mod ui_tests_find_repositories;
 #[cfg(test)]
 mod ui_tests_gitea;
 #[cfg(test)]
+mod ui_tests_help;
+#[cfg(test)]
 mod ui_tests_identity;
 #[cfg(test)]
 mod ui_tests_image_diff;

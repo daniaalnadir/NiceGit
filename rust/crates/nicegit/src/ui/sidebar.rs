@@ -191,6 +191,7 @@ impl NiceGitApp {
                     if widgets::icon_button(ui, icon::GEAR, tr("Settings"), true).clicked() {
                         self.show_settings = true;
                     }
+                    self.help_button(ui);
                 });
             });
         });

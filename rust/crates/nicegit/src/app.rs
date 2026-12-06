@@ -775,6 +775,10 @@ pub struct NiceGitApp {
     pub install: Option<crate::install::Install>,
     /// A newer NiceGit that is installed and waits for a restart: its version and what it replaced.
     pub installed_update: Option<(String, crate::install::Installed)>,
+    /// The Check for updates window, from the Help menu, while it is open.
+    pub update_window: Option<crate::updates::UpdateWindow>,
+    /// The version whose install failed most recently, and why, for that window.
+    pub install_failure: Option<(String, String)>,
     /// The function that drafts commit messages. Tests replace it with a stand-in.
     pub drafter: crate::claude::Drafter,
     /// The file that holds the saved Anthropic API key, when there is a settings folder.
@@ -894,6 +898,8 @@ impl NiceGitApp {
             update_status: None,
             install: None,
             installed_update: None,
+            update_window: None,
+            install_failure: None,
             drafter: crate::claude::draft_with_claude,
             key_file: crate::claude::key_file(),
             forge_token_file: crate::forge_tokens::token_file(),
@@ -3628,6 +3634,7 @@ impl eframe::App for NiceGitApp {
         self.pull_request_window(&ctx);
         self.palette_window(&ctx);
         self.go_to_file_window(&ctx);
+        self.update_window(&ctx);
         self.settings_window(&ctx);
         self.workspaces_window(&ctx);
         self.shortcuts_window(&ctx);
