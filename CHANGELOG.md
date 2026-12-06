@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- A Help menu beside Settings at the foot of the sidebar, with Check for updates, keyboard
+  shortcuts, the tour, and ways to send feedback. Check for updates installs a newer version by
+  itself, verified against the release's checksums, then offers to restart.
+
 ## 2.8.0 - Sprig and speed
 
 NiceGit 2.8 is much faster in large repositories, shows coding agents at work right in the

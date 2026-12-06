@@ -12,6 +12,7 @@ pub mod forge_settings;
 pub mod gitea_settings;
 pub mod github_section;
 pub mod go_to_file;
+pub mod help;
 pub mod history;
 pub mod history_columns;
 pub mod inspector;

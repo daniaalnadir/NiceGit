@@ -433,7 +433,10 @@ impl NiceGitApp {
         match result {
             Ok(Installed::Installer) => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
             Ok(installed) => self.installed_update = Some((version, installed)),
-            Err(reason) => self.notify(reason, true),
+            Err(reason) => {
+                self.install_failure = Some((version, reason.clone()));
+                self.notify(reason, true);
+            }
         }
     }
 

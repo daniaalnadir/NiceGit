@@ -917,3 +917,34 @@ fn diff_overview_screenshot() {
         save(&mut wide, &folder, &format!("diff-overview-{appearance:?}"));
     }
 }
+
+/// The Help menu, and the Check for updates window when NiceGit is up to date and after it has
+/// installed a newer version.
+#[test]
+#[ignore = "renders design-review screenshots; run on request"]
+fn help_menu_screenshot() {
+    let Some(folder) = std::env::var_os("NICEGIT_SCREENSHOTS").map(PathBuf::from) else {
+        eprintln!("Set NICEGIT_SCREENSHOTS to a folder to render screenshots.");
+        return;
+    };
+    std::fs::create_dir_all(&folder).unwrap();
+    let repo = repository();
+    for appearance in [Appearance::Light, Appearance::Dark] {
+        let mut app = open_rendering_at(repo.path(), appearance, egui::vec2(1440.0, 900.0));
+        app.get_by_label("Help").click();
+        wait(&mut app, "the Help menu", |h| h.query_by_label_contains("Check for updates…").is_some());
+        save(&mut app, &folder, &format!("help-menu-{appearance:?}"));
+
+        app.get_by_label_contains("Check for updates…").click();
+        wait(&mut app, "the check", |h| h.state().update_check.is_none());
+        app.state_mut().receive_latest_release(&format!("v{}", crate::updates::CURRENT_VERSION));
+        wait(&mut app, "up to date", |h| h.query_by_label("NiceGit is up to date.").is_some());
+        save(&mut app, &folder, &format!("update-up-to-date-{appearance:?}"));
+
+        app.state_mut().receive_latest_release("v2.9.0");
+        app.state_mut().installed_update =
+            Some(("2.9.0".into(), crate::install::Installed::AppImage(repo.path().join("NiceGit.AppImage"))));
+        wait(&mut app, "installed", |h| h.query_all_by_label("NiceGit 2.9.0 is installed.").next().is_some());
+        save(&mut app, &folder, &format!("update-installed-{appearance:?}"));
+    }
+}

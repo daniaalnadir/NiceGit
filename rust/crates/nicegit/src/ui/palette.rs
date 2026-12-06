@@ -27,6 +27,7 @@ enum Run {
     /// Opens a web address that is not a page of the repository, such as a feedback form.
     Link(String),
     Shortcuts,
+    CheckForUpdates,
     /// Starts the first-run welcome and tour again.
     Tour,
     ShowTip,
@@ -168,6 +169,13 @@ impl NiceGitApp {
             command(tr("Show terminal"), "Ctrl-`", icon::TERMINAL_WINDOW, has, Run::Terminal),
             command(tr("Settings"), tr("Appearance, graph colours, and diffs"), icon::GEAR, true, Run::Settings),
             command(tr("Keyboard shortcuts"), "Ctrl/Cmd-/", icon::KEYBOARD, true, Run::Shortcuts),
+            command(
+                tr("Check for updates…"),
+                tr("Install a newer NiceGit if there is one"),
+                icon::CLOUD_ARROW_DOWN,
+                true,
+                Run::CheckForUpdates,
+            ),
             command(
                 tr("Take the tour"),
                 tr("Meet Sprig and try the basics in a practice repository"),
@@ -535,6 +543,7 @@ impl NiceGitApp {
             }
             Run::OpenHosted(url) | Run::Link(url) => crate::ui::changes::open_url(&url),
             Run::Shortcuts => self.show_shortcuts = true,
+            Run::CheckForUpdates => self.open_update_window(),
             Run::Tour => self.onboarding = Some(crate::ui::onboarding::Onboarding::Intro),
             Run::ShowTip => self.show_tip(),
             Run::Open => self.choose_folder(),
