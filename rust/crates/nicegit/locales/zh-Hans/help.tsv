@@ -1,0 +1,17 @@
+Help	帮助
+Updates	更新
+Check for updates…	检查更新…
+Learn	学习
+Feedback	反馈
+Install a newer NiceGit if there is one	如有更新版本的 NiceGit 则安装
+Checking for updates…	正在检查更新…
+You have the latest version, {version}.	你使用的是最新版本 {version}。
+Could not check for updates	无法检查更新
+Installing NiceGit {version}	正在安装 NiceGit {version}
+You can keep working while it installs.	安装期间你可以继续工作。
+Restart NiceGit to use it.	重新启动 NiceGit 以使用新版本。
+NiceGit {version} could not be installed	无法安装 NiceGit {version}
+Save or close the file you are editing, and NiceGit will install it.	保存或关闭正在编辑的文件后，NiceGit 将进行安装。
+NiceGit will install it once the current action finishes.	当前操作完成后，NiceGit 将进行安装。
+Download it from the releases page.	请从发布页面下载。
+Later	稍后

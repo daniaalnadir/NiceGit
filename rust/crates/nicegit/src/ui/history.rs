@@ -1117,14 +1117,7 @@ impl NiceGitApp {
     /// A stash's row, listed above the commit it was made on: its node in the graph, `stash@{n}`,
     /// and its message, truncated as a commit's subject is. A click selects the stash as the
     /// sidebar does, so the inspector lists its files.
-    fn stash_row(
-        &mut self,
-        ui: &mut Ui,
-        row: &graph_view::StashRow,
-        snapshot: &Snapshot,
-        graph_width: f32,
-        background: Color32,
-    ) {
+    fn stash_row(&mut self, ui: &mut Ui, row: &graph_view::StashRow, snapshot: &Snapshot, graph_width: f32, background: Color32) {
         let c = theme::of(ui);
         let Some(stash) = snapshot.stashes.get(row.stash).cloned() else { return };
         let selected = matches!(self.repo().map(|r| &r.selection), Some(Selection::Stash { hash, .. }) if *hash == stash.hash);

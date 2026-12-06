@@ -1,0 +1,17 @@
+Help	Ajuda
+Updates	Atualizações
+Check for updates…	Verificar atualizações…
+Learn	Aprender
+Feedback	Feedback
+Install a newer NiceGit if there is one	Instalar uma versão mais recente do NiceGit, se houver
+Checking for updates…	Verificando atualizações…
+You have the latest version, {version}.	Você tem a versão mais recente, {version}.
+Could not check for updates	Não foi possível verificar atualizações
+Installing NiceGit {version}	Instalando o NiceGit {version}
+You can keep working while it installs.	Você pode continuar trabalhando enquanto instala.
+Restart NiceGit to use it.	Reinicie o NiceGit para usá-la.
+NiceGit {version} could not be installed	Não foi possível instalar o NiceGit {version}
+Save or close the file you are editing, and NiceGit will install it.	Salve ou feche o arquivo que você está editando e o NiceGit vai instalá-la.
+NiceGit will install it once the current action finishes.	O NiceGit vai instalá-la assim que a ação atual terminar.
+Download it from the releases page.	Baixe-a na página de versões.
+Later	Mais tarde
