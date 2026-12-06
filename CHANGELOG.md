@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 2.9.0 - Help and updates
+
+NiceGit 2.9 adds a Help menu and keeps itself up to date.
+
 - A Help menu beside Settings at the foot of the sidebar, with Check for updates, keyboard
   shortcuts, the tour, and ways to send feedback. Check for updates installs a newer version by
   itself, verified against the release's checksums, then offers to restart.
