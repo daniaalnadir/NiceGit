@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 2.9.1 - Copy and paste
+
 - Copy and paste work with the system clipboard: pasting an address into Clone, and every Copy
   action, now reach other apps. Links egui opens, such as those in commit details, open too.
 
