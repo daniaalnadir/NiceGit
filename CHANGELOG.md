@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Copy and paste work with the system clipboard: pasting an address into Clone, and every Copy
+  action, now reach other apps. Links egui opens, such as those in commit details, open too.
+
 ## 2.9.0 - Help and updates
 
 NiceGit 2.9 adds a Help menu and keeps itself up to date.
