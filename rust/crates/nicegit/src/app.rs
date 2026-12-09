@@ -704,6 +704,16 @@ pub struct NiceGitApp {
     pub show_shortcuts: bool,
     /// The Manage workspaces window, while it is open.
     pub show_workspaces: bool,
+    /// The Profiles window, while it is open.
+    pub show_profiles: bool,
+    /// The Profiles window's form for a new or changed profile.
+    pub profile_form: crate::ui::profiles::ProfileForm,
+    /// The profile whose Delete was pressed once, waiting for the second press.
+    pub profile_delete: Option<String>,
+    /// The folders this window gave Git a profile identity for.
+    pub profile_folders: Vec<PathBuf>,
+    /// The profile identity and tabs last given to Git, so it is updated only when they change.
+    pub profile_applied: Option<(Option<nicegit_core::runner::ProfileIdentity>, Vec<PathBuf>)>,
     /// The workspace being renamed in Manage workspaces, as its name now and the name typed so far.
     pub workspace_rename: Option<(String, String)>,
     /// Whether the fetch running now should end by offering to merge or rebase onto the upstream.
@@ -861,6 +871,11 @@ impl NiceGitApp {
             font_notice_shown: false,
             show_shortcuts: false,
             show_workspaces: false,
+            show_profiles: false,
+            profile_form: Default::default(),
+            profile_delete: None,
+            profile_folders: Vec::new(),
+            profile_applied: None,
             workspace_rename: None,
             integrate_after_fetch: false,
             zoom_applied: false,
@@ -921,6 +936,8 @@ impl NiceGitApp {
         let open: Vec<PathBuf> = app.settings.open.iter().filter(|p| p.exists()).cloned().collect();
         app.active = app.settings.active.min(open.len().saturating_sub(1));
         app.repos = open.into_iter().map(Repo::new).collect();
+        // The active profile's identity applies from the tabs' first reads.
+        app.sync_profile_identity();
         if let Some(path) = initial.filter(|p| p.exists()) {
             app.open(path);
         } else if !app.repos.is_empty() {
@@ -970,6 +987,7 @@ impl NiceGitApp {
         self.repos.push(Repo::new(path));
         self.active = self.repos.len() - 1;
         self.tools.clear();
+        self.sync_profile_identity();
         self.load_repo(self.active, true);
     }
 
@@ -1274,6 +1292,7 @@ impl NiceGitApp {
                     scope: self.settings.history_scope,
                     hidden: hidden.clone(),
                     solo: solo.clone(),
+                    identity: self.active_profile().and_then(crate::settings::Profile::identity).map(|i| (i.name, i.email)),
                 };
                 let preloaded =
                     if deliberate && filter == nicegit_core::HistoryFilter::default() { crate::preload::take(&key) } else { None };
@@ -2260,7 +2279,7 @@ impl NiceGitApp {
     /// show. Read only on deliberate loads, a repository's first load, and after an action that
     /// changes the identity, so automatic refreshes start no Git process for it. The last value stays
     /// shown until the new read arrives.
-    fn start_identity_read(&mut self, index: usize) {
+    pub(crate) fn start_identity_read(&mut self, index: usize) {
         let path = self.repos[index].path.clone();
         let context = self.worker.context.clone();
         self.repos[index].identity_read = Some(Task::spawn(&context, move || GitClient::new().identity(&path)));
@@ -3596,6 +3615,8 @@ impl eframe::App for NiceGitApp {
         self.keep_zoom(&ctx);
         self.fit_to_monitor(&ctx);
         self.receive();
+        // Tabs closed or reordered since the last frame change which folders use the profile.
+        self.sync_profile_identity();
         self.receive_language_font(&ctx);
         self.read_other_tabs();
         self.poll_merge_tool();
@@ -3641,6 +3662,7 @@ impl eframe::App for NiceGitApp {
         self.update_window(&ctx);
         self.settings_window(&ctx);
         self.workspaces_window(&ctx);
+        self.profiles_window(&ctx);
         self.shortcuts_window(&ctx);
         self.text_menu(&ctx);
         let shown = self.repo().is_some_and(|repo| repo.snapshot.is_some());
@@ -3660,6 +3682,7 @@ impl eframe::App for NiceGitApp {
                 scope: self.settings.history_scope,
                 hidden: self.settings.hidden_branches_of(&repo.path),
                 solo: self.settings.solo_branch_of(&repo.path),
+                identity: self.active_profile().and_then(crate::settings::Profile::identity).map(|i| (i.name, i.email)),
             });
             crate::preload::save_hint(hint.as_ref());
         }

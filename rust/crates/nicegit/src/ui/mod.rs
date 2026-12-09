@@ -18,6 +18,7 @@ pub mod history_columns;
 pub mod inspector;
 pub mod onboarding;
 pub mod palette;
+pub mod profiles;
 pub mod pull_request;
 pub mod repositories;
 pub mod settings_window;

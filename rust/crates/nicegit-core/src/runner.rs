@@ -3,10 +3,60 @@ use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Mutex, OnceLock, RwLock};
 
 use crate::command_log::Run;
 use crate::models::{GitError, Result};
+
+/// The commit identity of a NiceGit profile, given to every Git command run in one of the
+/// profile's repositories as command-line configuration. It outranks the repository's and the
+/// person's own settings without changing either, so commits made there carry it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ProfileIdentity {
+    pub name: String,
+    pub email: String,
+}
+
+/// Repository folders and the profile identity commands in them use: each entry holds the
+/// folder it was given for, the form it is matched in, and the identity.
+static PROFILE_IDENTITIES: RwLock<Vec<(PathBuf, PathBuf, ProfileIdentity)>> = RwLock::new(Vec::new());
+
+/// Replaces the identities given earlier for `previous` folders with `folders`. A command run in a
+/// listed folder, or in a folder inside one, uses that identity; the most specific folder wins.
+/// Folders others listed are left alone, so each caller changes only its own.
+pub fn replace_profile_identities(previous: &[PathBuf], folders: Vec<(PathBuf, ProfileIdentity)>) {
+    let mut entries = PROFILE_IDENTITIES.write().unwrap_or_else(|poisoned| poisoned.into_inner());
+    entries.retain(|(given, _, _)| !previous.contains(given));
+    for (folder, identity) in folders {
+        if identity.name.trim().is_empty() && identity.email.trim().is_empty() {
+            continue;
+        }
+        // Folders are matched as given and as the file system resolves them, since commands can
+        // run in either form, such as /var and /private/var on macOS.
+        if let Ok(resolved) = folder.canonicalize() {
+            if resolved != folder {
+                entries.push((folder.clone(), resolved, identity.clone()));
+            }
+        }
+        entries.push((folder.clone(), folder, identity));
+    }
+}
+
+/// The profile identity for a command run in `directory`, if it is inside a profile's folder.
+pub fn profile_identity_for(directory: &Path) -> Option<ProfileIdentity> {
+    let entries = PROFILE_IDENTITIES.read().unwrap_or_else(|poisoned| poisoned.into_inner());
+    if entries.is_empty() {
+        return None;
+    }
+    let find = |directory: &Path| {
+        entries
+            .iter()
+            .filter(|(_, folder, _)| directory.starts_with(folder))
+            .max_by_key(|(_, folder, _)| folder.components().count())
+            .map(|(_, _, identity)| identity.clone())
+    };
+    find(directory).or_else(|| directory.canonicalize().ok().and_then(|resolved| find(&resolved)))
+}
 
 /// Commands that receive user-selected paths. Literal pathspecs stop a filename containing
 /// glob characters from selecting other files. `stash` is excluded because it runs Git
@@ -249,7 +299,27 @@ fn configured_command(arguments: &[&str], directory: &Path, options: &RunOptions
     // signing setting, such as an empty `gpg.format`, meets a signed commit. NiceGit checks
     // signatures itself, so the setting is turned off after any configuration the command passes.
     let passed = options.env.iter().rev().find(|(key, _)| *key == "GIT_CONFIG_COUNT").and_then(|(_, count)| count.parse::<usize>().ok());
-    let index = passed.unwrap_or(0);
+    let mut index = passed.unwrap_or(0);
+    // In a profile's repository, the profile's name and email author and commit.
+    if let Some(identity) = profile_identity_for(directory) {
+        // A part the profile leaves empty stays the repository's own.
+        let parts = [
+            ("user.name", identity.name.as_str(), ["GIT_AUTHOR_NAME", "GIT_COMMITTER_NAME"]),
+            ("user.email", identity.email.as_str(), ["GIT_AUTHOR_EMAIL", "GIT_COMMITTER_EMAIL"]),
+        ];
+        for (key, value, variables) in parts {
+            if value.trim().is_empty() {
+                continue;
+            }
+            // Inherited variables would set the commit's author or committer over the profile.
+            for variable in variables {
+                command.env_remove(variable);
+            }
+            command.env(format!("GIT_CONFIG_KEY_{index}"), key);
+            command.env(format!("GIT_CONFIG_VALUE_{index}"), value);
+            index += 1;
+        }
+    }
     command.env(format!("GIT_CONFIG_KEY_{index}"), "log.showSignature");
     command.env(format!("GIT_CONFIG_VALUE_{index}"), "false");
     command.env("GIT_CONFIG_COUNT", (index + 1).to_string());
@@ -312,4 +382,41 @@ pub fn strip_line_terminator(mut value: String) -> String {
         }
     }
     value
+}
+
+#[cfg(test)]
+mod profile_tests {
+    use super::*;
+
+    fn git(arguments: &[&str], directory: &Path) -> String {
+        run(arguments, directory, &RunOptions::default()).unwrap()
+    }
+
+    #[test]
+    fn commits_in_a_profile_folder_use_the_profile_identity_until_it_is_removed() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("repo");
+        std::fs::create_dir(&root).unwrap();
+        git(&["init", "-q"], &root);
+        git(&["config", "user.name", "Own Name"], &root);
+        git(&["config", "user.email", "own@example.com"], &root);
+        let identity = ProfileIdentity { name: "Work Name".into(), email: "work@example.com".into() };
+        replace_profile_identities(&[], vec![(root.clone(), identity.clone())]);
+
+        // Inside a subfolder too, and Git's own reads see it.
+        std::fs::create_dir(root.join("sub")).unwrap();
+        assert_eq!(profile_identity_for(&root.join("sub")), Some(identity));
+        assert_eq!(git(&["config", "user.email"], &root).trim(), "work@example.com");
+        git(&["commit", "-q", "--allow-empty", "-m", "first"], &root);
+        assert_eq!(
+            git(&["log", "-1", "--format=%an <%ae> %cn <%ce>"], &root).trim(),
+            "Work Name <work@example.com> Work Name <work@example.com>"
+        );
+        assert_eq!(git(&["config", "--local", "user.email"], &root).trim(), "own@example.com", "the repository's settings are unchanged");
+
+        replace_profile_identities(std::slice::from_ref(&root), Vec::new());
+        assert_eq!(profile_identity_for(&root), None);
+        git(&["commit", "-q", "--allow-empty", "-m", "second"], &root);
+        assert_eq!(git(&["log", "-1", "--format=%an <%ae>"], &root).trim(), "Own Name <own@example.com>");
+    }
 }

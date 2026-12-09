@@ -20,7 +20,9 @@ impl NiceGitApp {
                 }
                 ui.label(RichText::new(tr("Repositories")).strong().size(15.0));
             });
-            ui.add_space(10.0);
+            ui.add_space(6.0);
+            self.profile_picker(ui);
+            ui.add_space(6.0);
             ui.horizontal(|ui| {
                 widgets::section(ui, tr("Open tabs"));
                 ui.label(RichText::new(self.repos.len().to_string()).small().monospace().color(c.muted));

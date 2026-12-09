@@ -4,6 +4,10 @@
 
 - The commit button says "Resolve 2 conflicts to commit" while conflicts stop it, and the branch
   menu's greyed-out Check out, Pull, Push and Force push say why when you point at them.
+- Profiles, such as Work and Personal: each has its own repository tabs and the name and email its
+  commits are made with. Switch from the picker at the top of the Repositories column; your tabs
+  are kept for each profile, and commits NiceGit makes in a profile's repositories use its
+  identity without changing the repositories' own settings.
 - Right-click any text field for Cut, Copy, Paste and Select All. Paste with the mouse used to do
   nothing, and a right-click kept the selection only until the menu opened.
 - A greyed-out toolbar button says why when you point at it, such as "There are no changes to
