@@ -24,6 +24,7 @@ pub mod settings_window;
 pub mod shortcuts_window;
 pub mod sidebar;
 pub mod stacks;
+pub mod text_menu;
 pub mod tips;
 pub mod toolbar;
 pub mod updates;

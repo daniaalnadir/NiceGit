@@ -2274,6 +2274,7 @@ name = "nicegit"
 version = "2.9.1"
 dependencies = [
  "alacritty_terminal",
+ "arboard",
  "eframe",
  "egui 0.37.0",
  "egui-phosphor",
