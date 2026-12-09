@@ -9,6 +9,8 @@
   Repository Settings to add one, instead of doing nothing.
 - The + beside Open tabs offers to open, clone or create a repository; it used to go straight to
   a folder picker, so cloning was hard to find.
+- Before your first clone, Clone suggests a folder in your home folder instead of leaving the
+  destination empty, and OK waits for a destination rather than closing the dialog with an error.
 - The name and email page no longer jumps as you type, and its error clears once you start
   fixing it.
 

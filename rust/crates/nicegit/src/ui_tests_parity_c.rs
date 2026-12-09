@@ -342,6 +342,35 @@ fn clone_destination_fills_from_the_default_folder_until_it_is_edited() {
 }
 
 #[test]
+fn before_a_first_clone_the_destination_starts_in_the_home_folder() {
+    let source = repository();
+    let home = temp_dir();
+    crate::ui::dialogs::TEST_HOME.with(|h| *h.borrow_mut() = Some(home.path().to_path_buf()));
+    let mut harness = open(source.path());
+    loaded(&mut harness);
+    assert!(harness.state().settings.clone_folder.is_none());
+    open_clone_dialog(&mut harness, source.path());
+    assert!(harness.get_by_role_and_label(Role::Button, "OK").accesskit_node().is_disabled(), "OK waits for an address");
+
+    type_into(&mut harness, "Repository URL or local path", "https://github.com/acme/app.git");
+    let automatic = home.path().join("app").display().to_string();
+    wait(&mut harness, "the destination to fill from the home folder", |h| clone_destination(h).as_deref() == Some(automatic.as_str()));
+    crate::ui::dialogs::TEST_HOME.with(|h| *h.borrow_mut() = None);
+}
+
+#[test]
+fn clone_waits_for_a_destination_instead_of_closing_the_dialog() {
+    let source = repository();
+    let mut harness = open(source.path());
+    loaded(&mut harness);
+    open_clone_dialog(&mut harness, source.path());
+    type_into(&mut harness, "Repository URL or local path", "https://github.com/acme/app.git");
+    settle(&mut harness);
+    assert_eq!(clone_destination(&harness).as_deref(), Some(""), "no default folder and no home folder in this test");
+    assert!(harness.get_by_role_and_label(Role::Button, "OK").accesskit_node().is_disabled(), "OK waits for a destination");
+}
+
+#[test]
 fn choosing_a_clone_destination_stops_it_following_the_address() {
     let source = repository();
     let default = temp_dir();
