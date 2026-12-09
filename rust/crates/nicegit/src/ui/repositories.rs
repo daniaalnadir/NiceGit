@@ -25,9 +25,12 @@ impl NiceGitApp {
                 widgets::section(ui, tr("Open tabs"));
                 ui.label(RichText::new(self.repos.len().to_string()).small().monospace().color(c.muted));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if widgets::icon_button(ui, icon::PLUS, tr("Open another repository"), self.busy.is_none()).clicked() {
-                        self.choose_folder();
-                    }
+                    // Opening is one of several ways to add a repository, so + offers them all.
+                    let add = widgets::icon_button(ui, icon::PLUS, tr("Open, clone or create a repository"), self.busy.is_none());
+                    egui::Popup::menu(&add).show(|ui| {
+                        ui.set_min_width(240.0);
+                        self.add_repository_items(ui);
+                    });
                     self.workspaces_menu(ui);
                 });
             });

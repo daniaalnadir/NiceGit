@@ -1,0 +1,11 @@
+Add a remote to fetch from	Ajoutez un dépôt distant pour récupérer depuis celui-ci
+Add a remote to publish to, such as an empty repository you created on GitHub.	Ajoutez un dépôt distant où publier, par exemple un dépôt vide créé sur GitHub.
+Add a remote, such as an empty repository on GitHub, to publish this branch to	Ajoutez un dépôt distant, par exemple un dépôt vide sur GitHub, pour publier cette branche
+Check out a branch to push it	Extrayez une branche pour l'envoyer
+Finish or abort the {operation} first	Terminez ou annulez d'abord le {operation}
+Make a first commit before creating a branch	Faites un premier commit avant de créer une branche
+Nothing to undo yet	Rien à annuler pour l'instant
+There are no changes to stash	Il n'y a aucune modification à remiser
+There are no stashes to apply	Il n'y a aucune remise à appliquer
+This branch has no upstream to pull from. Publish it first.	Cette branche n'a pas de branche amont depuis laquelle tirer. Publiez-la d'abord.
+Open, clone or create a repository	Ouvrir, cloner ou créer un dépôt

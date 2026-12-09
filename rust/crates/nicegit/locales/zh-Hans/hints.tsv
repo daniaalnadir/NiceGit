@@ -1,0 +1,11 @@
+Add a remote to fetch from	添加一个远程仓库以便从中获取
+Add a remote to publish to, such as an empty repository you created on GitHub.	添加一个用于发布的远程仓库，例如你在 GitHub 上创建的空仓库。
+Add a remote, such as an empty repository on GitHub, to publish this branch to	添加一个远程仓库（例如 GitHub 上的空仓库）以发布此分支
+Check out a branch to push it	检出一个分支才能推送
+Finish or abort the {operation} first	请先完成或中止 {operation}
+Make a first commit before creating a branch	创建分支前请先进行第一次提交
+Nothing to undo yet	还没有可撤销的操作
+There are no changes to stash	没有可储藏的更改
+There are no stashes to apply	没有可应用的储藏
+This branch has no upstream to pull from. Publish it first.	此分支没有可拉取的上游分支。请先发布它。
+Open, clone or create a repository	打开、克隆或创建仓库

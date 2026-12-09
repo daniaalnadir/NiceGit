@@ -118,7 +118,6 @@ One folder per line, relative to the repository.	1 行に 1 つのフォルダ�
 Only the latest N commits	最新の N 件のコミットのみ
 Only the message changes; staged and unstaged edits are left out. The commit gets a new ID.	変更されるのはメッセージだけです。ステージ済みと未ステージの編集は含まれません。コミットには新しい ID が付きます。
 Only these folders	これらのフォルダーのみ
-Open another repository	別のリポジトリを開く
 Open recent repository {name}	最近使ったリポジトリ {name} を開く
 Open tabs	開いているタブ
 Options	オプション

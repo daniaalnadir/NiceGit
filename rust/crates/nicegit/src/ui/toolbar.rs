@@ -57,6 +57,16 @@ impl ToolItem {
         Self { glyph, label: label.to_string(), tip, enabled, action, menu: false, badge: None, history: None }
     }
 
+    /// While the button is disabled, its tooltip says why instead of what it does.
+    fn unless(mut self, reason: Option<String>) -> Self {
+        if !self.enabled {
+            if let Some(reason) = reason {
+                self.tip = reason;
+            }
+        }
+        self
+    }
+
     fn with_menu(mut self) -> Self {
         self.menu = true;
         self
@@ -284,6 +294,13 @@ impl NiceGitApp {
         let behind = snapshot.behind.unwrap_or(0);
         let ahead = snapshot.ahead.unwrap_or(0);
         let pull_label = if behind > 0 { tr_fmt!("Pull {count}", count = behind) } else { tr("Pull").into() };
+        // Why a button is disabled, for its tooltip: a running action first, then an unfinished
+        // merge, rebase or similar, then the button's own reason.
+        let busy_reason = (!idle).then(|| tr("Wait for the current action to finish").to_string());
+        let operation_reason =
+            snapshot.operation.map(|operation| tr_fmt!("Finish or abort the {operation} first", operation = operation.name()));
+        let reason = |own: Option<&str>| busy_reason.clone().or_else(|| own.map(str::to_string));
+        let reason_in_operation = |own: Option<&str>| busy_reason.clone().or(operation_reason.clone()).or_else(|| own.map(str::to_string));
         let push_label = if snapshot.upstream.is_none() {
             tr("Publish").to_string()
         } else if ahead > 0 {
@@ -295,8 +312,10 @@ impl NiceGitApp {
         let groups: Vec<Vec<ToolItem>> = vec![
             vec![
                 ToolItem::new(icon::ARROW_COUNTER_CLOCKWISE, tr("Undo"), undo_tip.clone(), can_undo, ToolAction::Undo)
+                    .unless(reason(Some(tr("Nothing to undo yet"))))
                     .with_history(undo_lines),
-                ToolItem::new(icon::ARROW_CLOCKWISE, tr("Redo"), redo_tip.clone(), can_redo, ToolAction::Redo),
+                ToolItem::new(icon::ARROW_CLOCKWISE, tr("Redo"), redo_tip.clone(), can_redo, ToolAction::Redo)
+                    .unless(reason(Some(tr("Nothing to redo")))),
             ],
             vec![
                 // Fetch and Pull share one button; its arrow chooses which one it does.
@@ -318,6 +337,7 @@ impl NiceGitApp {
                         idle && has_remote,
                         ToolAction::Fetch,
                     )
+                    .unless(reason(Some(tr("Add a remote to fetch from"))))
                     .with_badge(behind),
                     SyncAction::Pull => ToolItem::new(
                         icon::ARROW_LINE_DOWN,
@@ -325,16 +345,23 @@ impl NiceGitApp {
                         tr("Fetch, then pull the current branch as Settings chooses").into(),
                         pull_ready,
                         ToolAction::Pull,
-                    ),
+                    )
+                    .unless(reason_in_operation(Some(tr("This branch has no upstream to pull from. Publish it first.")))),
                 }
                 .with_menu(),
                 ToolItem::new(
                     icon::ARROW_LINE_UP,
                     &push_label,
-                    tr("Send the current branch to its upstream").into(),
-                    idle && snapshot.is_on_branch() && has_remote,
+                    if has_remote {
+                        tr("Send the current branch to its upstream").into()
+                    } else {
+                        tr("Add a remote, such as an empty repository on GitHub, to publish this branch to").into()
+                    },
+                    // With no remote, Publish opens repository settings to add one.
+                    idle && snapshot.is_on_branch(),
                     ToolAction::Push,
-                ),
+                )
+                .unless(reason(Some(tr("Check out a branch to push it")))),
             ],
             vec![
                 ToolItem::new(
@@ -343,21 +370,24 @@ impl NiceGitApp {
                     tr("Create a branch at HEAD and switch to it").into(),
                     idle && clean && snapshot.head_hash.is_some(),
                     ToolAction::Branch,
-                ),
+                )
+                .unless(reason_in_operation(Some(tr("Make a first commit before creating a branch")))),
                 ToolItem::new(
                     icon::ARCHIVE,
                     tr("Stash"),
                     tr("Save all changes in a stash").into(),
                     idle && clean && !snapshot.status.is_empty(),
                     ToolAction::Stash,
-                ),
+                )
+                .unless(reason_in_operation(Some(tr("There are no changes to stash")))),
                 ToolItem::new(
                     icon::TRAY_ARROW_UP,
                     tr("Pop"),
                     tr("Apply the latest stash and delete it").into(),
                     idle && clean && !snapshot.stashes.is_empty(),
                     ToolAction::Pop,
-                ),
+                )
+                .unless(reason_in_operation(Some(tr("There are no stashes to apply")))),
             ],
             vec![
                 ToolItem::new(icon::TERMINAL_WINDOW, tr("Terminal"), tr("Show the terminal (Ctrl-`)").into(), true, ToolAction::Terminal),
@@ -490,6 +520,11 @@ impl NiceGitApp {
             Some(ToolAction::Fetch) => self.fetch(),
             Some(ToolAction::Pull) => self.pull(),
             Some(ToolAction::PullWith(strategy)) => self.pull_using(Some(strategy)),
+            // A repository with nowhere to publish to opens its settings, where a remote is added.
+            Some(ToolAction::Push) if snapshot.remotes.is_empty() => {
+                self.notify(tr("Add a remote to publish to, such as an empty repository you created on GitHub."), false);
+                self.open_tool(Box::new(crate::tools::repository_settings::RepositorySettingsWindow::new()));
+            }
             Some(ToolAction::Push) => self.push(),
             Some(ToolAction::Branch) => {
                 self.dialog = Some(Dialog::input(
@@ -573,6 +608,13 @@ impl NiceGitApp {
     pub fn repository_menu(&mut self, ui: &mut Ui) {
         ui.set_min_width(240.0);
         let has_repo = self.snapshot().is_some();
+        self.add_repository_items(ui);
+        self.recent_and_repository_items(ui, has_repo);
+    }
+
+    /// The ways to add a repository: open, find, clone or create one. Shared by the repository
+    /// picker and the + beside the open tabs.
+    pub fn add_repository_items(&mut self, ui: &mut Ui) {
         if ui.button(format!("{}  {}", icon::FOLDER_OPEN, tr("Open repository…"))).clicked() {
             ui.close();
             self.choose_folder();
@@ -590,7 +632,11 @@ impl NiceGitApp {
             ui.close();
             self.create_repository();
         }
-        // Recent repositories, reachable here even while the repositories column is hidden.
+    }
+
+    /// Recent repositories, reachable here even while the repositories column is hidden, then the
+    /// open repository's identity, settings and tools.
+    fn recent_and_repository_items(&mut self, ui: &mut Ui, has_repo: bool) {
         let tabs: Vec<_> = self.repos.iter().map(|repo| repo.path.clone()).collect();
         let recent: Vec<_> = self.settings.recent.iter().filter(|path| !tabs.contains(path) && path.is_dir()).take(12).cloned().collect();
         ui.add_enabled_ui(!recent.is_empty(), |ui| {

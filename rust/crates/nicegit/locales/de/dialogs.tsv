@@ -118,7 +118,6 @@ One folder per line, relative to the repository.	Ein Ordner pro Zeile, relativ z
 Only the latest N commits	Nur die letzten N Commits
 Only the message changes; staged and unstaged edits are left out. The commit gets a new ID.	Nur die Nachricht ändert sich; gestagte und nicht gestagte Änderungen bleiben außen vor. Der Commit erhält eine neue ID.
 Only these folders	Nur diese Ordner
-Open another repository	Weiteres Repository öffnen
 Open recent repository {name}	Zuletzt verwendetes Repository {name} öffnen
 Open tabs	Geöffnete Tabs
 Options	Optionen

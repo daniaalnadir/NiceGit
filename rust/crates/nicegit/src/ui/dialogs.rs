@@ -250,6 +250,20 @@ pub enum InputKind {
     },
 }
 
+/// The person's home folder, from `HOME` (or `USERPROFILE` on Windows). Tests set their own,
+/// and have none unless they do, so the real one never leaks into a test.
+fn home_folder() -> Option<std::path::PathBuf> {
+    #[cfg(test)]
+    return TEST_HOME.with(|home| home.borrow().clone());
+    #[cfg(not(test))]
+    std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")).filter(|home| !home.is_empty()).map(std::path::PathBuf::from)
+}
+
+#[cfg(test)]
+thread_local! {
+    pub(crate) static TEST_HOME: std::cell::RefCell<Option<std::path::PathBuf>> = const { std::cell::RefCell::new(None) };
+}
+
 /// The Clone dialog's destination. While it is automatic it is the default folder joined with
 /// the repository's name, and it follows the address as that is typed or picked.
 #[derive(Clone, Default)]
@@ -1027,7 +1041,10 @@ impl NiceGitApp {
                     }
                     let tag_needs_message = matches!(kind, InputKind::CreateTag { annotated: true, .. }) && second.trim().is_empty();
                     // While the destination is still automatic, the default folder and the address give it.
-                    if let (InputKind::Clone(destination, _), Some(folder)) = (&mut *kind, self.settings.clone_folder.as_deref()) {
+                    // Before a first clone sets a default folder, the home folder stands in, so the
+                    // destination is never left empty for a newcomer to puzzle over.
+                    let clone_folder = self.settings.clone_folder.clone().or_else(home_folder);
+                    if let (InputKind::Clone(destination, _), Some(folder)) = (&mut *kind, clone_folder.as_deref()) {
                         destination.follow(folder, value.as_str(), second);
                     }
                     let mut edited_destination = false;
@@ -1078,7 +1095,12 @@ impl NiceGitApp {
                     ui.horizontal(|ui| {
                         // A stash's message is optional: Git names one after the branch when it is empty.
                         let optional = matches!(kind, InputKind::SaveStash | InputKind::StashLines { .. });
-                        let ready = (optional || !value.trim().is_empty()) && !tag_needs_message && name_problem.is_none() && options_valid;
+                        let needs_destination = matches!(kind, InputKind::Clone(..)) && second.trim().is_empty();
+                        let ready = (optional || !value.trim().is_empty())
+                            && !tag_needs_message
+                            && !needs_destination
+                            && name_problem.is_none()
+                            && options_valid;
                         let ok_label = match kind {
                             InputKind::CreateTag { push: Some(_), .. } => tr("Create and push"),
                             InputKind::BranchFromStash { .. } => tr("Create branch"),
