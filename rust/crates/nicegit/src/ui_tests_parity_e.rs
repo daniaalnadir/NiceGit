@@ -197,7 +197,16 @@ fn force_push_after_amending_a_pushed_commit() {
     let shown = confirmation_text(&harness).expect("the confirmation text");
     assert!(shown.contains("Add a file to push"), "the dialog lists the commit the remote would lose: {shown}");
     assert_eq!(git(remote.path(), &["rev-parse", "main"]), before, "nothing is pushed before confirming");
+    assert!(harness.query_by_label_contains("Force pushing is a dangerous operation").is_some(), "the dialog warns first");
 
+    // The button does nothing until the user ticks that they understand.
+    harness.get_by_role_and_label(egui::accesskit::Role::Button, "Force push").click();
+    settle(&mut harness);
+    assert!(harness.state().dialog.is_some(), "the confirmation stays open");
+    assert_eq!(git(remote.path(), &["rev-parse", "main"]), before, "nothing is pushed without the tick");
+
+    harness.get_by_label("I understand this rewrites history on the remote").click();
+    settle(&mut harness);
     harness.get_by_role_and_label(egui::accesskit::Role::Button, "Force push").click();
     idle(&mut harness);
     assert_eq!(git(remote.path(), &["rev-parse", "main"]), local, "the remote's branch now points at the amended commit");
@@ -790,4 +799,68 @@ fn context_selector_shows_the_whole_file() {
     harness.get_by_label("Stage this change").click();
     idle(&mut harness);
     wait(&mut harness, "the change staged", |_| git(path, &["diff", "--cached"]).contains("-line 5\n+five"));
+}
+
+/// Opens the graph's label for `branch` and chooses a reset mode from its "Reset main to …" submenu.
+fn reset_main_from_graph_label(harness: &mut App, branch: &str, target: &str, mode: &str) {
+    harness.get_by_label(&format!("Branch label {branch}")).click_secondary();
+    settle(harness);
+    harness.get_by_label_contains(&format!("Reset main to {target}")).click();
+    settle(harness);
+    harness.get_by_label_contains(mode).click();
+    wait(harness, "the reset window", |h| h.state().tools.iter().any(|t| t.title().starts_with("Reset to ")));
+    settle(harness);
+}
+
+#[test]
+fn hard_reset_to_a_branch_from_its_graph_label() {
+    let repo = repository();
+    let path = repo.path();
+    git(path, &["branch", "older"]);
+    commit_file(path, "more.txt", "more\n", "A commit only on main");
+    let older = git(path, &["rev-parse", "older"]);
+    std::fs::write(path.join("notes.txt"), "an uncommitted edit\n").unwrap();
+    let mut harness = open(path);
+    loaded(&mut harness);
+
+    reset_main_from_graph_label(&mut harness, "older", "older", "Hard: discard local changes");
+    harness.get_by_label("Reset and discard changes").click();
+    idle(&mut harness);
+    assert_eq!(git(path, &["rev-parse", "main"]), older, "main now points where older does");
+    assert_eq!(git(path, &["status", "--porcelain"]), "", "the hard reset discarded the uncommitted edit");
+}
+
+#[test]
+fn soft_reset_to_a_branch_from_its_graph_label_keeps_changes_staged() {
+    let repo = repository();
+    let path = repo.path();
+    git(path, &["branch", "older"]);
+    commit_file(path, "more.txt", "more\n", "A commit only on main");
+    let older = git(path, &["rev-parse", "older"]);
+    let mut harness = open(path);
+    loaded(&mut harness);
+
+    reset_main_from_graph_label(&mut harness, "older", "older", "Soft: keep changes staged");
+    harness.get_by_label("Reset branch").click();
+    idle(&mut harness);
+    assert_eq!(git(path, &["rev-parse", "main"]), older, "main now points where older does");
+    assert_eq!(git(path, &["diff", "--cached", "--name-only"]), "more.txt", "the removed commit's change stays staged");
+}
+
+#[test]
+fn reset_the_current_branch_to_its_upstream_from_its_graph_label() {
+    let repo = repository();
+    let path = repo.path();
+    let remote = crate::ui_tests_more::publish_to_bare(path);
+    git(path, &["push", "-q", "origin", "main"]);
+    let upstream = git(path, &["rev-parse", "origin/main"]);
+    commit_file(path, "more.txt", "more\n", "A commit not pushed");
+    let mut harness = open(path);
+    loaded(&mut harness);
+
+    reset_main_from_graph_label(&mut harness, "main", "origin/main", "Hard: discard local changes");
+    harness.get_by_label("Reset and discard changes").click();
+    idle(&mut harness);
+    assert_eq!(git(path, &["rev-parse", "main"]), upstream, "main matches its upstream again");
+    assert_eq!(git(remote.path(), &["rev-parse", "main"]), upstream, "the remote is not changed");
 }

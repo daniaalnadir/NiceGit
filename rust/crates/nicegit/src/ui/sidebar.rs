@@ -5,7 +5,7 @@ use egui_phosphor::regular as icon;
 use nicegit_core::models::short;
 use nicegit_core::parsers::Tracking;
 use nicegit_core::signature::CommitSignature;
-use nicegit_core::{Branch, GitClient, MergeStyle, Snapshot, TagDetails};
+use nicegit_core::{Branch, GitClient, MergeStyle, ResetMode, Snapshot, TagDetails};
 
 use crate::app::{NiceGitApp, Selection};
 use crate::i18n::{tr, tr_count, tr_fmt};
@@ -1107,17 +1107,13 @@ impl NiceGitApp {
                 self.request_rebase(branch.clone());
             }
         }
-        if !branch.is_current
-            && snapshot.is_on_branch()
-            && ui
-                .add_enabled(
-                    idle && snapshot.operation.is_none(),
-                    egui::Button::new(format!("{}  {}", icon::ARROW_ARC_LEFT, tr_fmt!("Reset {current} to here…", current = current))),
-                )
-                .clicked()
-        {
-            ui.close();
-            self.open_tool(Box::new(tools::reset::ResetWindow::new(branch.tip.clone(), branch.subject.clone(), snapshot)));
+        // Reset the current branch to this one, or, on the current branch's own label, to its
+        // upstream. Each mode opens the reset window with that mode chosen, so it still confirms.
+        if snapshot.is_on_branch() {
+            let target = if branch.is_current { self.upstream_branch() } else { Some(branch.clone()) };
+            if let Some(target) = target {
+                self.reset_menu(ui, &target, &current, snapshot, idle && snapshot.operation.is_none());
+            }
         }
         if !branch.is_current
             && snapshot.head_hash.is_some()
@@ -1383,6 +1379,33 @@ impl NiceGitApp {
         );
     }
 
+    /// The "Reset {current} to {target}" submenu: Soft, Mixed and Hard, each opening the reset
+    /// window with that mode chosen.
+    fn reset_menu(&mut self, ui: &mut Ui, target: &Branch, current: &str, snapshot: &Snapshot, enabled: bool) {
+        let label = format!(
+            "{}  {}",
+            icon::ARROW_ARC_LEFT,
+            tr_fmt!("Reset {current} to {target}", current = current, target = target.display_name())
+        );
+        ui.add_enabled_ui(enabled, |ui| {
+            ui.menu_button(label, |ui| {
+                let danger = crate::theme::of(ui).danger;
+                for mode in [ResetMode::Soft, ResetMode::Mixed, ResetMode::Hard] {
+                    let text = match mode {
+                        ResetMode::Soft => egui::RichText::new(tr("Soft: keep changes staged…")),
+                        ResetMode::Mixed => egui::RichText::new(tr("Mixed: keep changes unstaged…")),
+                        ResetMode::Hard => egui::RichText::new(tr("Hard: discard local changes…")).color(danger),
+                    };
+                    if ui.button(text).clicked() {
+                        ui.close();
+                        let window = tools::reset::ResetWindow::new(target.tip.clone(), target.subject.clone(), snapshot).with_mode(mode);
+                        self.open_tool(Box::new(window));
+                    }
+                }
+            });
+        });
+    }
+
     /// Asks before force pushing the current branch. What the remote would lose is read before the
     /// confirmation opens, so the dialog shows what the push will do.
     pub fn request_force_push(&mut self) {
@@ -1410,6 +1433,7 @@ impl NiceGitApp {
                 upstream,
                 expected_remote_tip: preview.remote_tip,
                 addresses: snapshot.remote_push_addresses.clone(),
+                understood: false,
             },
         );
     }

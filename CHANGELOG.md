@@ -4,6 +4,12 @@
 
 - Chinese, Japanese, Korean, Arabic, Hebrew, Thai and other scripts in commit messages and file
   names draw with a system font instead of empty boxes, whatever language NiceGit is set to.
+- Force pushing warns that it is a dangerous operation and asks you to tick that you understand
+  before the Force push button works. A stack push that replaces remote branches is now labelled
+  and confirmed as a force push.
+- Right-click a branch label in the graph to reset the current branch to it: Soft keeps changes
+  staged, Mixed keeps them unstaged, Hard discards them. On the current branch's own label, the
+  same menu resets it to its upstream, such as origin/main.
 
 ## 2.9.1 - Copy and paste
 

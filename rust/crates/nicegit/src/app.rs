@@ -2442,7 +2442,7 @@ impl NiceGitApp {
     }
 
     /// The current branch's upstream, as a remote branch from the latest refresh.
-    fn upstream_branch(&self) -> Option<Branch> {
+    pub(crate) fn upstream_branch(&self) -> Option<Branch> {
         let snapshot = self.snapshot()?;
         let current = snapshot.branches.iter().find(|b| b.is_current && !b.is_remote)?;
         let upstream = current.upstream.as_deref()?;

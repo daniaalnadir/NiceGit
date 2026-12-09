@@ -195,9 +195,21 @@ impl NiceGitApp {
             })
             .collect();
         let intro = tr("Each branch is pushed to its own remote branch in one atomic push. Tags are not pushed.");
-        let title = tr_count("Push this branch?", "Push {count} branches?", pushes.len());
+        // Replacing a remote branch is a force push, and the confirmation is titled and labelled as one.
+        let forced = pushes.iter().any(|push| push.forced);
+        let title = if forced {
+            tr_count("Force push this branch?", "Force push {count} branches?", pushes.len())
+        } else {
+            tr_count("Push this branch?", "Push {count} branches?", pushes.len())
+        };
+        let button = if forced { tr("Force push") } else { tr("Push") };
         let message = format!("{intro}\n\n{}", lines.join("\n"));
-        self.confirm(title, message, tr("Push"), Pending::PushStack { pushes, addresses: snapshot.remote_push_addresses.clone() });
+        self.confirm(
+            title,
+            message,
+            button,
+            Pending::PushStack { pushes, addresses: snapshot.remote_push_addresses.clone(), understood: false },
+        );
     }
 
     /// Pushes the confirmed stack in one atomic push per remote.
