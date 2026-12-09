@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Right-click any text field for Cut, Copy, Paste and Select All. Paste with the mouse used to do
+  nothing, and a right-click kept the selection only until the menu opened.
 - Chinese, Japanese, Korean, Arabic, Hebrew, Thai and other scripts in commit messages and file
   names draw with a system font instead of empty boxes, whatever language NiceGit is set to.
 - Force pushing warns that it is a dangerous operation and asks you to tick that you understand
