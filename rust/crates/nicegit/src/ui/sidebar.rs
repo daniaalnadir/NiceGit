@@ -969,11 +969,27 @@ impl NiceGitApp {
 
     pub fn branch_menu(&mut self, ui: &mut Ui, branch: &Branch, snapshot: &Snapshot, can_switch: bool) {
         let idle = self.idle();
+        // Why an item is greyed out: a running action, then an unfinished merge or similar, then
+        // the item's own reason.
+        let why = |own: &str| -> String {
+            if !idle {
+                tr("Wait for the current action to finish").to_string()
+            } else if let Some(operation) = snapshot.operation {
+                tr_fmt!("Finish or abort the {operation} first", operation = operation.name())
+            } else {
+                own.to_string()
+            }
+        };
         let current = snapshot.current_branch.clone();
         // With two or more branches selected, the menu of one of them deletes the whole selection.
         let deletable = if branch.is_remote { Vec::new() } else { self.deletable_selection(snapshot) };
         let multi_delete = deletable.len() >= 2 && deletable.iter().any(|(selected, _)| selected.name == branch.name);
-        if !branch.is_current && ui.add_enabled(can_switch, egui::Button::new(format!("{}  {}", icon::CHECK, tr("Check out")))).clicked() {
+        if !branch.is_current
+            && ui
+                .add_enabled(can_switch, egui::Button::new(format!("{}  {}", icon::CHECK, tr("Check out"))))
+                .on_disabled_hover_text(why(""))
+                .clicked()
+        {
             ui.close();
             self.checkout(branch.clone());
         }
@@ -1008,6 +1024,7 @@ impl NiceGitApp {
                     idle && snapshot.operation.is_none() && snapshot.upstream.is_some(),
                     egui::Button::new(format!("{}  {}", icon::ARROW_LINE_DOWN, tr("Pull"))),
                 )
+                .on_disabled_hover_text(why(tr("This branch has no upstream to pull from. Publish it first.")))
                 .clicked()
             {
                 ui.close();
@@ -1015,6 +1032,7 @@ impl NiceGitApp {
             }
             if ui
                 .add_enabled(idle && !snapshot.remotes.is_empty(), egui::Button::new(format!("{}  {}", icon::ARROW_LINE_UP, tr("Push"))))
+                .on_disabled_hover_text(if idle { tr("Add a remote to push to") } else { tr("Wait for the current action to finish") })
                 .clicked()
             {
                 ui.close();
@@ -1023,7 +1041,8 @@ impl NiceGitApp {
             let can_force_push = idle && snapshot.is_on_branch() && snapshot.operation.is_none() && snapshot.upstream.is_some();
             let force_push = ui
                 .add_enabled(can_force_push, egui::Button::new(format!("{}  {}", icon::WARNING, tr("Force push…"))))
-                .on_hover_text(tr("Replaces the remote branch with yours, if no one else has pushed since you last fetched"));
+                .on_hover_text(tr("Replaces the remote branch with yours, if no one else has pushed since you last fetched"))
+                .on_disabled_hover_text(why(tr("This branch has no upstream to replace. Publish it first.")));
             if force_push.clicked() {
                 ui.close();
                 self.request_force_push();

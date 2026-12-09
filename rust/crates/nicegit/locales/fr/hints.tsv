@@ -9,3 +9,7 @@ There are no changes to stash	Il n'y a aucune modification à remiser
 There are no stashes to apply	Il n'y a aucune remise à appliquer
 This branch has no upstream to pull from. Publish it first.	Cette branche n'a pas de branche amont depuis laquelle tirer. Publiez-la d'abord.
 Open, clone or create a repository	Ouvrir, cloner ou créer un dépôt
+Resolve {count} conflict to commit	Résolvez {count} conflit pour valider
+Resolve {count} conflicts to commit	Résolvez {count} conflits pour valider
+Add a remote to push to	Ajoutez un dépôt distant vers lequel envoyer
+This branch has no upstream to replace. Publish it first.	Cette branche n'a pas de branche amont à remplacer. Publiez-la d'abord.

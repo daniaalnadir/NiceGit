@@ -1090,7 +1090,10 @@ impl NiceGitApp {
             self.answer_draft(replace);
         }
         let repo = &self.repos[self.active];
-        let text: String = if repo.draft.summary.trim().is_empty() {
+        let conflicts = snapshot.status.iter().filter(|e| e.kind == nicegit_core::StatusKind::Conflicted).count();
+        let text: String = if conflicts > 0 {
+            tr_count("Resolve {count} conflict to commit", "Resolve {count} conflicts to commit", conflicts)
+        } else if repo.draft.summary.trim().is_empty() {
             tr("Write a summary to commit").into()
         } else if repo.draft_is_untouched_template() {
             tr("Fill in the template to commit").into()

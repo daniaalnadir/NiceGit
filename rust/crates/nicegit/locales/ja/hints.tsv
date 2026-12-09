@@ -9,3 +9,7 @@ There are no changes to stash	スタッシュする変更はありません
 There are no stashes to apply	適用できるスタッシュはありません
 This branch has no upstream to pull from. Publish it first.	このブランチにはプル元のアップストリームがありません。先に公開してください。
 Open, clone or create a repository	リポジトリを開く、クローン、または作成
+Resolve {count} conflict to commit	コミットするには {count} 件の競合を解決してください
+Resolve {count} conflicts to commit	コミットするには {count} 件の競合を解決してください
+Add a remote to push to	プッシュ先のリモートを追加してください
+This branch has no upstream to replace. Publish it first.	このブランチには置き換えるアップストリームがありません。先に公開してください。
