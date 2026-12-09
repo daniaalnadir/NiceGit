@@ -34,6 +34,12 @@ impl ResetWindow {
         }
     }
 
+    /// Opens with `mode` chosen rather than Mixed.
+    pub fn with_mode(mut self, mode: ResetMode) -> Self {
+        self.mode = mode;
+        self
+    }
+
     fn short_target(&self) -> &str {
         short(&self.target)
     }

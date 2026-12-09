@@ -126,6 +126,8 @@ pub enum Pending {
     PushStack {
         pushes: Vec<nicegit_core::stack::StackPush>,
         addresses: std::collections::BTreeMap<String, Vec<String>>,
+        /// Whether the user ticked that they understand a push replacing remote branches.
+        understood: bool,
     },
     /// Replacing the upstream branch with the current one. Everything shown is captured: the
     /// branch and HEAD, the upstream, the remote-tracking tip the user reviewed (the lease), and
@@ -136,6 +138,8 @@ pub enum Pending {
         upstream: String,
         expected_remote_tip: String,
         addresses: std::collections::BTreeMap<String, Vec<String>>,
+        /// Whether the user ticked that they understand the push rewrites the remote's history.
+        understood: bool,
     },
     Undo,
     Redo,
@@ -633,7 +637,26 @@ impl Pending {
                 | Pending::Abort(_)
                 | Pending::ForcePush { .. }
                 | Pending::ResolveConflictsSide { .. }
-        )
+        ) || self.rewrites_remote()
+    }
+
+    /// Whether confirming replaces history on a remote: a force push, or a stack push that
+    /// replaces at least one remote branch.
+    fn rewrites_remote(&self) -> bool {
+        match self {
+            Pending::ForcePush { .. } => true,
+            Pending::PushStack { pushes, .. } => pushes.iter().any(|push| push.forced),
+            _ => false,
+        }
+    }
+
+    /// The "I understand" tick a push that rewrites a remote needs before it can run.
+    fn understood_mut(&mut self) -> Option<&mut bool> {
+        match self {
+            Pending::ForcePush { understood, .. } => Some(understood),
+            Pending::PushStack { pushes, understood, .. } if pushes.iter().any(|push| push.forced) => Some(understood),
+            _ => None,
+        }
     }
 }
 
@@ -814,6 +837,15 @@ impl NiceGitApp {
                         ui.heading(title.as_str());
                     });
                     ui.add_space(8.0);
+                    // Rewriting a remote's history affects everyone who uses the branch, so it says so first.
+                    if pending.rewrites_remote() {
+                        widgets::callout(
+                            ui,
+                            tr("Force pushing is a dangerous operation. It rewrites the branch's history on the remote, and anyone who already has the removed commits will need to repair their copy."),
+                            true,
+                        );
+                        ui.add_space(8.0);
+                    }
                     ui.label(message.as_str());
                     // A force push can be compared with the remote tip it would replace.
                     if let Pending::ForcePush { expected_remote_tip, head, .. } = pending {
@@ -843,12 +875,19 @@ impl NiceGitApp {
                         ui.add_space(12.0);
                         record_origin_checkbox(ui, &mut self.settings.cherry_pick_record_origin);
                     }
+                    // A push that rewrites a remote runs only once the user ticks that they understand.
+                    let mut allowed = true;
+                    if let Some(understood) = pending.understood_mut() {
+                        ui.add_space(12.0);
+                        widgets::checkbox(ui, true, understood, tr("I understand this rewrites history on the remote"));
+                        allowed = *understood;
+                    }
                     ui.add_space(16.0);
                     ui.horizontal(|ui| {
                         let confirm = if pending.destructive() {
-                            widgets::danger_button(ui, button, true)
+                            widgets::danger_button(ui, button, allowed)
                         } else {
-                            widgets::primary_button(ui, button, true)
+                            widgets::primary_button(ui, button, allowed)
                         };
                         if confirm.clicked() {
                             run = true;
@@ -1437,7 +1476,11 @@ impl NiceGitApp {
     pub fn run_pending(&mut self, pending: Pending) {
         match pending {
             Pending::Restack { outdated } => self.run_restack(outdated),
-            Pending::PushStack { pushes, addresses } => self.run_push_stack(pushes, addresses),
+            Pending::PushStack { pushes, addresses, understood } => {
+                if understood || !pushes.iter().any(|push| push.forced) {
+                    self.run_push_stack(pushes, addresses);
+                }
+            }
             Pending::InstallUpdate { version } => self.start_install(version),
             Pending::Discard(entry) => {
                 let name = entry.path.clone();
@@ -1689,7 +1732,8 @@ impl NiceGitApp {
                     Err(GitError::failed("push branches", text))
                 }
             }),
-            Pending::ForcePush { branch, head, upstream, expected_remote_tip, addresses } => {
+            Pending::ForcePush { understood: false, .. } => {}
+            Pending::ForcePush { branch, head, upstream, expected_remote_tip, addresses, .. } => {
                 self.act("Force push", move |client, path| {
                     // The push reads only these fields, so it runs against what was shown.
                     let snapshot = nicegit_core::Snapshot {

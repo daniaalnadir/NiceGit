@@ -948,3 +948,30 @@ fn help_menu_screenshot() {
         save(&mut app, &folder, &format!("update-installed-{appearance:?}"));
     }
 }
+
+/// The force push confirmation with its warning and tick, and the graph label's reset submenu.
+#[test]
+#[ignore = "renders design-review screenshots; run on request"]
+fn force_push_and_reset_screenshot() {
+    let Some(folder) = std::env::var_os("NICEGIT_SCREENSHOTS").map(PathBuf::from) else {
+        eprintln!("Set NICEGIT_SCREENSHOTS to a folder to render screenshots.");
+        return;
+    };
+    std::fs::create_dir_all(&folder).unwrap();
+    force_push_shots(&folder);
+    let repo = repository();
+    let path = repo.path();
+    git(path, &["branch", "older"]);
+    commit_file(path, "more.txt", "more\n", "A commit only on main");
+    let mut harness = open_rendering_at(path, Appearance::Light, egui::vec2(1440.0, 900.0));
+    loaded(&mut harness);
+    harness.get_by_label("Branch label older").click_secondary();
+    settle(&mut harness);
+    harness.get_by_label_contains("Reset main to older").click();
+    settle(&mut harness);
+    save(&mut harness, &folder, "graph-label-reset-menu-light");
+    harness.get_by_label_contains("Hard: discard local changes").click();
+    wait(&mut harness, "the reset window", |h| h.state().tools.iter().any(|t| t.title().starts_with("Reset to ")));
+    settle(&mut harness);
+    save(&mut harness, &folder, "graph-label-reset-hard-light");
+}
