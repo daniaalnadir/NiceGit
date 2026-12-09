@@ -777,6 +777,8 @@ pub struct NiceGitApp {
     pub installed_update: Option<(String, crate::install::Installed)>,
     /// The Check for updates window, from the Help menu, while it is open.
     pub update_window: Option<crate::updates::UpdateWindow>,
+    /// The right-click menu of text fields (Cut, Copy, Paste, Select All).
+    pub text_menu: crate::ui::text_menu::TextMenu,
     /// The version whose install failed most recently, and why, for that window.
     pub install_failure: Option<(String, String)>,
     /// The function that drafts commit messages. Tests replace it with a stand-in.
@@ -899,6 +901,7 @@ impl NiceGitApp {
             install: None,
             installed_update: None,
             update_window: None,
+            text_menu: Default::default(),
             install_failure: None,
             drafter: crate::claude::draft_with_claude,
             key_file: crate::claude::key_file(),
@@ -3611,6 +3614,7 @@ impl eframe::App for NiceGitApp {
         self.finish_tag_scan();
         self.finish_cherry_pick_review();
         self.finish_cherry_pick_after_checkout();
+        self.text_menu_events(&ctx);
         self.shortcuts(&ctx);
         self.drop_folders(&ctx);
         self.auto_refresh(&ctx);
@@ -3638,6 +3642,7 @@ impl eframe::App for NiceGitApp {
         self.settings_window(&ctx);
         self.workspaces_window(&ctx);
         self.shortcuts_window(&ctx);
+        self.text_menu(&ctx);
         let shown = self.repo().is_some_and(|repo| repo.snapshot.is_some());
         self.timings.frame(self.active, shown);
     }
