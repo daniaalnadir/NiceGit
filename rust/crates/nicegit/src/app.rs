@@ -1292,7 +1292,7 @@ impl NiceGitApp {
                     scope: self.settings.history_scope,
                     hidden: hidden.clone(),
                     solo: solo.clone(),
-                    identity: self.active_profile().and_then(crate::settings::Profile::identity).map(|i| (i.name, i.email)),
+                    identity: self.active_profile().and_then(crate::settings::Profile::identity).map(|i| (i.name, i.email, i.signing_key)),
                 };
                 let preloaded =
                     if deliberate && filter == nicegit_core::HistoryFilter::default() { crate::preload::take(&key) } else { None };
@@ -3682,7 +3682,7 @@ impl eframe::App for NiceGitApp {
                 scope: self.settings.history_scope,
                 hidden: self.settings.hidden_branches_of(&repo.path),
                 solo: self.settings.solo_branch_of(&repo.path),
-                identity: self.active_profile().and_then(crate::settings::Profile::identity).map(|i| (i.name, i.email)),
+                identity: self.active_profile().and_then(crate::settings::Profile::identity).map(|i| (i.name, i.email, i.signing_key)),
             });
             crate::preload::save_hint(hint.as_ref());
         }

@@ -291,6 +291,9 @@ pub struct Profile {
     pub author_name: String,
     /// The email commits are made with; empty leaves the repository's own.
     pub author_email: String,
+    /// The key commits are signed with; set, it turns commit signing on in the profile's
+    /// repositories. None leaves each repository's own signing settings.
+    pub signing_key: Option<String>,
     /// The profile's tabs in order, saved when another profile is switched to.
     pub repositories: Vec<PathBuf>,
     /// The tab that was active when the profile was left.
@@ -300,9 +303,12 @@ pub struct Profile {
 impl Profile {
     /// The identity commits in the profile's repositories use, if it sets one.
     pub fn identity(&self) -> Option<nicegit_core::runner::ProfileIdentity> {
-        let (name, email) = (self.author_name.trim(), self.author_email.trim());
-        (!name.is_empty() || !email.is_empty())
-            .then(|| nicegit_core::runner::ProfileIdentity { name: name.to_string(), email: email.to_string() })
+        let identity = nicegit_core::runner::ProfileIdentity {
+            name: self.author_name.trim().to_string(),
+            email: self.author_email.trim().to_string(),
+            signing_key: self.signing_key.as_deref().map(str::trim).filter(|key| !key.is_empty()).map(str::to_string),
+        };
+        (!identity.config().is_empty()).then_some(identity)
     }
 }
 

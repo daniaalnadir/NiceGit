@@ -7,7 +7,8 @@
 - Profiles, such as Work and Personal: each has its own repository tabs and the name and email its
   commits are made with. Switch from the picker at the top of the Repositories column; your tabs
   are kept for each profile, and commits NiceGit makes in a profile's repositories use its
-  identity without changing the repositories' own settings.
+  identity without changing the repositories' own settings. That includes commits typed in the
+  built-in terminal, and a profile with a signing key signs its commits.
 - Right-click any text field for Cut, Copy, Paste and Select All. Paste with the mouse used to do
   nothing, and a right-click kept the selection only until the menu opened.
 - A greyed-out toolbar button says why when you point at it, such as "There are no changes to

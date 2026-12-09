@@ -1,5 +1,4 @@
 Another profile already has this name.	同じ名前のプロファイルがすでにあります。
-Commits made in this profile's repositories use this name and email.	このプロファイルのリポジトリでのコミットには、この名前とメールが使われます。
 Commits use each repository's own name and email	コミットには各リポジトリの名前とメールが使われます
 Create profile	プロファイルを作成
 Delete profile	プロファイルを削除
@@ -27,3 +26,6 @@ Use	使う
 Work	仕事
 {count} tab	{count} 個のタブ
 {count} tabs	{count} 個のタブ
+Commits made in this profile's repositories, including in the terminal, use this name and email. With a signing key, they are signed too.	このプロファイルのリポジトリでのコミット（ターミナルを含む）には、この名前とメールが使われます。署名鍵を設定すると署名もされます。
+Optional	任意
+The terminal was restarted so its commits use the profile's settings.	プロファイルの設定でコミットされるよう、ターミナルを再起動しました。

@@ -15,6 +15,39 @@ use crate::models::{GitError, Result};
 pub struct ProfileIdentity {
     pub name: String,
     pub email: String,
+    /// The key commits are signed with; set, it also turns commit signing on.
+    pub signing_key: Option<String>,
+}
+
+impl ProfileIdentity {
+    /// The Git settings the profile sets, as configuration keys and values. A part the profile
+    /// leaves empty is left out, so it stays the repository's own.
+    pub fn config(&self) -> Vec<(&'static str, String)> {
+        let mut pairs = Vec::new();
+        if !self.name.trim().is_empty() {
+            pairs.push(("user.name", self.name.trim().to_string()));
+        }
+        if !self.email.trim().is_empty() {
+            pairs.push(("user.email", self.email.trim().to_string()));
+        }
+        if let Some(key) = self.signing_key.as_deref().map(str::trim).filter(|key| !key.is_empty()) {
+            pairs.push(("user.signingkey", key.to_string()));
+            pairs.push(("commit.gpgsign", "true".to_string()));
+        }
+        pairs
+    }
+
+    /// Environment variables that give a shell the profile's settings: `GIT_CONFIG_COUNT` pairs
+    /// for every Git command started there, as NiceGit's own commands get.
+    pub fn shell_environment(&self) -> Vec<(String, String)> {
+        let pairs = self.config();
+        let mut variables = vec![("GIT_CONFIG_COUNT".to_string(), pairs.len().to_string())];
+        for (index, (key, value)) in pairs.into_iter().enumerate() {
+            variables.push((format!("GIT_CONFIG_KEY_{index}"), key.to_string()));
+            variables.push((format!("GIT_CONFIG_VALUE_{index}"), value));
+        }
+        variables
+    }
 }
 
 /// Repository folders and the profile identity commands in them use: each entry holds the
@@ -28,7 +61,7 @@ pub fn replace_profile_identities(previous: &[PathBuf], folders: Vec<(PathBuf, P
     let mut entries = PROFILE_IDENTITIES.write().unwrap_or_else(|poisoned| poisoned.into_inner());
     entries.retain(|(given, _, _)| !previous.contains(given));
     for (folder, identity) in folders {
-        if identity.name.trim().is_empty() && identity.email.trim().is_empty() {
+        if identity.config().is_empty() {
             continue;
         }
         // Folders are matched as given and as the file system resolves them, since commands can
@@ -302,16 +335,15 @@ fn configured_command(arguments: &[&str], directory: &Path, options: &RunOptions
     let mut index = passed.unwrap_or(0);
     // In a profile's repository, the profile's name and email author and commit.
     if let Some(identity) = profile_identity_for(directory) {
-        // A part the profile leaves empty stays the repository's own.
-        let parts = [
-            ("user.name", identity.name.as_str(), ["GIT_AUTHOR_NAME", "GIT_COMMITTER_NAME"]),
-            ("user.email", identity.email.as_str(), ["GIT_AUTHOR_EMAIL", "GIT_COMMITTER_EMAIL"]),
-        ];
-        for (key, value, variables) in parts {
-            if value.trim().is_empty() {
-                continue;
-            }
-            // Inherited variables would set the commit's author or committer over the profile.
+        // Inherited variables would set the commit's author or committer over the profile.
+        let removed: &[&str] = &["GIT_AUTHOR_NAME", "GIT_COMMITTER_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_EMAIL"];
+        let pairs = identity.config();
+        for (key, value) in pairs {
+            let variables = match key {
+                "user.name" => &removed[..2],
+                "user.email" => &removed[2..],
+                _ => &[][..],
+            };
             for variable in variables {
                 command.env_remove(variable);
             }
@@ -400,7 +432,7 @@ mod profile_tests {
         git(&["init", "-q"], &root);
         git(&["config", "user.name", "Own Name"], &root);
         git(&["config", "user.email", "own@example.com"], &root);
-        let identity = ProfileIdentity { name: "Work Name".into(), email: "work@example.com".into() };
+        let identity = ProfileIdentity { name: "Work Name".into(), email: "work@example.com".into(), signing_key: None };
         replace_profile_identities(&[], vec![(root.clone(), identity.clone())]);
 
         // Inside a subfolder too, and Git's own reads see it.
@@ -418,5 +450,36 @@ mod profile_tests {
         assert_eq!(profile_identity_for(&root), None);
         git(&["commit", "-q", "--allow-empty", "-m", "second"], &root);
         assert_eq!(git(&["log", "-1", "--format=%an <%ae>"], &root).trim(), "Own Name <own@example.com>");
+    }
+
+    #[test]
+    fn a_profile_signing_key_turns_signing_on_and_a_shell_gets_the_same_settings() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("repo");
+        std::fs::create_dir(&root).unwrap();
+        git(&["init", "-q"], &root);
+        git(&["config", "user.name", "Own Name"], &root);
+        git(&["config", "user.email", "own@example.com"], &root);
+        let identity = ProfileIdentity { name: "Work Name".into(), email: "work@example.com".into(), signing_key: Some("ABC123".into()) };
+        replace_profile_identities(&[], vec![(root.clone(), identity.clone())]);
+        assert_eq!(git(&["config", "user.signingkey"], &root).trim(), "ABC123");
+        assert_eq!(git(&["config", "commit.gpgsign"], &root).trim(), "true");
+        replace_profile_identities(std::slice::from_ref(&root), Vec::new());
+
+        // A shell with the profile's environment, as the built-in terminal starts, commits as the
+        // profile. Signing is left out here: the test has no key to sign with.
+        let unsigned = ProfileIdentity { signing_key: None, ..identity };
+        let status = Command::new(git_executable().unwrap())
+            .args(["commit", "-q", "--allow-empty", "-m", "from the shell"])
+            .current_dir(&root)
+            .envs(unsigned.shell_environment())
+            .env_remove("GIT_AUTHOR_NAME")
+            .env_remove("GIT_AUTHOR_EMAIL")
+            .env_remove("GIT_COMMITTER_NAME")
+            .env_remove("GIT_COMMITTER_EMAIL")
+            .status()
+            .unwrap();
+        assert!(status.success());
+        assert_eq!(git(&["log", "-1", "--format=%an <%ae>"], &root).trim(), "Work Name <work@example.com>");
     }
 }

@@ -24,6 +24,7 @@ pub struct ProfileForm {
     pub name: String,
     pub author_name: String,
     pub author_email: String,
+    pub signing_key: String,
     /// For a new profile, whether it starts with the tabs open now.
     pub start_with_tabs: bool,
     pub error: Option<String>,
@@ -78,6 +79,10 @@ impl NiceGitApp {
         replace_profile_identities(&previous, folders);
         self.profile_applied = Some(wanted);
         if identity_changed && !first {
+            // Shells started with the old settings end; the terminal starts new ones when shown.
+            if self.terminal.take().is_some() {
+                self.notify(tr("The terminal was restarted so its commits use the profile's settings."), false);
+            }
             for index in 0..self.repos.len() {
                 if self.repos[index].snapshot.is_some() {
                     self.start_identity_read(index);
@@ -160,6 +165,7 @@ impl NiceGitApp {
                     profile.name = name.clone();
                     profile.author_name = form.author_name.trim().to_string();
                     profile.author_email = form.author_email.trim().to_string();
+                    profile.signing_key = signing_key(&form.signing_key);
                 }
                 if self.settings.active_profile.as_deref() == Some(old.as_str()) {
                     self.settings.active_profile = Some(name.clone());
@@ -176,6 +182,7 @@ impl NiceGitApp {
                     name: name.clone(),
                     author_name: form.author_name.trim().to_string(),
                     author_email: form.author_email.trim().to_string(),
+                    signing_key: signing_key(&form.signing_key),
                     repositories,
                     active,
                 });
@@ -351,11 +358,19 @@ impl NiceGitApp {
                     let label = ui.label(tr("Email"));
                     changed |= ui.add(egui::TextEdit::singleline(&mut form.author_email).desired_width(260.0)).labelled_by(label.id).changed();
                     ui.end_row();
+                    let label = ui.label(tr("Signing key"));
+                    changed |= ui
+                        .add(egui::TextEdit::singleline(&mut form.signing_key).hint_text(tr("Optional")).desired_width(260.0))
+                        .labelled_by(label.id)
+                        .changed();
+                    ui.end_row();
                 });
                 if changed {
                     form.error = None;
                 }
-                ui.label(RichText::new(tr("Commits made in this profile's repositories use this name and email.")).small().color(c.muted));
+                ui.label(RichText::new(tr(
+                        "Commits made in this profile's repositories, including in the terminal, use this name and email. With a signing key, they are signed too.",
+                    )).small().color(c.muted));
                 if form.editing.is_none() {
                     ui.checkbox(&mut form.start_with_tabs, tr("Start with the tabs open now"));
                 }
@@ -387,6 +402,7 @@ impl NiceGitApp {
                 name: profile.name,
                 author_name: profile.author_name,
                 author_email: profile.author_email,
+                signing_key: profile.signing_key.unwrap_or_default(),
                 open: true,
                 ..ProfileForm::default()
             };
@@ -404,6 +420,11 @@ impl NiceGitApp {
             self.switch_profile(Some(name));
         }
     }
+}
+
+/// A signing key typed in the form, or None when it is blank.
+fn signing_key(text: &str) -> Option<String> {
+    Some(text.trim().to_string()).filter(|key| !key.is_empty())
 }
 
 fn repository_count_text(count: usize) -> String {

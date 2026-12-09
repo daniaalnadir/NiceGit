@@ -1,5 +1,4 @@
 Another profile already has this name.	Outro perfil já tem este nome.
-Commits made in this profile's repositories use this name and email.	Commits feitos nos repositórios deste perfil usam este nome e e-mail.
 Commits use each repository's own name and email	Commits usam o nome e e-mail de cada repositório
 Create profile	Criar perfil
 Delete profile	Excluir perfil
@@ -27,3 +26,6 @@ Use	Usar
 Work	Trabalho
 {count} tab	{count} aba
 {count} tabs	{count} abas
+Commits made in this profile's repositories, including in the terminal, use this name and email. With a signing key, they are signed too.	Commits feitos nos repositórios deste perfil, inclusive no terminal, usam este nome e e-mail. Com uma chave de assinatura, também são assinados.
+Optional	Opcional
+The terminal was restarted so its commits use the profile's settings.	O terminal foi reiniciado para que seus commits usem as configurações do perfil.
