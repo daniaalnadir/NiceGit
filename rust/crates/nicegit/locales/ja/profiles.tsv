@@ -1,0 +1,31 @@
+Another profile already has this name.	同じ名前のプロファイルがすでにあります。
+Commits use each repository's own name and email	コミットには各リポジトリの名前とメールが使われます
+Create profile	プロファイルを作成
+Delete profile	プロファイルを削除
+Deleted profile {profile}. Its repositories are unchanged.	プロファイル {profile} を削除しました。リポジトリは変更されていません。
+Deleting forgets this profile's tabs and identity. Your repositories and their files stay as they are.	削除すると、このプロファイルのタブと ID は忘れられます。リポジトリとそのファイルはそのままです。
+Each profile has its own open tabs and the name and email its commits are made with. Your repositories' own settings don't change.	プロファイルごとに、開いているタブと、コミットに使う名前とメールを持てます。リポジトリの設定は変更されません。
+Edit profile	プロファイルを編集
+Enter an email address with an @, or leave it empty.	@ を含むメールアドレスを入力するか、空のままにしてください。
+Give the profile a name, such as Work or Personal.	プロファイルに名前を付けてください（例: 仕事、個人）。
+In use	使用中
+Manage profiles…	プロファイルを管理…
+New profile	新しいプロファイル
+New profile…	新しいプロファイル…
+No profile	プロファイルなし
+No profiles yet.	プロファイルはまだありません。
+Profile name	プロファイル名
+Profile: its own tabs, and the name and email its commits use	プロファイル: 専用のタブと、コミットに使う名前とメール
+Profile: {profile}	プロファイル: {profile}
+Save profile	プロファイルを保存
+Saved profile {profile}.	プロファイル {profile} を保存しました。
+Start with the tabs open now	今開いているタブで始める
+Switched to {profile}.	{profile} に切り替えました。
+Switched to {profile}. {missing} did not open: {list}.	{profile} に切り替えました。{missing} は開けませんでした: {list}。
+Use	使う
+Work	仕事
+{count} tab	{count} 個のタブ
+{count} tabs	{count} 個のタブ
+Commits made in this profile's repositories, including in the terminal, use this name and email. With a signing key, they are signed too.	このプロファイルのリポジトリでのコミット（ターミナルを含む）には、この名前とメールが使われます。署名鍵を設定すると署名もされます。
+Optional	任意
+The terminal was restarted so its commits use the profile's settings.	プロファイルの設定でコミットされるよう、ターミナルを再起動しました。

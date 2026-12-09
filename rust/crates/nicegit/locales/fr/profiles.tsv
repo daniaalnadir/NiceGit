@@ -1,0 +1,31 @@
+Another profile already has this name.	Un autre profil porte déjà ce nom.
+Commits use each repository's own name and email	Les commits utilisent le nom et l'adresse de chaque dépôt
+Create profile	Créer le profil
+Delete profile	Supprimer le profil
+Deleted profile {profile}. Its repositories are unchanged.	Profil {profile} supprimé. Ses dépôts sont inchangés.
+Deleting forgets this profile's tabs and identity. Your repositories and their files stay as they are.	La suppression oublie les onglets et l'identité de ce profil. Vos dépôts et leurs fichiers restent tels quels.
+Each profile has its own open tabs and the name and email its commits are made with. Your repositories' own settings don't change.	Chaque profil a ses propres onglets ouverts, ainsi que le nom et l'adresse de ses commits. Les réglages de vos dépôts ne changent pas.
+Edit profile	Modifier le profil
+Enter an email address with an @, or leave it empty.	Saisissez une adresse e-mail avec un @, ou laissez le champ vide.
+Give the profile a name, such as Work or Personal.	Donnez un nom au profil, par exemple Travail ou Personnel.
+In use	Utilisé
+Manage profiles…	Gérer les profils…
+New profile	Nouveau profil
+New profile…	Nouveau profil…
+No profile	Aucun profil
+No profiles yet.	Aucun profil pour l'instant.
+Profile name	Nom du profil
+Profile: its own tabs, and the name and email its commits use	Profil : ses propres onglets, ainsi que le nom et l'adresse de ses commits
+Profile: {profile}	Profil : {profile}
+Save profile	Enregistrer le profil
+Saved profile {profile}.	Profil {profile} enregistré.
+Start with the tabs open now	Commencer avec les onglets ouverts
+Switched to {profile}.	Profil {profile} activé.
+Switched to {profile}. {missing} did not open: {list}.	Profil {profile} activé. {missing} ne se sont pas ouverts : {list}.
+Use	Utiliser
+Work	Travail
+{count} tab	{count} onglet
+{count} tabs	{count} onglets
+Commits made in this profile's repositories, including in the terminal, use this name and email. With a signing key, they are signed too.	Les commits faits dans les dépôts de ce profil, y compris dans le terminal, utilisent ce nom et cette adresse. Avec une clé de signature, ils sont aussi signés.
+Optional	Facultatif
+The terminal was restarted so its commits use the profile's settings.	Le terminal a été redémarré pour que ses commits utilisent les réglages du profil.

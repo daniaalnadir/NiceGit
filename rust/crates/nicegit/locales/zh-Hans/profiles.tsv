@@ -1,0 +1,31 @@
+Another profile already has this name.	已有同名的配置文件。
+Commits use each repository's own name and email	提交使用各仓库自己的姓名和邮箱
+Create profile	创建配置文件
+Delete profile	删除配置文件
+Deleted profile {profile}. Its repositories are unchanged.	已删除配置文件 {profile}。其仓库未改变。
+Deleting forgets this profile's tabs and identity. Your repositories and their files stay as they are.	删除会忘记此配置文件的标签页和身份。你的仓库及其文件保持不变。
+Each profile has its own open tabs and the name and email its commits are made with. Your repositories' own settings don't change.	每个配置文件都有自己打开的标签页，以及提交时使用的姓名和邮箱。你的仓库设置不会改变。
+Edit profile	编辑配置文件
+Enter an email address with an @, or leave it empty.	请输入带 @ 的邮箱地址，或留空。
+Give the profile a name, such as Work or Personal.	为配置文件命名，例如“工作”或“个人”。
+In use	使用中
+Manage profiles…	管理配置文件…
+New profile	新建配置文件
+New profile…	新建配置文件…
+No profile	无配置文件
+No profiles yet.	还没有配置文件。
+Profile name	配置文件名称
+Profile: its own tabs, and the name and email its commits use	配置文件：自己的标签页，以及提交使用的姓名和邮箱
+Profile: {profile}	配置文件：{profile}
+Save profile	保存配置文件
+Saved profile {profile}.	已保存配置文件 {profile}。
+Start with the tabs open now	从当前打开的标签页开始
+Switched to {profile}.	已切换到 {profile}。
+Switched to {profile}. {missing} did not open: {list}.	已切换到 {profile}。{missing} 未打开：{list}。
+Use	使用
+Work	工作
+{count} tab	{count} 个标签页
+{count} tabs	{count} 个标签页
+Commits made in this profile's repositories, including in the terminal, use this name and email. With a signing key, they are signed too.	在此配置文件的仓库中（包括终端里）所做的提交使用此姓名和邮箱。设置签名密钥后，提交也会被签名。
+Optional	可选
+The terminal was restarted so its commits use the profile's settings.	终端已重新启动，以便其提交使用配置文件的设置。

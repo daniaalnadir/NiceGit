@@ -31,6 +31,9 @@ pub struct Key {
     pub scope: HistoryScope,
     pub hidden: Vec<String>,
     pub solo: Option<String>,
+    /// The active profile's commit name, email and signing key, if it sets any.
+    #[serde(default)]
+    pub identity: Option<(String, String, Option<String>)>,
 }
 
 struct Pending {
@@ -62,6 +65,11 @@ pub fn start(command_line: Option<&Path>) {
     }
     if !key.path.join(".git").exists() && !key.path.join("HEAD").exists() {
         return;
+    }
+    // The profile in use when NiceGit closed applies to this read too, as it will to the app's.
+    if let Some((name, email, signing_key)) = key.identity.clone() {
+        let identity = nicegit_core::runner::ProfileIdentity { name, email, signing_key };
+        nicegit_core::runner::replace_profile_identities(&[], vec![(key.path.clone(), identity)]);
     }
     let (sender, result) = channel();
     let job = key.clone();

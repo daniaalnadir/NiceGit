@@ -975,3 +975,35 @@ fn force_push_and_reset_screenshot() {
     settle(&mut harness);
     save(&mut harness, &folder, "graph-label-reset-hard-light");
 }
+
+#[test]
+#[ignore = "renders screenshots; set NICEGIT_SCREENSHOTS"]
+fn profiles_screenshot() {
+    let Some(folder) = std::env::var_os("NICEGIT_SCREENSHOTS").map(PathBuf::from) else {
+        eprintln!("Set NICEGIT_SCREENSHOTS to a folder to render screenshots.");
+        return;
+    };
+    std::fs::create_dir_all(&folder).unwrap();
+    let repo = repository();
+    let mut harness = open_rendering_at(repo.path(), Appearance::Dark, egui::vec2(1440.0, 900.0));
+    loaded(&mut harness);
+    harness.get_by_label("Profile: No profile").click();
+    settle(&mut harness);
+    harness.get_by_label_contains("New profile…").click();
+    settle(&mut harness);
+    type_into(&mut harness, "Profile name", "Work");
+    let form = &mut harness.state_mut().profile_form;
+    form.author_name = "Ada Lovelace".into();
+    form.author_email = "ada@work.example".into();
+    settle(&mut harness);
+    save(&mut harness, &folder, "profiles-new-dark");
+    harness.get_by_label("Create profile").click();
+    settle(&mut harness);
+    wait(&mut harness, "the profile's identity", |h| h.query_all_by_label_contains("Committing as Ada Lovelace").next().is_some());
+    harness.get_by_label("Profile: Work").click();
+    settle(&mut harness);
+    save(&mut harness, &folder, "profiles-picker-dark");
+    harness.get_by_label_contains("Manage profiles…").click();
+    settle(&mut harness);
+    save(&mut harness, &folder, "profiles-manage-dark");
+}

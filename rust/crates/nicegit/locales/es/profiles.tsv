@@ -1,0 +1,31 @@
+Another profile already has this name.	Otro perfil ya tiene este nombre.
+Commits use each repository's own name and email	Los commits usan el nombre y correo de cada repositorio
+Create profile	Crear perfil
+Delete profile	Eliminar perfil
+Deleted profile {profile}. Its repositories are unchanged.	Perfil {profile} eliminado. Sus repositorios no cambian.
+Deleting forgets this profile's tabs and identity. Your repositories and their files stay as they are.	Eliminarlo olvida las pestañas y la identidad de este perfil. Tus repositorios y sus archivos se quedan como están.
+Each profile has its own open tabs and the name and email its commits are made with. Your repositories' own settings don't change.	Cada perfil tiene sus propias pestañas abiertas y el nombre y correo de sus commits. La configuración de tus repositorios no cambia.
+Edit profile	Editar perfil
+Enter an email address with an @, or leave it empty.	Escribe un correo con @, o déjalo vacío.
+Give the profile a name, such as Work or Personal.	Ponle un nombre al perfil, como Trabajo o Personal.
+In use	En uso
+Manage profiles…	Gestionar perfiles…
+New profile	Nuevo perfil
+New profile…	Nuevo perfil…
+No profile	Sin perfil
+No profiles yet.	Todavía no hay perfiles.
+Profile name	Nombre del perfil
+Profile: its own tabs, and the name and email its commits use	Perfil: sus propias pestañas y el nombre y correo de sus commits
+Profile: {profile}	Perfil: {profile}
+Save profile	Guardar perfil
+Saved profile {profile}.	Perfil {profile} guardado.
+Start with the tabs open now	Empezar con las pestañas abiertas ahora
+Switched to {profile}.	Cambiado a {profile}.
+Switched to {profile}. {missing} did not open: {list}.	Cambiado a {profile}. {missing} no se abrieron: {list}.
+Use	Usar
+Work	Trabajo
+{count} tab	{count} pestaña
+{count} tabs	{count} pestañas
+Commits made in this profile's repositories, including in the terminal, use this name and email. With a signing key, they are signed too.	Los commits hechos en los repositorios de este perfil, también en el terminal, usan este nombre y correo. Con una clave de firma, también se firman.
+Optional	Opcional
+The terminal was restarted so its commits use the profile's settings.	El terminal se reinició para que sus commits usen la configuración del perfil.

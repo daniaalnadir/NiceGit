@@ -280,6 +280,38 @@ pub struct Workspace {
     pub repositories: Vec<PathBuf>,
 }
 
+/// A profile: its own repository tabs and the name and email its commits are made with, such as
+/// Work and Personal. Commits NiceGit makes in a profile's repositories use the profile's identity,
+/// passed to Git as command-line configuration, so the repositories' own settings never change.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Profile {
+    pub name: String,
+    /// The name commits are made with; empty leaves the repository's own.
+    pub author_name: String,
+    /// The email commits are made with; empty leaves the repository's own.
+    pub author_email: String,
+    /// The key commits are signed with; set, it turns commit signing on in the profile's
+    /// repositories. None leaves each repository's own signing settings.
+    pub signing_key: Option<String>,
+    /// The profile's tabs in order, saved when another profile is switched to.
+    pub repositories: Vec<PathBuf>,
+    /// The tab that was active when the profile was left.
+    pub active: usize,
+}
+
+impl Profile {
+    /// The identity commits in the profile's repositories use, if it sets one.
+    pub fn identity(&self) -> Option<nicegit_core::runner::ProfileIdentity> {
+        let identity = nicegit_core::runner::ProfileIdentity {
+            name: self.author_name.trim().to_string(),
+            email: self.author_email.trim().to_string(),
+            signing_key: self.signing_key.as_deref().map(str::trim).filter(|key| !key.is_empty()).map(str::to_string),
+        };
+        (!identity.config().is_empty()).then_some(identity)
+    }
+}
+
 /// The language the interface is shown in. `System` follows the operating system's language.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub enum Language {
@@ -472,6 +504,15 @@ pub struct Settings {
     /// Saved workspaces, in the order they were saved.
     #[serde(default)]
     pub workspaces: Vec<Workspace>,
+    /// Profiles, in the order they were made.
+    #[serde(default)]
+    pub profiles: Vec<Profile>,
+    /// The profile in use, by name; None uses no profile.
+    #[serde(default)]
+    pub active_profile: Option<String>,
+    /// The tabs open with no profile in use, kept while a profile is.
+    #[serde(default)]
+    pub tabs_without_profile: Vec<PathBuf>,
     /// Whether NiceGit asks GitHub once a day for the newest version number.
     #[serde(default = "default_true")]
     pub check_for_updates: bool,
@@ -583,6 +624,9 @@ impl Default for Settings {
             hidden_branches: BTreeMap::new(),
             solo_branch: BTreeMap::new(),
             workspaces: Vec::new(),
+            profiles: Vec::new(),
+            active_profile: None,
+            tabs_without_profile: Vec::new(),
             check_for_updates: true,
             notify_when_finished: true,
             issue_links: Vec::new(),

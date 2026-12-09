@@ -1,0 +1,31 @@
+Another profile already has this name.	Outro perfil já tem este nome.
+Commits use each repository's own name and email	Commits usam o nome e e-mail de cada repositório
+Create profile	Criar perfil
+Delete profile	Excluir perfil
+Deleted profile {profile}. Its repositories are unchanged.	Perfil {profile} excluído. Os repositórios não mudaram.
+Deleting forgets this profile's tabs and identity. Your repositories and their files stay as they are.	Excluir esquece as abas e a identidade deste perfil. Seus repositórios e arquivos ficam como estão.
+Each profile has its own open tabs and the name and email its commits are made with. Your repositories' own settings don't change.	Cada perfil tem suas próprias abas abertas e o nome e e-mail dos seus commits. As configurações dos seus repositórios não mudam.
+Edit profile	Editar perfil
+Enter an email address with an @, or leave it empty.	Digite um e-mail com @, ou deixe vazio.
+Give the profile a name, such as Work or Personal.	Dê um nome ao perfil, como Trabalho ou Pessoal.
+In use	Em uso
+Manage profiles…	Gerenciar perfis…
+New profile	Novo perfil
+New profile…	Novo perfil…
+No profile	Sem perfil
+No profiles yet.	Nenhum perfil ainda.
+Profile name	Nome do perfil
+Profile: its own tabs, and the name and email its commits use	Perfil: suas próprias abas e o nome e e-mail dos seus commits
+Profile: {profile}	Perfil: {profile}
+Save profile	Salvar perfil
+Saved profile {profile}.	Perfil {profile} salvo.
+Start with the tabs open now	Começar com as abas abertas agora
+Switched to {profile}.	Mudou para {profile}.
+Switched to {profile}. {missing} did not open: {list}.	Mudou para {profile}. {missing} não abriram: {list}.
+Use	Usar
+Work	Trabalho
+{count} tab	{count} aba
+{count} tabs	{count} abas
+Commits made in this profile's repositories, including in the terminal, use this name and email. With a signing key, they are signed too.	Commits feitos nos repositórios deste perfil, inclusive no terminal, usam este nome e e-mail. Com uma chave de assinatura, também são assinados.
+Optional	Opcional
+The terminal was restarted so its commits use the profile's settings.	O terminal foi reiniciado para que seus commits usem as configurações do perfil.

@@ -806,7 +806,11 @@ fn paint(ui: &egui::Ui, rect: Rect, metrics: &Metrics, palette: &Palette, focuse
 
 /// Starts a shell on a new pseudo-terminal, trying each candidate in turn.
 fn spawn_pty(cwd: &Path, size: WindowSize) -> io::Result<tty::Pty> {
-    let env = HashMap::from([("TERM".to_string(), "xterm-256color".to_string()), ("COLORTERM".to_string(), "truecolor".to_string())]);
+    let mut env = HashMap::from([("TERM".to_string(), "xterm-256color".to_string()), ("COLORTERM".to_string(), "truecolor".to_string())]);
+    // In a profile's repository, Git commands typed here use the profile's settings too.
+    if let Some(identity) = nicegit_core::runner::profile_identity_for(cwd) {
+        env.extend(identity.shell_environment());
+    }
     let mut error = None;
     for (program, args) in shell_candidates() {
         // `..Default::default()` is only needed on Windows, where `Options` has `escape_args`.

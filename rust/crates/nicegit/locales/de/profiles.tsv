@@ -1,0 +1,31 @@
+Another profile already has this name.	Ein anderes Profil hat bereits diesen Namen.
+Commits use each repository's own name and email	Commits verwenden Namen und E-Mail des jeweiligen Repositorys
+Create profile	Profil erstellen
+Delete profile	Profil löschen
+Deleted profile {profile}. Its repositories are unchanged.	Profil {profile} gelöscht. Seine Repositorys bleiben unverändert.
+Deleting forgets this profile's tabs and identity. Your repositories and their files stay as they are.	Beim Löschen werden die Tabs und die Identität dieses Profils vergessen. Deine Repositorys und ihre Dateien bleiben unverändert.
+Each profile has its own open tabs and the name and email its commits are made with. Your repositories' own settings don't change.	Jedes Profil hat eigene offene Tabs sowie den Namen und die E-Mail für seine Commits. Die Einstellungen deiner Repositorys ändern sich nicht.
+Edit profile	Profil bearbeiten
+Enter an email address with an @, or leave it empty.	Gib eine E-Mail-Adresse mit @ ein oder lass das Feld leer.
+Give the profile a name, such as Work or Personal.	Gib dem Profil einen Namen, zum Beispiel Arbeit oder Privat.
+In use	Aktiv
+Manage profiles…	Profile verwalten…
+New profile	Neues Profil
+New profile…	Neues Profil…
+No profile	Kein Profil
+No profiles yet.	Noch keine Profile.
+Profile name	Profilname
+Profile: its own tabs, and the name and email its commits use	Profil: eigene Tabs sowie Name und E-Mail für Commits
+Profile: {profile}	Profil: {profile}
+Save profile	Profil speichern
+Saved profile {profile}.	Profil {profile} gespeichert.
+Start with the tabs open now	Mit den jetzt offenen Tabs beginnen
+Switched to {profile}.	Zu {profile} gewechselt.
+Switched to {profile}. {missing} did not open: {list}.	Zu {profile} gewechselt. {missing} wurden nicht geöffnet: {list}.
+Use	Verwenden
+Work	Arbeit
+{count} tab	{count} Tab
+{count} tabs	{count} Tabs
+Commits made in this profile's repositories, including in the terminal, use this name and email. With a signing key, they are signed too.	Commits in den Repositorys dieses Profils, auch im Terminal, verwenden diesen Namen und diese E-Mail. Mit einem Signaturschlüssel werden sie auch signiert.
+Optional	Optional
+The terminal was restarted so its commits use the profile's settings.	Das Terminal wurde neu gestartet, damit seine Commits die Einstellungen des Profils verwenden.
