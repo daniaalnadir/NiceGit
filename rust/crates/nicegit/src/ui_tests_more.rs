@@ -482,7 +482,8 @@ fn publish_with_no_remote_opens_repository_settings_to_add_one() {
     let repo = repository();
     let mut harness = open(repo.path());
     loaded(&mut harness);
-    harness.get_by_role_and_label(Role::Button, "Publish").click();
+    // Publish may be in the More menu where the toolbar is narrow.
+    toolbar_button(&mut harness, "Publish");
     wait(&mut harness, "repository settings", |h| h.state().tools.iter().any(|t| t.title() == "Repository Settings"));
     assert!(shows(&harness, "Add a remote to publish to"), "a notice says what to do there");
 }
