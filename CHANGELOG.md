@@ -13,7 +13,6 @@
   destination empty, and OK waits for a destination rather than closing the dialog with an error.
 - The name and email page no longer jumps as you type, and its error clears once you start
   fixing it.
-
 - Chinese, Japanese, Korean, Arabic, Hebrew, Thai and other scripts in commit messages and file
   names draw with a system font instead of empty boxes, whatever language NiceGit is set to.
 - Force pushing warns that it is a dangerous operation and asks you to tick that you understand
