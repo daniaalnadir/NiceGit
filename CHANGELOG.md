@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.10.0 - Profiles and a friendlier first run
 
 - The commit button says "Resolve 2 conflicts to commit" while conflicts stop it, and the branch
   menu's greyed-out Check out, Pull, Push and Force push say why when you point at them.
