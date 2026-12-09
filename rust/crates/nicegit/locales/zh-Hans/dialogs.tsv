@@ -118,7 +118,6 @@ One folder per line, relative to the repository.	每行一个文件夹，相对�
 Only the latest N commits	仅最近 N 个提交
 Only the message changes; staged and unstaged edits are left out. The commit gets a new ID.	只更改消息；已暂存和未暂存的编辑不受影响。提交会获得新的 ID。
 Only these folders	仅这些文件夹
-Open another repository	打开其他仓库
 Open recent repository {name}	打开最近的仓库 {name}
 Open tabs	已打开的标签页
 Options	选项

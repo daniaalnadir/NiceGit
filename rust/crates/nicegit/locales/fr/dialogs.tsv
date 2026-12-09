@@ -118,7 +118,6 @@ One folder per line, relative to the repository.	Un dossier par ligne, relatif a
 Only the latest N commits	Seulement les N derniers commits
 Only the message changes; staged and unstaged edits are left out. The commit gets a new ID.	Seul le message change ; les modifications indexées et non indexées sont exclues. Le commit reçoit un nouvel identifiant.
 Only these folders	Seulement ces dossiers
-Open another repository	Ouvrir un autre dépôt
 Open recent repository {name}	Ouvrir le dépôt récent {name}
 Open tabs	Onglets ouverts
 Options	Options

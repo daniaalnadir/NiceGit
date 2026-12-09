@@ -608,6 +608,13 @@ impl NiceGitApp {
     pub fn repository_menu(&mut self, ui: &mut Ui) {
         ui.set_min_width(240.0);
         let has_repo = self.snapshot().is_some();
+        self.add_repository_items(ui);
+        self.recent_and_repository_items(ui, has_repo);
+    }
+
+    /// The ways to add a repository: open, find, clone or create one. Shared by the repository
+    /// picker and the + beside the open tabs.
+    pub fn add_repository_items(&mut self, ui: &mut Ui) {
         if ui.button(format!("{}  {}", icon::FOLDER_OPEN, tr("Open repository…"))).clicked() {
             ui.close();
             self.choose_folder();
@@ -625,7 +632,11 @@ impl NiceGitApp {
             ui.close();
             self.create_repository();
         }
-        // Recent repositories, reachable here even while the repositories column is hidden.
+    }
+
+    /// Recent repositories, reachable here even while the repositories column is hidden, then the
+    /// open repository's identity, settings and tools.
+    fn recent_and_repository_items(&mut self, ui: &mut Ui, has_repo: bool) {
         let tabs: Vec<_> = self.repos.iter().map(|repo| repo.path.clone()).collect();
         let recent: Vec<_> = self.settings.recent.iter().filter(|path| !tabs.contains(path) && path.is_dir()).take(12).cloned().collect();
         ui.add_enabled_ui(!recent.is_empty(), |ui| {

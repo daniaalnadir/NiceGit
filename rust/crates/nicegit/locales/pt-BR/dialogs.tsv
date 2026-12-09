@@ -118,7 +118,6 @@ One folder per line, relative to the repository.	Uma pasta por linha, relativa a
 Only the latest N commits	Somente os últimos N commits
 Only the message changes; staged and unstaged edits are left out. The commit gets a new ID.	Só a mensagem muda; as edições preparadas e não preparadas ficam de fora. O commit recebe um novo ID.
 Only these folders	Somente estas pastas
-Open another repository	Abrir outro repositório
 Open recent repository {name}	Abrir o repositório recente {name}
 Open tabs	Abas abertas
 Options	Opções

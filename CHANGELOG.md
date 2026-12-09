@@ -7,6 +7,8 @@
 - A greyed-out toolbar button says why when you point at it, such as "There are no changes to
   stash" or "Finish or abort the merge first". Publish in a repository with no remote opens
   Repository Settings to add one, instead of doing nothing.
+- The + beside Open tabs offers to open, clone or create a repository; it used to go straight to
+  a folder picker, so cloning was hard to find.
 - The name and email page no longer jumps as you type, and its error clears once you start
   fixing it.
 

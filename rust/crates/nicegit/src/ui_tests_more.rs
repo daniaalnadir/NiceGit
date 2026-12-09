@@ -3740,3 +3740,15 @@ fn an_error_notice_expands_to_show_its_whole_message_and_git_output() {
     settle(&mut harness);
     assert!(!shows(&harness, "Error details"), "the details panel closes");
 }
+
+#[test]
+fn the_plus_beside_open_tabs_offers_to_open_clone_or_create_a_repository() {
+    let repo = repository();
+    let mut harness = open(repo.path());
+    loaded(&mut harness);
+    harness.get_by_label("Open, clone or create a repository").click();
+    wait(&mut harness, "the menu", |h| shows(h, "Clone repository…"));
+    assert!(shows(&harness, "Open repository…") && shows(&harness, "New repository…"));
+    harness.get_by_label_contains("Clone repository…").click();
+    wait(&mut harness, "the clone dialog", |h| h.state().dialog.is_some());
+}
