@@ -14,7 +14,10 @@ publish = false
 nicegit-core = { path = "../nicegit-core" }
 # "clipboard" connects copy and paste to the system clipboard; without it Command-V pastes
 # nothing and copied text never leaves NiceGit. "links" opens web links egui asks to open.
-eframe = { version = "0.37", default-features = false, features = ["accesskit", "clipboard", "default_fonts", "glow", "links", "persistence", "wayland", "x11"] }
+# "system_fonts" finds a system font for characters the bundled fonts lack (Chinese, Japanese,
+# Korean, Arabic, Hebrew, Thai, emoji in commit messages and file names), loaded only when one
+# is first shown; without it they draw as empty boxes.
+eframe = { version = "0.37", default-features = false, features = ["accesskit", "clipboard", "default_fonts", "glow", "links", "persistence", "system_fonts", "wayland", "x11"] }
 egui = "0.37"
 rfd = "0.18"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "bmp", "webp", "tiff", "ico"] }
