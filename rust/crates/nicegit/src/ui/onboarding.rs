@@ -696,16 +696,24 @@ fn identity_page(
             ))
             .size(15.0),
         );
-        if name.trim().is_empty() && email.trim().is_empty() {
+        // Whether Git knew the person when the page opened, kept so the fields don't jump up
+        // as soon as one is typed in.
+        let unknown_id = ui.scope_id().with("identity-unknown");
+        let unknown = ui.data_mut(|data| *data.get_temp_mut_or(unknown_id, name.trim().is_empty() && email.trim().is_empty()));
+        if unknown {
             ui.add_space(4.0);
             ui.label(RichText::new(tr("Git doesn't know who you are yet.")).color(c.muted));
         }
         ui.add_space(16.0);
         let name_label = ui.label(tr("Name"));
-        ui.add(egui::TextEdit::singleline(name).desired_width(360.0)).labelled_by(name_label.id);
+        let name_edit = ui.add(egui::TextEdit::singleline(name).desired_width(360.0)).labelled_by(name_label.id);
         ui.add_space(8.0);
         let email_label = ui.label(tr("Email"));
         let email_edit = ui.add(egui::TextEdit::singleline(email).desired_width(360.0)).labelled_by(email_label.id);
+        // A problem shown for the last attempt goes once the person starts fixing it.
+        if name_edit.changed() || email_edit.changed() {
+            *error = None;
+        }
         if let Some(message) = error.as_deref() {
             ui.add_space(6.0);
             ui.label(RichText::new(message).color(c.danger));

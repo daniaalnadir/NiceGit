@@ -1,0 +1,10 @@
+Add a remote to fetch from	フェッチ元のリモートを追加してください
+Add a remote to publish to, such as an empty repository you created on GitHub.	公開先のリモートを追加してください（GitHub で作成した空のリポジトリなど）。
+Add a remote, such as an empty repository on GitHub, to publish this branch to	このブランチを公開するには、GitHub の空のリポジトリなどのリモートを追加してください
+Check out a branch to push it	プッシュするにはブランチをチェックアウトしてください
+Finish or abort the {operation} first	先に {operation} を完了するか中止してください
+Make a first commit before creating a branch	ブランチを作成する前に最初のコミットをしてください
+Nothing to undo yet	取り消せる操作はまだありません
+There are no changes to stash	スタッシュする変更はありません
+There are no stashes to apply	適用できるスタッシュはありません
+This branch has no upstream to pull from. Publish it first.	このブランチにはプル元のアップストリームがありません。先に公開してください。

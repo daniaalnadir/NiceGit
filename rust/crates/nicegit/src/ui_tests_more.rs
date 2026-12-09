@@ -471,9 +471,20 @@ fn toolbar_buttons_keep_their_labels_and_overflow_into_more() {
     let mut harness = open(repo.path());
     loaded(&mut harness);
     assert!(harness.query_by_label("More").is_some(), "the buttons that do not fit are in the More menu");
+    // With no remote, Fetch is disabled, and its tooltip says why rather than what it does.
     harness.get_by_label("Fetch").hover();
-    wait(&mut harness, "the tooltip", |h| shows(h, "Download from all remotes"));
-    assert!(!shows(&harness, "Fetch: Download from all remotes"), "the label shows on the button, not in the tooltip");
+    wait(&mut harness, "the tooltip", |h| shows(h, "Add a remote to fetch from"));
+    assert!(!shows(&harness, "Fetch: Add a remote"), "the label shows on the button, not in the tooltip");
+}
+
+#[test]
+fn publish_with_no_remote_opens_repository_settings_to_add_one() {
+    let repo = repository();
+    let mut harness = open(repo.path());
+    loaded(&mut harness);
+    harness.get_by_role_and_label(Role::Button, "Publish").click();
+    wait(&mut harness, "repository settings", |h| h.state().tools.iter().any(|t| t.title() == "Repository Settings"));
+    assert!(shows(&harness, "Add a remote to publish to"), "a notice says what to do there");
 }
 
 /// Chooses what the toolbar's Fetch and Pull button does, from the menu beside it.

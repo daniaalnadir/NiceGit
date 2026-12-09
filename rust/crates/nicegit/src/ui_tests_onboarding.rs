@@ -123,6 +123,23 @@ fn an_email_without_an_at_sign_is_refused_and_nothing_is_saved() {
 
     assert!(matches!(harness.state().onboarding, Some(Onboarding::Identity { .. })), "the page stays open");
     assert_eq!(config_value(&identity, "user.email"), "", "nothing is saved");
+
+    // Editing a field clears the problem shown for the last attempt.
+    type_into_field(&mut harness, "Email", "ada@example.com");
+    wait(&mut harness, "the error to clear", |h| !has_label(h, "Enter your name and an email address."));
+}
+
+#[test]
+fn the_identity_fields_stay_put_while_typing() {
+    let (_dir, identity) = settings_file("");
+    let mut harness = onboarding_app(egui::vec2(1440.0, 900.0), &identity, None);
+    harness.get_by_label("Skip for now").click();
+    wait(&mut harness, "the identity page", |h| has_label(h, "Confirm your Git details"));
+    let email_top = |h: &Harness<'static, NiceGitApp>| h.get_by_role_and_label(egui::accesskit::Role::TextInput, "Email").rect().top();
+    let before = email_top(&harness);
+    type_into_field(&mut harness, "Name", "Ada Lovelace");
+    assert!(has_label(&harness, "Git doesn't know who you are yet."), "the note stays while typing");
+    assert_eq!(email_top(&harness), before, "the Email field does not move as the name is typed");
 }
 
 #[test]

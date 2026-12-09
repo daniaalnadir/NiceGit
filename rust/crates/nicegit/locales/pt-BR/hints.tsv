@@ -1,0 +1,10 @@
+Add a remote to fetch from	Adicione um remoto do qual buscar
+Add a remote to publish to, such as an empty repository you created on GitHub.	Adicione um remoto para publicar, como um repositório vazio que você criou no GitHub.
+Add a remote, such as an empty repository on GitHub, to publish this branch to	Adicione um remoto, como um repositório vazio no GitHub, para publicar este branch
+Check out a branch to push it	Faça checkout de um branch para enviá-lo
+Finish or abort the {operation} first	Conclua ou aborte o {operation} primeiro
+Make a first commit before creating a branch	Faça um primeiro commit antes de criar um branch
+Nothing to undo yet	Nada para desfazer ainda
+There are no changes to stash	Não há alterações para guardar no stash
+There are no stashes to apply	Não há stashes para aplicar
+This branch has no upstream to pull from. Publish it first.	Este branch não tem upstream do qual puxar. Publique-o primeiro.

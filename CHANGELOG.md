@@ -4,6 +4,12 @@
 
 - Right-click any text field for Cut, Copy, Paste and Select All. Paste with the mouse used to do
   nothing, and a right-click kept the selection only until the menu opened.
+- A greyed-out toolbar button says why when you point at it, such as "There are no changes to
+  stash" or "Finish or abort the merge first". Publish in a repository with no remote opens
+  Repository Settings to add one, instead of doing nothing.
+- The name and email page no longer jumps as you type, and its error clears once you start
+  fixing it.
+
 - Chinese, Japanese, Korean, Arabic, Hebrew, Thai and other scripts in commit messages and file
   names draw with a system font instead of empty boxes, whatever language NiceGit is set to.
 - Force pushing warns that it is a dangerous operation and asks you to tick that you understand
