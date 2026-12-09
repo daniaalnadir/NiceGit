@@ -9,3 +9,7 @@ There are no changes to stash	Não há alterações para guardar no stash
 There are no stashes to apply	Não há stashes para aplicar
 This branch has no upstream to pull from. Publish it first.	Este branch não tem upstream do qual puxar. Publique-o primeiro.
 Open, clone or create a repository	Abrir, clonar ou criar um repositório
+Resolve {count} conflict to commit	Resolva {count} conflito para fazer commit
+Resolve {count} conflicts to commit	Resolva {count} conflitos para fazer commit
+Add a remote to push to	Adicione um remoto para enviar
+This branch has no upstream to replace. Publish it first.	Este branch não tem upstream para substituir. Publique-o primeiro.

@@ -9,3 +9,7 @@ There are no changes to stash	No hay cambios que guardar en un stash
 There are no stashes to apply	No hay stashes que aplicar
 This branch has no upstream to pull from. Publish it first.	Esta rama no tiene una rama remota de la que traer cambios. Publícala primero.
 Open, clone or create a repository	Abrir, clonar o crear un repositorio
+Resolve {count} conflict to commit	Resuelve {count} conflicto para hacer commit
+Resolve {count} conflicts to commit	Resuelve {count} conflictos para hacer commit
+Add a remote to push to	Añade un remoto al que enviar
+This branch has no upstream to replace. Publish it first.	Esta rama no tiene una rama remota que reemplazar. Publícala primero.

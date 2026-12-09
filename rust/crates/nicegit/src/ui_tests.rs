@@ -446,6 +446,8 @@ fn resolve_a_merge_conflict_in_the_editor() {
     harness.get_by_label("Merge").click();
     idle(&mut harness);
     assert_eq!(harness.state().snapshot().and_then(|s| s.operation), Some(nicegit_core::Operation::Merge));
+    // The disabled commit button says what stands in the way.
+    assert!(harness.query_by_label_contains("Resolve 1 conflict to commit").is_some(), "the commit button names the conflict");
 
     // Open the conflict editor from the banner and keep the current version.
     harness.get_by_label_contains("  notes.txt").click();

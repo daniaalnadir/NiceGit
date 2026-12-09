@@ -3753,3 +3753,17 @@ fn the_plus_beside_open_tabs_offers_to_open_clone_or_create_a_repository() {
     harness.get_by_label_contains("Clone repository…").click();
     wait(&mut harness, "the clone dialog", |h| h.state().dialog.is_some());
 }
+
+#[test]
+fn greyed_out_branch_menu_items_say_why() {
+    // With no remote, the current branch's Push and Pull are disabled and say what to do.
+    let repo = repository();
+    let mut harness = open(repo.path());
+    loaded(&mut harness);
+    harness.get_all_by_label("main").next().expect("the main branch row").click_secondary();
+    settle(&mut harness);
+    harness.get_by_label_contains("  Push").hover();
+    wait(&mut harness, "the reason Push is disabled", |h| shows(h, "Add a remote to push to"));
+    harness.get_by_label_contains("  Pull").hover();
+    wait(&mut harness, "the reason Pull is disabled", |h| shows(h, "has no upstream to pull from"));
+}
