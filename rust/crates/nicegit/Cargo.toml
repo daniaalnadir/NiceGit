@@ -55,7 +55,7 @@ libc = "0.2"
 winresource = "0.1"
 
 [dev-dependencies]
-egui_kittest = { version = "0.37", features = ["eframe", "wgpu"] }
+egui_kittest = { version = "0.38", features = ["eframe", "wgpu"] }
 tempfile = "3"
 
 [package.metadata.deb]
