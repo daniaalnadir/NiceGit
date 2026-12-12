@@ -651,6 +651,32 @@ const ANIMATION_TIME: f32 = 1.0 / 12.0;
 
 /// Switches the interface's animations off, or back on, for every theme. Only the animation time
 /// changes, so the colours and the rest of the style stay as they are.
+/// Draws a ring around the focused control while focus moves by keyboard (Tab), so keyboard
+/// users can see where they are; egui otherwise shows focus only as a slight change of fill.
+/// A pointer press hides it again, so clicking never leaves a ring behind.
+pub fn keyboard_focus_ring(ctx: &egui::Context) {
+    let id = egui::Id::unique("keyboard focus");
+    let mut keyboard = ctx.data(|data| data.get_temp::<bool>(id)).unwrap_or(false);
+    ctx.input(|input| {
+        for event in &input.events {
+            match event {
+                egui::Event::Key { key: egui::Key::Tab, pressed: true, .. } => keyboard = true,
+                egui::Event::PointerButton { pressed: true, .. } => keyboard = false,
+                _ => {}
+            }
+        }
+    });
+    ctx.data_mut(|data| data.insert_temp(id, keyboard));
+    if !keyboard {
+        return;
+    }
+    let Some(response) = ctx.memory(|memory| memory.focused()).and_then(|focused| ctx.read_response(focused)) else {
+        return;
+    };
+    let accent = colors(ctx.global_style().visuals.dark_mode).accent;
+    ctx.layer_painter(response.layer_id).rect_stroke(response.rect.expand(1.0), 5.0, Stroke::new(2.0, accent), egui::StrokeKind::Outside);
+}
+
 pub fn set_reduce_motion(ctx: &egui::Context, reduce: bool) {
     let time = if reduce { 0.0 } else { ANIMATION_TIME };
     ctx.all_styles_mut(|style| style.animation_time = time);

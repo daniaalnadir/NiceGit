@@ -91,6 +91,48 @@ impl NiceGitApp {
         }
     }
 
+    /// Records the open tabs in the profile in use, or in the tabs kept for no profile, so each
+    /// profile reopens its own tabs whichever one the app was closed in.
+    pub fn keep_tabs_in_profile(&mut self) {
+        let open: Vec<PathBuf> = self.repos.iter().map(|repo| repo.path.clone()).collect();
+        let active = self.active;
+        match self.settings.active_profile.clone() {
+            Some(current) => {
+                if let Some(profile) = self.settings.profiles.iter_mut().find(|profile| profile.name == current) {
+                    profile.repositories = open;
+                    profile.active = active;
+                }
+            }
+            None => self.settings.tabs_without_profile = open,
+        }
+    }
+
+    /// Makes the name and email given on the first run the Default profile, which is put in use with
+    /// the tabs open now. A Default profile from an earlier run takes the new name and email.
+    pub fn make_default_profile(&mut self, author_name: &str, author_email: &str) {
+        let name = tr("Default").to_string();
+        if let Some(profile) = self.settings.profiles.iter_mut().find(|profile| profile.name == name) {
+            profile.author_name = author_name.trim().to_string();
+            profile.author_email = author_email.trim().to_string();
+        } else {
+            self.settings.profiles.insert(
+                0,
+                Profile {
+                    name: name.clone(),
+                    author_name: author_name.trim().to_string(),
+                    author_email: author_email.trim().to_string(),
+                    signing_key: None,
+                    repositories: self.repos.iter().map(|repo| repo.path.clone()).collect(),
+                    active: self.active,
+                },
+            );
+        }
+        if self.settings.active_profile.is_none() {
+            self.settings.active_profile = Some(name);
+        }
+        self.sync_profile_identity();
+    }
+
     /// Switches to the profile named `name`, or to no profile. The open tabs are saved to the
     /// profile being left, then the other profile's tabs open. Refused while an action runs or the
     /// editor has unsaved text, as closing a tab is.
@@ -110,17 +152,7 @@ impl NiceGitApp {
         };
         self.save_draft();
         // The tabs open now belong to the profile being left.
-        let open_now: Vec<PathBuf> = self.repos.iter().map(|repo| repo.path.clone()).collect();
-        let active_now = self.active;
-        match self.settings.active_profile.clone() {
-            Some(current) => {
-                if let Some(profile) = self.settings.profiles.iter_mut().find(|profile| profile.name == current) {
-                    profile.repositories = open_now;
-                    profile.active = active_now;
-                }
-            }
-            None => self.settings.tabs_without_profile = open_now,
-        }
+        self.keep_tabs_in_profile();
         self.tools.clear();
         self.repos.clear();
         self.active = 0;
@@ -227,8 +259,17 @@ impl NiceGitApp {
         let mut new = false;
         let mut manage = false;
         let idle = self.busy.is_none();
+        // Drawn like the toolbar's Repository and Branch pickers beside it: a caption above the
+        // current choice.
+        let c = crate::theme::of(ui);
         let button = ui
-            .add(egui::Button::new(RichText::new(format!("{}  {label}  {}", icon::USER_CIRCLE, icon::CARET_DOWN)).strong()).frame(false))
+            .vertical(|ui| {
+                ui.spacing_mut().item_spacing.y = 1.0;
+                ui.label(RichText::new(tr("Profile")).small().color(c.muted));
+                let text = RichText::new(format!("{}  {label} {}", icon::USER_CIRCLE, icon::CARET_DOWN)).color(c.accent).strong();
+                ui.add(egui::Button::new(text))
+            })
+            .inner
             .on_hover_text(tr("Profile: its own tabs, and the name and email its commits use"));
         let name = tr_fmt!("Profile: {profile}", profile = label);
         button.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &name));

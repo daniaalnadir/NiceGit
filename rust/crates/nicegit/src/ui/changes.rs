@@ -302,10 +302,18 @@ impl NiceGitApp {
         .rect
         .height();
         // The room left for both lists, after the staged header and the gap above it; egui also
-        // leaves a line of item spacing after the unstaged list. Each list gets half.
+        // leaves a line of item spacing after the unstaged list.
         let gap = if last_gap > 0.0 { last_gap } else { header + 24.0 };
         let room = (ui.available_height() - gap - ui.spacing().item_spacing.y).max(row * 4.0);
-        let unstaged_height = room / 2.0;
+        // A short unstaged list is as tall as its files, so a few changes do not leave half the
+        // panel empty above the staged list; a longer one gets half, and the staged files keep
+        // the other half however few they are. The tree's folder rows are not counted ahead, and
+        // with nothing changed Sprig needs space, so those keep the even split.
+        let unstaged_height = if tree || (unstaged.is_empty() && all_staged.is_empty()) {
+            room / 2.0
+        } else {
+            (unstaged.len().max(1) as f32 * ROW_HEIGHT + 12.0).max(row * 3.0).min(room / 2.0)
+        };
         list_area(ui, "changes-unstaged", unstaged_height, |ui| {
             if unstaged.is_empty() && !all_unstaged.is_empty() {
                 ui.label(RichText::new(format!("   {}", tr("No matching files"))).small().color(c.muted));

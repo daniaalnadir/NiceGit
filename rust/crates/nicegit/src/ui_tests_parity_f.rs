@@ -399,12 +399,9 @@ fn the_smallest_window_keeps_the_key_controls_on_screen() {
         assert!(inside, "{what} lies within the {size:?} window: {rect:?}");
     };
 
-    // The toolbar shows its buttons, or folds them into More when they do not fit.
-    let toolbar = match harness.query_by_role_and_label(Role::Button, "Undo") {
-        Some(undo) => undo.rect(),
-        None => harness.get_by_label("More").rect(),
-    };
-    check("the toolbar", toolbar);
+    // Every toolbar button stays on the toolbar at any window size; the last one shows it fits.
+    check("the toolbar's first button", harness.get_by_role_and_label(Role::Button, "Undo").rect());
+    check("the toolbar's last button", harness.get_by_role_and_label(Role::Button, "Commands").rect());
     check("the commit summary field", harness.get_by_role_and_label(Role::TextInput, "Commit summary").rect());
     check("the first history row", harness.get_by_label("Start the notes").rect());
     check("the newest history row", harness.get_by_label("Add a second line").rect());

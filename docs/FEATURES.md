@@ -284,7 +284,9 @@ See [Contributing](../CONTRIBUTING.md), [Security](../SECURITY.md), and
 - Create local tags from commits, inspect their targets, and delete local tags.
 - Create local tracking branches from remote branches.
 - Publish new branches to a chosen remote and set their upstream.
-- Fetch, pull, push, and refresh from the toolbar.
+- Fetch, pull, push, and refresh from the toolbar. The toolbar spans the top of the window and
+  always shows every button, with labels while there is room and as icons in a narrow window.
+  It starts with the Profile picker, also shown when no repository is open.
 - Fetch a single remote from its right-click menu in the sidebar, instead of every remote.
 - Pull brings the upstream's commits in by the strategy Settings chooses: Follow Git's settings
   (the default, which reads `branch.<name>.rebase`, `pull.rebase`, and `pull.ff`, and only

@@ -1,5 +1,30 @@
 # Changelog
 
+## Unreleased
+
+- The toolbar spans the top of the window, above every column, and starts with the profile
+  picker, so switching profile is always one click away, even with no repository open. Every
+  toolbar button is always shown: there is no More menu any more, and a narrow window shows
+  the buttons as icons, each named in its tooltip.
+- The name and email entered on the first run become the Default profile, which is put in use.
+  Each profile's open tabs are now saved when NiceGit quits too, not only when switching profile.
+- Diffs leave out Git's header lines (`diff --git`, `index`, `---` and `+++`), which repeated the
+  file's path; a diff of several files names each file in a band instead. Find in diff skips
+  them too.
+- A change's Stage, Stash and Discard buttons sit on their own backing, so a long line never shows
+  through them, and the + beside each changed line stays faint until you point at the line.
+- Settings lists its parts down the left side: click one to jump to it, and the part you are
+  reading is highlighted.
+- Empty sidebar sections are quieter: Add a remote and Manage stashes are links rather than
+  framed buttons, and a zero count is faint and in the sidebar's own typeface.
+- The Unstaged list is as tall as its files, so a few changes no longer leave half the Changes
+  panel empty above the staged files.
+- Open tabs and Recent show the folder a repository is in, with your home folder written as ~.
+- The commit details show the author's email beside their name, so it lines up with its label.
+- Switching between the history and a diff fades the new view in. Reduce motion turns it off.
+- Moving through the window with Tab draws a ring around the focused control.
+- Enabled toolbar buttons have stronger labels, so greyed-out ones stand apart.
+
 ## 2.10.0 - Profiles and a friendlier first run
 
 - The commit button says "Resolve 2 conflicts to commit" while conflicts stop it, and the branch

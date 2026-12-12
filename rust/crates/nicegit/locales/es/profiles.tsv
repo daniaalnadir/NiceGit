@@ -29,3 +29,5 @@ Work	Trabajo
 Commits made in this profile's repositories, including in the terminal, use this name and email. With a signing key, they are signed too.	Los commits hechos en los repositorios de este perfil, también en el terminal, usan este nombre y correo. Con una clave de firma, también se firman.
 Optional	Opcional
 The terminal was restarted so its commits use the profile's settings.	El terminal se reinició para que sus commits usen la configuración del perfil.
+Profile	Perfil
+Default	Predeterminado

@@ -20,9 +20,7 @@ impl NiceGitApp {
                 }
                 ui.label(RichText::new(tr("Repositories")).strong().size(15.0));
             });
-            ui.add_space(6.0);
-            self.profile_picker(ui);
-            ui.add_space(6.0);
+            ui.add_space(10.0);
             ui.horizontal(|ui| {
                 widgets::section(ui, tr("Open tabs"));
                 ui.label(RichText::new(self.repos.len().to_string()).small().monospace().color(c.muted));
@@ -85,9 +83,12 @@ impl NiceGitApp {
                                                     ui.add(egui::Label::new(if active { name.strong() } else { name }).truncate());
                                                 });
                                             });
-                                            let path = repo.path.display().to_string();
+                                            // The folder it is in, as the Recent list shows it: the name is
+                                            // already above, and the full path is in the tab's menu.
+                                            let parent = repo.path.parent().unwrap_or(&repo.path);
+                                            let parent = friendly_path(&parent.display().to_string());
                                             ui.add(
-                                                egui::Label::new(RichText::new(middle_truncate(&path, 30)).small().color(c.muted))
+                                                egui::Label::new(RichText::new(middle_truncate(&parent, 30)).small().color(c.muted))
                                                     .truncate(),
                                             );
                                         });
@@ -290,7 +291,7 @@ pub fn is_repository_folder(path: &Path) -> bool {
 /// muted under it. A click returns true; the row fills while the pointer is over it.
 pub fn recent_start_row(ui: &mut Ui, path: &Path, c: theme::Colors) -> bool {
     let name = path.file_name().map_or_else(|| path.display().to_string(), |n| n.to_string_lossy().into_owned());
-    let parent = path.parent().map(|parent| middle_truncate(&parent.display().to_string(), 56)).unwrap_or_default();
+    let parent = path.parent().map(|parent| middle_truncate(&friendly_path(&parent.display().to_string()), 56)).unwrap_or_default();
     // The fill is drawn behind the row once its hover is known, so it is reserved first.
     let background = ui.painter().add(egui::Shape::Noop);
     let response = ui
@@ -378,7 +379,7 @@ fn recent_row(ui: &mut Ui, row: &RecentRow, c: theme::Colors) -> Option<RecentAc
                         ui.set_max_width(text_width);
                         let name = if row.missing { RichText::new(&row.name).color(c.muted) } else { RichText::new(&row.name) };
                         ui.add(egui::Label::new(name).truncate());
-                        let parent = middle_truncate(&row.parent, 30);
+                        let parent = middle_truncate(&friendly_path(&row.parent), 30);
                         ui.add(egui::Label::new(RichText::new(parent).small().color(c.muted)).truncate());
                         let detail = if row.missing {
                             Some(tr("Folder not found").to_string())
@@ -444,6 +445,18 @@ enum TabAction {
     Reveal,
 }
 
+/// A path as people say it: the home folder written as `~`.
+pub fn friendly_path(path: &str) -> String {
+    let Some(home) = crate::ui::dialogs::home_folder() else { return path.to_string() };
+    let home = home.display().to_string();
+    let home = home.trim_end_matches(['/', '\\']);
+    match path.strip_prefix(home) {
+        Some("") if !home.is_empty() => "~".to_string(),
+        Some(rest) if !home.is_empty() && rest.starts_with(['/', '\\']) => format!("~{rest}"),
+        _ => path.to_string(),
+    }
+}
+
 /// Shortens a long path by replacing its middle with an ellipsis.
 pub fn middle_truncate(text: &str, max: usize) -> String {
     let chars: Vec<char> = text.chars().collect();
@@ -453,4 +466,19 @@ pub fn middle_truncate(text: &str, max: usize) -> String {
     let head = max / 2 - 1;
     let tail = max - head - 1;
     format!("{}…{}", chars[..head].iter().collect::<String>(), chars[chars.len() - tail..].iter().collect::<String>())
+}
+
+#[cfg(test)]
+mod friendly_path_tests {
+    use super::friendly_path;
+
+    #[test]
+    fn the_home_folder_reads_as_a_tilde() {
+        crate::ui::dialogs::TEST_HOME.with(|home| *home.borrow_mut() = Some("/Users/sam".into()));
+        assert_eq!(friendly_path("/Users/sam/code/app"), "~/code/app");
+        assert_eq!(friendly_path("/Users/sam"), "~");
+        assert_eq!(friendly_path("/Users/samantha/code"), "/Users/samantha/code", "only the whole folder name matches");
+        assert_eq!(friendly_path("/opt/repo"), "/opt/repo");
+        crate::ui::dialogs::TEST_HOME.with(|home| *home.borrow_mut() = None);
+    }
 }

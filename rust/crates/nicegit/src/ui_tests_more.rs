@@ -464,17 +464,40 @@ fn the_main_window_stays_usable_while_the_editor_is_open() {
 }
 
 #[test]
-fn toolbar_buttons_keep_their_labels_and_overflow_into_more() {
-    // At 1440 points with both sidebars and the Changes panel open, not every button fits. Those
-    // shown keep their labels, the rest are in the More menu, and none is shown as an icon alone.
+fn every_toolbar_button_is_shown_with_its_label_at_a_typical_width() {
+    // The toolbar spans the window, so at 1440 points with both sidebars and the Changes panel
+    // open every button is on it, labelled, and there is no More menu to hunt through.
     let repo = repository();
     let mut harness = open(repo.path());
     loaded(&mut harness);
-    assert!(harness.query_by_label("More").is_some(), "the buttons that do not fit are in the More menu");
+    assert!(harness.query_by_label("More").is_none(), "nothing is folded away");
+    for label in ["Undo", "Redo", "Fetch", "Publish", "Branch", "Stash", "Pop", "Terminal", "Refresh", "Commands"] {
+        assert!(harness.query_by_role_and_label(Role::Button, label).is_some(), "{label} is on the toolbar");
+    }
+    // A long label sets a button's width, so the buttons are labelled rather than icons alone.
+    assert!(harness.get_by_role_and_label(Role::Button, "Commands").rect().width() > 50.0, "buttons keep their labels");
+    assert!(harness.query_by_label("Profile: No profile").is_some(), "the profile is on the toolbar");
     // With no remote, Fetch is disabled, and its tooltip says why rather than what it does.
     harness.get_by_label("Fetch").hover();
     wait(&mut harness, "the tooltip", |h| shows(h, "Add a remote to fetch from"));
     assert!(!shows(&harness, "Fetch: Add a remote"), "the label shows on the button, not in the tooltip");
+}
+
+#[test]
+fn a_narrow_window_shows_every_toolbar_button_as_an_icon() {
+    let repo = repository();
+    let mut harness = open(repo.path());
+    harness.set_size(egui::vec2(900.0, 700.0));
+    loaded(&mut harness);
+    settle(&mut harness);
+    let screen = harness.ctx.content_rect();
+    for label in ["Undo", "Redo", "Fetch", "Publish", "Branch", "Stash", "Pop", "Terminal", "Refresh", "Commands"] {
+        let button = harness.get_by_role_and_label(Role::Button, label);
+        assert!(button.rect().right() <= screen.right(), "{label} is on screen");
+    }
+    // An icon alone names itself in its tooltip.
+    harness.get_by_role_and_label(Role::Button, "Commands").hover();
+    wait(&mut harness, "the tooltip", |h| shows(h, "Commands: Command palette"));
 }
 
 #[test]

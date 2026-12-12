@@ -3665,6 +3665,7 @@ impl eframe::App for NiceGitApp {
         self.profiles_window(&ctx);
         self.shortcuts_window(&ctx);
         self.text_menu(&ctx);
+        crate::theme::keyboard_focus_ring(&ctx);
         let shown = self.repo().is_some_and(|repo| repo.snapshot.is_some());
         self.timings.frame(self.active, shown);
     }
@@ -3673,6 +3674,7 @@ impl eframe::App for NiceGitApp {
         self.save_draft();
         self.settings.open = self.repos.iter().map(|r| r.path.clone()).collect();
         self.settings.active = self.active;
+        self.keep_tabs_in_profile();
         eframe::set_value(storage, STORAGE_KEY, &self.settings);
         #[cfg(not(test))]
         {

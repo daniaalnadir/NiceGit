@@ -283,6 +283,22 @@ impl NiceGitApp {
         self.tour_targets = onboarding::TourTargets::default();
         // Each panel's draggable edge; double-clicking one restores that panel's default size.
         let mut edges: Vec<(&str, PanelEdge)> = Vec::new();
+        // The toolbar spans the top of the window, above every column, so all of its buttons fit
+        // and stay in view whichever panels are open. With no repository open it still offers
+        // the profile, so switching is always one click away.
+        let toolbar = egui::Panel::top("toolbar")
+            .frame(egui::Frame::new().inner_margin(egui::Margin { left: 12, right: 12, top: 8, bottom: 2 }))
+            .show_separator_line(false)
+            .show(ui, |ui| {
+                if self.snapshot().is_some() {
+                    self.toolbar(ui);
+                } else {
+                    ui.horizontal(|ui| self.profile_picker(ui));
+                }
+            });
+        if self.snapshot().is_some() {
+            self.tour_targets.toolbar = Some(toolbar.response.rect);
+        }
         if self.settings.show_repositories {
             let shown = egui::Panel::left("repositories")
                 .resizable(true)
@@ -338,10 +354,6 @@ impl NiceGitApp {
             // The history floats as a card on the window's chrome.
             theme::card(ui).show(ui, |ui| {
                 ui.set_min_size(ui.available_size());
-                let toolbar = egui::Panel::top("toolbar")
-                    .frame(egui::Frame::new().inner_margin(egui::Margin::symmetric(14, 8)))
-                    .show(ui, |ui| self.toolbar(ui));
-                self.tour_targets.toolbar = Some(toolbar.response.rect);
                 egui::Panel::bottom("statusbar")
                     .frame(egui::Frame::new().inner_margin(egui::Margin::symmetric(14, 5)))
                     .show(ui, |ui| self.status_bar(ui));
@@ -351,7 +363,13 @@ impl NiceGitApp {
                 self.bisect_banner(ui);
                 // A file's diff takes the whole main area in place of the history, so long lines
                 // and side-by-side views have room; History or Escape goes back.
-                if self.showing_diff() {
+                // Switching between the history and a diff fades the new view in, briefly, so the
+                // change of place reads as one movement. Reduce motion makes it instant.
+                let showing_diff = self.showing_diff();
+                let fade_time = ui.style().animation_time * 2.0;
+                let shown = ui.ctx().animate_bool_with_time(egui::Id::unique("main view is diff"), showing_diff, fade_time);
+                ui.set_opacity(if showing_diff { shown } else { 1.0 - shown }.clamp(0.0, 1.0));
+                if showing_diff {
                     egui::Frame::new().fill(ui.visuals().extreme_bg_color).show(ui, |ui| {
                         ui.set_min_size(ui.available_size());
                         if matches!(self.repo().map(|r| &r.selection), Some(Selection::CommitFile { .. })) {

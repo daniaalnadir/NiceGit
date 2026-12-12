@@ -252,7 +252,7 @@ pub enum InputKind {
 
 /// The person's home folder, from `HOME` (or `USERPROFILE` on Windows). Tests set their own,
 /// and have none unless they do, so the real one never leaks into a test.
-fn home_folder() -> Option<std::path::PathBuf> {
+pub(crate) fn home_folder() -> Option<std::path::PathBuf> {
     #[cfg(test)]
     return TEST_HOME.with(|home| home.borrow().clone());
     #[cfg(not(test))]

@@ -48,9 +48,10 @@ pub(crate) fn section_with_action<R>(
             if let Some((action_glyph, hover, enabled)) = action {
                 action_clicked = widgets::icon_button(ui, action_glyph, hover, enabled).clicked();
             }
-            // An empty section has nothing to highlight, so its zero is muted.
-            let count_color = if count == 0 { c.muted } else { c.accent };
-            ui.label(RichText::new(count.to_string()).small().monospace().color(count_color));
+            // An empty section has nothing to highlight, so its zero is faint. Counts share the
+            // sidebar's typeface, so they read as part of the header rather than as code.
+            let count_color = if count == 0 { c.muted.gamma_multiply(0.6) } else { c.accent };
+            ui.label(RichText::new(count.to_string()).small().color(count_color));
         });
         response
     });
@@ -65,6 +66,18 @@ pub(crate) fn section_with_action<R>(
     // Sections are set apart by space rather than rules, so the sidebar reads as one surface.
     ui.add_space(8.0);
     action_clicked
+}
+
+/// An action inside a section, drawn as a quiet link with an icon rather than a framed button,
+/// so an empty section reads as one calm line instead of a control.
+pub(crate) fn section_link(ui: &mut Ui, glyph: &str, text: &str) -> egui::Response {
+    let c = theme::of(ui);
+    ui.horizontal(|ui| {
+        ui.add_space(14.0);
+        let response = ui.add(egui::Button::new(RichText::new(format!("{glyph}  {text}")).small().color(c.accent)).frame(false));
+        response.on_hover_cursor(egui::CursorIcon::PointingHand)
+    })
+    .inner
 }
 
 /// The height of a sidebar row.
@@ -363,13 +376,8 @@ impl NiceGitApp {
 
         let remote_count = snapshot.branches.iter().filter(|b| b.is_remote).count();
         section(ui, "remote", icon::GLOBE, tr("Remote"), remote_count, true, |ui| {
-            if snapshot.remotes.is_empty() {
-                ui.horizontal(|ui| {
-                    ui.add_space(14.0);
-                    if ui.small_button(tr("Add a remote…")).clicked() {
-                        self.open_tool(Box::new(tools::repository_settings::RepositorySettingsWindow::new()));
-                    }
-                });
+            if snapshot.remotes.is_empty() && section_link(ui, icon::PLUS, tr("Add a remote…")).clicked() {
+                self.open_tool(Box::new(tools::repository_settings::RepositorySettingsWindow::new()));
             }
             for remote in &snapshot.remotes {
                 let id = ui.make_persistent_id(("remote", remote));
@@ -497,14 +505,14 @@ impl NiceGitApp {
         let editor_open = self.has_unsaved_editor();
         section(ui, "stashes", icon::ARCHIVE, tr("Stashes"), snapshot.stashes.len(), true, |ui| {
             if snapshot.stashes.is_empty() {
-                ui.label(RichText::new(tr("   No stashes")).small().color(c.muted));
+                ui.horizontal(|ui| {
+                    ui.add_space(14.0);
+                    ui.label(RichText::new(tr("No stashes")).small().color(c.muted));
+                });
             }
-            ui.horizontal(|ui| {
-                ui.add_space(14.0);
-                if ui.small_button(tr("Manage stashes…")).clicked() {
-                    self.open_tool(Box::new(tools::stash::StashWindow::new()));
-                }
-            });
+            if section_link(ui, icon::SLIDERS_HORIZONTAL, tr("Manage stashes…")).clicked() {
+                self.open_tool(Box::new(tools::stash::StashWindow::new()));
+            }
             for stash in &snapshot.stashes {
                 let selected = matches!(self.repo().map(|r| &r.selection), Some(Selection::Stash { hash, .. }) if *hash == stash.hash);
                 let response = row(ui, icon::ARCHIVE_BOX, c.muted, RichText::new(&stash.message), None, None, selected)

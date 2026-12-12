@@ -131,8 +131,9 @@ impl NiceGitApp {
                                 ui.label(RichText::new(text).small().color(c.muted));
                             };
                             caption(ui, tr("Author"));
-                            ui.vertical(|ui| {
-                                ui.spacing_mut().item_spacing.y = 0.0;
+                            // Name and email on one line, so the caption beside them lines up with
+                            // the name as every other row's does; a narrow panel wraps the email.
+                            ui.horizontal_wrapped(|ui| {
                                 ui.label(&details.author);
                                 ui.label(RichText::new(&details.author_email).small().color(c.muted));
                             });
