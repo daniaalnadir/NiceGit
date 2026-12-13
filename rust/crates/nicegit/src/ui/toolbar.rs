@@ -448,6 +448,11 @@ impl NiceGitApp {
                 items + GROUP_GAP * (groups.len().saturating_sub(1)) as f32
             };
             let compact = groups_width(false) > available;
+            // Centre the buttons in the window, moving them right of the pickers only when the
+            // pickers reach past where the centred buttons would start.
+            let centred = ui.max_rect().center().x - groups_width(compact) / 2.0;
+            let start = centred.min(ui.max_rect().right() - groups_width(compact));
+            ui.add_space((start - ui.cursor().left()).max(0.0));
             for (index, group) in groups.iter().enumerate() {
                 if index > 0 {
                     ui.add_space((GROUP_GAP - 1.0) / 2.0);
