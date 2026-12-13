@@ -395,7 +395,7 @@ impl NiceGitApp {
     /// to load, so callers keep their text either way.
     pub(crate) fn sprig_picture(&mut self, ui: &mut egui::Ui, pose: onboarding::Pose, width: f32) {
         if let Some(texture) = self.sprig.texture(ui.ctx(), pose) {
-            let size = texture.size_vec2();
+            let size = texture.resolution_vec2();
             let height = width * size.y / size.x.max(1.0);
             ui.add(egui::Image::new((texture.id(), egui::vec2(width, height))).alt_text("Sprig"));
         }
