@@ -174,7 +174,19 @@ fn removing_a_dirty_worktree_saves_a_snapshot_first() {
     wait(&mut harness, "the status to be read", |h| h.query_all_by_label_contains("1 untracked").next().is_some());
 
     let remove = format!("{}  Remove", egui_phosphor::regular::TRASH);
-    click_last_still(&mut harness, &remove);
+    // A click that lands while the card is still resizing is lost, so retry until the
+    // confirmation opens.
+    for _ in 0..5 {
+        if harness.query_by_label_contains("Save snapshot and remove").is_some() {
+            break;
+        }
+        click_last_still(&mut harness, &remove);
+        let start = std::time::Instant::now();
+        while harness.query_by_label_contains("Save snapshot and remove").is_none() && start.elapsed() < std::time::Duration::from_secs(2) {
+            harness.step();
+            std::thread::sleep(std::time::Duration::from_millis(15));
+        }
+    }
     wait(&mut harness, "the snapshot button to be enabled", |h| enabled(h, "Save snapshot and remove"));
     click_contains(&mut harness, "Save snapshot and remove");
     idle(&mut harness);
