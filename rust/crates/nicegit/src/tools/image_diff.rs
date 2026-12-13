@@ -99,12 +99,12 @@ const FULL_UV: Rect = Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0));
 /// Compares two images pixel by pixel. A pixel counts as changed when any channel differs by more
 /// than [`CHANGE_THRESHOLD`]. Returns `None` when the sizes differ.
 pub(crate) fn compare_images(old: &ColorImage, new: &ColorImage) -> Option<Difference> {
-    if old.size != new.size {
+    if old.resolution() != new.resolution() {
         return None;
     }
     let mut changed = 0;
-    let mut pixels = Vec::with_capacity(old.pixels.len());
-    for (before, after) in old.pixels.iter().zip(&new.pixels) {
+    let mut pixels = Vec::with_capacity(old.pixels().len());
+    for (before, after) in old.pixels().iter().zip(new.pixels()) {
         if differs(*before, *after) {
             changed += 1;
             pixels.push(Color32::from_rgb(255, 0, 255));
@@ -115,8 +115,8 @@ pub(crate) fn compare_images(old: &ColorImage, new: &ColorImage) -> Option<Diffe
             pixels.push(Color32::from_rgba_unmultiplied(grey as u8, grey as u8, grey as u8, 64));
         }
     }
-    let image = ColorImage { size: old.size, source_size: Vec2::new(old.size[0] as f32, old.size[1] as f32), pixels };
-    Some(Difference { image, changed, total: old.pixels.len() })
+    let image = ColorImage::new(old.resolution(), pixels);
+    Some(Difference { image, changed, total: old.pixels().len() })
 }
 
 /// Whether two pixels differ by more than the threshold in any channel.
@@ -152,7 +152,9 @@ pub(crate) fn swipe_piece(image: Rect, divider: f32, before: bool) -> Option<(Re
 
 /// The sizes of both versions, when both exist and decode. Only such a pair can be compared.
 fn decoded_sizes(pair: &ImagePair) -> Option<([usize; 2], [usize; 2])> {
-    let size = |side: &Option<crate::tools::compare::ImageSide>| side.as_ref().and_then(|side| side.image.as_ref()).map(|image| image.size);
+    let size = |side: &Option<crate::tools::compare::ImageSide>| {
+        side.as_ref().and_then(|side| side.image.as_ref()).map(|image| image.resolution())
+    };
     Some((size(&pair.before)?, size(&pair.after)?))
 }
 
@@ -298,7 +300,7 @@ fn show_difference(ui: &mut Ui, pair: &ImagePair, textures: Option<&mut Textures
         .difference
         .get_or_insert_with(|| ui.ctx().load_texture("image-difference", difference.image.clone(), TextureOptions::LINEAR));
     let texture = texture.id();
-    let size = difference.image.size;
+    let size = difference.image.resolution();
     let (response, scale) = allocate_canvas(ui, [size, size], Sense::hover());
     let canvas = response.rect;
     let painter = ui.painter_at(canvas);
@@ -370,13 +372,13 @@ mod tests {
     fn one_changed_pixel_is_counted_and_drawn_magenta() {
         let old = image(4, 4, Color32::WHITE);
         let mut new = old.clone();
-        new.pixels[5] = Color32::BLACK;
+        new.pixels_mut()[5] = Color32::BLACK;
         let difference = compare_images(&old, &new).unwrap();
         assert_eq!(difference.changed, 1);
         assert_eq!(difference.total, 16);
         assert!((difference.percent() - 6.25).abs() < 1e-9);
-        assert_eq!(difference.image.pixels[5], Color32::from_rgb(255, 0, 255));
-        assert_ne!(difference.image.pixels[0], Color32::from_rgb(255, 0, 255));
+        assert_eq!(difference.image.pixels()[5], Color32::from_rgb(255, 0, 255));
+        assert_ne!(difference.image.pixels()[0], Color32::from_rgb(255, 0, 255));
     }
 
     #[test]
@@ -384,9 +386,9 @@ mod tests {
         let old = image(2, 1, Color32::from_rgb(100, 100, 100));
         let mut new = old.clone();
         // Eight levels is within the threshold; nine is over it.
-        new.pixels[0] = Color32::from_rgb(108, 92, 100);
+        new.pixels_mut()[0] = Color32::from_rgb(108, 92, 100);
         assert_eq!(compare_images(&old, &new).unwrap().changed, 0);
-        new.pixels[1] = Color32::from_rgb(100, 100, 109);
+        new.pixels_mut()[1] = Color32::from_rgb(100, 100, 109);
         assert_eq!(compare_images(&old, &new).unwrap().changed, 1);
     }
 

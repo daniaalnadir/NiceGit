@@ -642,7 +642,8 @@ fn visuals(theme: ColorTheme, dark: bool) -> Visuals {
     visuals.widgets.inactive.bg_stroke = Stroke::new(1.0, c.border);
     visuals.text_edit_bg_color = Some(s.text_edit_bg);
     visuals.widgets.noninteractive.fg_stroke.color = s.weak_text;
-    visuals.striped = false;
+    visuals.grid.striped = false;
+    visuals.table.striped = false;
     visuals
 }
 

@@ -328,7 +328,11 @@ fn image_pane(ui: &mut Ui, title: &str, side: Option<&ImageSide>, texture: Optio
         ui.horizontal(|ui| {
             ui.label(RichText::new(title).strong());
             if let Some(side) = side {
-                let dimensions = side.image.as_ref().map(|image| format!("{} × {} · ", image.size[0], image.size[1])).unwrap_or_default();
+                let dimensions = side
+                    .image
+                    .as_ref()
+                    .map(|image| format!("{} × {} · ", image.resolution()[0], image.resolution()[1]))
+                    .unwrap_or_default();
                 ui.label(RichText::new(format!("{dimensions}{}", human_size(side.bytes))).monospace().small().color(muted));
             }
         });
@@ -520,7 +524,7 @@ mod tests {
     }
 
     fn dimensions(side: &ImageSide) -> Option<[usize; 2]> {
-        side.image.as_ref().map(|image| image.size)
+        side.image.as_ref().map(|image| image.resolution())
     }
 
     #[test]
