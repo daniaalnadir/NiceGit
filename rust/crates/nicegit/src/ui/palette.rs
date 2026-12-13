@@ -509,6 +509,20 @@ impl NiceGitApp {
         list
     }
 
+    /// The titles of the palette's enabled commands, for tests that try every one.
+    #[cfg(test)]
+    pub fn palette_command_titles(&self) -> Vec<String> {
+        self.commands().into_iter().filter(|c| c.enabled).map(|c| c.title).collect()
+    }
+
+    /// Runs the palette command titled `title`, as choosing it in the palette would.
+    #[cfg(test)]
+    pub fn run_palette_command(&mut self, title: &str, ctx: &egui::Context) {
+        if let Some(command) = self.commands().into_iter().find(|c| c.title == title) {
+            self.run_command(command.run, ctx);
+        }
+    }
+
     fn run_command(&mut self, run: Run, ctx: &egui::Context) {
         match run {
             Run::Fetch => self.fetch(),

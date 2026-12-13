@@ -1,156 +1,187 @@
 #!/bin/bash
-# Builds a made-up "Weather" repository for the website's screenshots: fictional people at
-# example.com, commits from the last few days, a remote, tags, a stash, and uncommitted work.
+# Creates the demo repository the website and README screenshots show: a small weather app with
+# several authors, merged and open feature branches, tags, a remote, two coding-agent worktrees
+# with work in progress, a stash, and staged and unstaged changes. Commit dates are spread over
+# the weeks before today, so the graph's dates read naturally.
+# Usage: website-demo-repository.sh <folder>; the repository is made in <folder>/Weather. Render with
+# the ignored `website_screenshots` and `readme_screenshot` tests in ui_screenshots.rs.
 # (scripts/demo-repository.sh is the smaller one CI's smoke tests use.)
-#
-# Usage: website-demo-repository.sh <folder>, then render with
-#   NICEGIT_SCREENSHOTS=<out> NICEGIT_SCREENSHOT_REPO=<folder>/Weather \
-#     cargo test -p nicegit -- --ignored --exact ui_screenshots::screenshots
-set -e
-root=${1:?Usage: website-demo-repository.sh <folder>}; rm -rf "$root"; mkdir -p "$root"; cd "$root"
-git init -q --bare origin.git
-git init -q -b main Weather; cd Weather
-git config commit.gpgsign false; git config tag.gpgsign false
-t=$(( $(date +%s) - 4*86400 ))
-c() { # author email message
-  git config user.name "$1"; git config user.email "$2"
-  t=$((t+5400)); GIT_AUTHOR_DATE="@$t +0000" GIT_COMMITTER_DATE="@$t +0000" git commit -q -m "$3"
-}
-w() { mkdir -p "$(dirname "$1")"; printf '%s\n' "$2" > "$1"; git add "$1"; }
-w README.md "# Weather
-A small forecast app."
-w App/WeatherApp.swift 'import SwiftUI
+set -euo pipefail
 
-@main
-struct WeatherApp: App {
-    var body: some Scene {
-        WindowGroup { TodayView() }
-    }
-}'
-c "Ada Park" ada@example.com "Create the Weather app"
-w App/TodayView.swift 'import SwiftUI
+base="${1:?Usage: website-demo-repository.sh <folder>}"
+target="$base/Weather"
+remote="$base/Weather.remote.git"
+rm -rf "$target" "$remote"
+mkdir -p "$target"
+cd "$target"
+
+git init -q -b main
+git config user.name "Ada Park"
+git config user.email "ada@example.invalid"
+git config commit.gpgsign false
+git config tag.gpgsign false
+git config core.autocrlf false
+
+now=$(date +%s)
+# The number of hours before now the next commit is dated; each commit moves it closer.
+hours=396
+
+# commit <author> <hours to step forward> <message>
+commit() {
+    hours=$((hours - $2))
+    local when=$((now - hours * 3600))
+    GIT_AUTHOR_DATE="@$when" GIT_COMMITTER_DATE="@$when" \
+        git -c user.name="$1" -c user.email="$(echo "$1" | tr 'A-Z ' 'a-z.')@example.invalid" commit -q -m "$3"
+}
+
+# merge <author> <hours> <branch> <message>
+merge() {
+    hours=$((hours - $2))
+    local when=$((now - hours * 3600))
+    GIT_AUTHOR_DATE="@$when" GIT_COMMITTER_DATE="@$when" \
+        git -c user.name="$1" -c user.email="$(echo "$1" | tr 'A-Z ' 'a-z.')@example.invalid" merge -q --no-ff "$3" -m "$4"
+}
+
+mkdir -p App Core Tests
+printf '.claude/\n.codex/\n.DS_Store\n' > .gitignore
+printf '# Weather\n\nA calm forecast app for iPhone and Mac.\n' > README.md
+printf 'struct Forecast {\n    let high: Int\n    let low: Int\n}\n' > Core/Forecast.swift
+git add -A && commit "Ada Park" 0 "Create the Weather app"
+cat > App/TodayView.swift <<'SWIFT'
+import SwiftUI
 
 struct TodayView: View {
     let forecast: Forecast
 
     var body: some View {
         VStack(alignment: .leading) {
-            Text(forecast.place).font(.title)
-            Text("\(forecast.high)° / \(forecast.low)°")
-        }
-    }
-}'
-c "Sam Rivera" sam@example.com "Show today's forecast"
-w App/Search.swift 'struct Search {
-    var query = ""
-    func places(matching text: String) -> [String] { [] }
-}'
-c "Lee Chen" lee@example.com "Add location search"
-git tag -a v1.0.0 -m "Weather 1.0"
-w Core/Units.swift 'enum Units {
-    static func kmh(_ ms: Double) -> Double { ms * 3.6 }
-    static func mph(_ ms: Double) -> Double { ms * 2.237 }
-}'
-c "Sam Rivera" sam@example.com "Convert wind speeds correctly"
-w App/TodayView.swift 'import SwiftUI
-
-struct TodayView: View {
-    let forecast: Forecast
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(forecast.place).font(.largeTitle.bold())
-            Text("\(forecast.high)° / \(forecast.low)°")
+            Text("Today")
+                .font(.headline)
+            Text("High \(forecast.high)°, low \(forecast.low)°")
+            Text("Sunny")
                 .foregroundStyle(.secondary)
-            WindView(speed: forecast.wind)
         }
         .padding()
     }
-}'
-c "Ada Park" ada@example.com "Polish the today card"
-git tag -a v1.1.0 -m "Weather 1.1"
-git remote add origin ../origin.git; git push -q origin main; git branch -q -u origin/main
+}
+SWIFT
+git add -A && commit "Sam Rivera" 30 "Show today's forecast"
+printf 'func search(_ query: String) {}\n' > App/Search.swift
+git add -A && commit "Lee Chen" 26 "Add location search"
+printf 'final class ForecastTests {}\n' > Tests/ForecastTests.swift
+git add -A && commit "Priya Shah" 20 "Test the forecast parser"
+git tag v1.0.0
+
 git switch -q -c feature/radar-map
-w App/RadarMap.swift 'import MapKit
-struct RadarMap { var region: MKCoordinateRegion }'
-c "Lee Chen" lee@example.com "Draw the radar map"
-w App/RadarMap.swift 'import MapKit
-struct RadarMap {
-    var region: MKCoordinateRegion
-    var frames: [RainFrame] = []
-}'
-c "Lee Chen" lee@example.com "Animate rain over the last hour"
-git push -q -u origin feature/radar-map
+printf 'func radar() {}\n' > App/Radar.swift
+git add -A && commit "Lee Chen" 18 "Draw the radar map"
+printf 'func rain() {}\n' >> App/Radar.swift
+git add -A && commit "Lee Chen" 22 "Animate rain over the last hour"
 git switch -q main
+printf 'func convert(_ c: Double) -> Double { c * 9 / 5 + 32 }\n' > Core/Units.swift
+git add -A && commit "Sam Rivera" 6 "Convert wind speeds correctly"
+printf '\nTemperatures in Celsius and Fahrenheit.\n' >> README.md
+git add -A && commit "Ada Park" 20 "Polish the today card"
+merge "Ada Park" 14 feature/radar-map "Merge the radar map"
+printf 'func legend() {}\n' >> App/Radar.swift
+git add -A && commit "Priya Shah" 16 "Add a legend to the radar"
+git tag v1.1.0
+
+git switch -q -c feature/severe-alerts
+printf 'struct Alert { let title: String }\n' > Core/Alerts.swift
+git add -A && commit "Priya Shah" 20 "Read severe weather alerts"
+printf 'func banner(_ alert: Alert) {}\n' > App/AlertBanner.swift
+git add -A && commit "Priya Shah" 18 "Show alerts as a banner"
+git switch -q main
+printf 'func sunrise() {}\n' > App/Sunrise.swift
+git add -A && commit "Sam Rivera" 10 "Add sunrise and sunset times"
+git switch -q feature/severe-alerts
+printf 'func notify(_ alert: Alert) {}\n' >> App/AlertBanner.swift
+git add -A && commit "Lee Chen" 16 "Notify when an alert starts"
+git switch -q main
+merge "Ada Park" 20 feature/severe-alerts "Merge severe weather alerts"
+printf 'final class AlertTests {}\n' > Tests/AlertTests.swift
+git add -A && commit "Priya Shah" 14 "Test alert parsing"
+git tag v1.2.0
+
+git switch -q -c fix/wind-units
+printf 'func knots(_ ms: Double) -> Double { ms * 1.944 }\n' >> Core/Units.swift
+git add -A && commit "Sam Rivera" 18 "Offer wind speed in knots"
+git switch -q main
+merge "Ada Park" 12 fix/wind-units "Merge wind speed units"
+printf 'func pollen() {}\n' > App/Pollen.swift
+git add -A && commit "Lee Chen" 20 "Show today's pollen count"
+printf '\nPollen counts where available.\n' >> README.md
+git add -A && commit "Ada Park" 12 "Mention pollen in the readme"
+git tag v1.3.0
+
 git switch -q -c feature/hourly-forecast
-w App/HourlyView.swift 'import SwiftUI
+printf 'func hourly() -> [Int] { [] }\n' > App/HourlyView.swift
+git add -A && commit "Ada Park" 16 "Add the hourly forecast strip"
+printf '// Grouped by day.\n' >> App/HourlyView.swift
+git add -A && commit "Sam Rivera" 14 "Group hours by day"
+git switch -q main
+printf 'func moonPhase() {}\n' > App/Moon.swift
+git add -A && commit "Priya Shah" 10 "Show the phase of the moon"
+git switch -q feature/hourly-forecast
+printf '// Highlight the current hour.\n' >> App/HourlyView.swift
+git add -A && commit "Ada Park" 12 "Highlight the current hour"
+git switch -q main
 
-struct HourlyView: View {
-    let hours: [Hour]
+git init -q --bare "$remote"
+git remote add origin "$remote"
+git push -q -u origin main feature/hourly-forecast 2>/dev/null
+git push -q origin v1.0.0 v1.1.0 v1.2.0 v1.3.0 2>/dev/null
+git branch -q --set-upstream-to=origin/feature/hourly-forecast feature/hourly-forecast
 
-    var body: some View {
-        ScrollView(.horizontal) {
-            HStack { ForEach(hours) { HourCell(hour: $0) } }
-        }
-    }
-}'
-c "Ada Park" ada@example.com "Add the hourly forecast strip"
-w App/HourlyView.swift 'import SwiftUI
+# One local commit not yet pushed.
+printf 'func feelsLike() {}\n' >> Core/Forecast.swift
+git add -A && commit "Ada Park" 8 "Add a feels-like temperature"
 
-struct HourlyView: View {
-    let days: [Day]
+# Two coding agents at work in their own worktrees.
+git worktree add -q -b agent/air-quality .claude/worktrees/air-quality main
+git worktree lock --reason "claude agent agent-4c1e (pid 51234)" .claude/worktrees/air-quality
+(
+    cd .claude/worktrees/air-quality
+    printf 'struct AirQuality { let index: Int }\n' > Core/AirQuality.swift
+    git add -A && commit "Ada Park" 3 "Read the air quality index"
+    printf 'func airQualityCard() {}\n' > App/AirQualityCard.swift
+    printf 'final class AirQualityTests {}\n' > Tests/AirQualityTests.swift
+)
+git worktree add -q -b agent/home-widget .codex/worktrees/home-widget main
+(
+    cd .codex/worktrees/home-widget
+    printf 'func widget() {}\n' > App/Widget.swift
+    git add -A && commit "Sam Rivera" 2 "Add a home screen widget"
+    printf '// Small and medium sizes.\n' >> App/Widget.swift
+)
 
-    var body: some View {
-        ScrollView(.horizontal) {
-            HStack {
-                ForEach(days) { day in
-                    Section(day.name) { ForEach(day.hours) { HourCell(hour: $0) } }
-                }
-            }
-        }
-    }
-}'
-c "Sam Rivera" sam@example.com "Group hours by day"
-w App/HourCell.swift 'import SwiftUI
-
-struct HourCell: View {
-    let hour: Hour
-    var body: some View {
-        VStack {
-            Text(hour.time, format: .dateTime.hour())
-            Image(systemName: hour.symbol)
-            Text("\(hour.temperature)°")
-        }
-    }
-}'
-c "Ada Park" ada@example.com "Highlight the current hour"
-git push -q -u origin feature/hourly-forecast
-# A stash, then uncommitted work: one staged file, two unstaged.
-printf 'Try a compact layout\n' >> README.md; git stash push -q -m "Try a compact layout"
-printf 'enum Units {\n    static func kmh(_ ms: Double) -> Double { ms * 3.6 }\n    static func mph(_ ms: Double) -> Double { ms * 2.237 }\n    static func knots(_ ms: Double) -> Double { ms * 1.944 }\n}\n' > Core/Units.swift; git add Core/Units.swift
-cat > App/HourlyView.swift <<'S'
+# A stash, then work in progress: one staged change and two unstaged ones.
+echo "darker cards" > theme.tmp
+git stash push -q -u -m "Try a darker card style" -- theme.tmp
+printf '// Metric by default.\n' >> Core/Units.swift
+git add Core/Units.swift
+printf 'func settings() {}\n' > App/SettingsView.swift
+cat > App/TodayView.swift <<'SWIFT'
 import SwiftUI
 
-struct HourlyView: View {
-    let days: [Day]
-    @State private var selected: Hour.ID?
+struct TodayView: View {
+    let forecast: Forecast
+    var showsFeelsLike = true
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 12) {
-                ForEach(days) { day in
-                    Section(day.name) {
-                        ForEach(day.hours) { hour in
-                            HourCell(hour: hour, isSelected: hour.id == selected)
-                                .onTapGesture { selected = hour.id }
-                        }
-                    }
-                }
+        VStack(alignment: .leading, spacing: 6) {
+            Label("Today", systemImage: forecast.symbol)
+                .font(.title3.weight(.semibold))
+            Text("High \(forecast.high)°, low \(forecast.low)°")
+            if showsFeelsLike {
+                Text("Feels like \(forecast.feelsLike)°")
             }
-            .padding(.horizontal)
+            Text(forecast.summary)
+                .foregroundStyle(.secondary)
         }
+        .padding()
     }
 }
-S
-printf 'import SwiftUI\n\nstruct SettingsView: View {\n    @AppStorage("units") var units = "metric"\n    var body: some View { Picker("Units", selection: $units) { Text("Metric"); Text("Imperial") } }\n}\n' > App/SettingsView.swift
-echo "$PWD"
+SWIFT
+echo "$target"

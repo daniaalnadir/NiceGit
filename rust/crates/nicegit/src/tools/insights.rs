@@ -38,8 +38,13 @@ struct Reading {
 pub struct InsightsWindow {
     range: InsightsRange,
     reading: Option<Reading>,
-    /// The last finished read, or its error. `None` while reading and after a cancel.
+    /// The last finished read, or its error. It stays on screen, dimmed, while a new read runs,
+    /// so changing the period does not empty the window. `None` only before the first read ends.
     result: Option<Result<Insights, String>>,
+    /// When the shown result arrived, in egui's clock, so it fades in rather than popping in.
+    arrived: Option<f64>,
+    /// Whether the chart's bars have grown in yet; they grow once, when the first result arrives.
+    grown: bool,
     /// Set when the range or the repository changed, so the history is read again on the next frame.
     needs_load: bool,
     cancelled: bool,
@@ -54,7 +59,15 @@ impl Default for InsightsWindow {
 impl InsightsWindow {
     pub fn new() -> Self {
         let range = InsightsRange { period: InsightsPeriod::Year, all_branches: false };
-        Self { range, reading: None, result: None, needs_load: true, cancelled: false }
+        Self { range, reading: None, result: None, arrived: None, grown: false, needs_load: true, cancelled: false }
+    }
+
+    /// A window that starts on `period`, for screenshots.
+    #[cfg(test)]
+    pub fn with_period(period: InsightsPeriod) -> Self {
+        let mut window = Self::new();
+        window.range.period = period;
+        window
     }
 
     /// Starts a read of the history for the current range, stopping any read still running.
@@ -68,13 +81,15 @@ impl InsightsWindow {
         let (read_cancel, read_progress) = (cancel.clone(), progress.clone());
         let task = Task::spawn(ctx, move || GitClient::new().insights_with_progress(&repo, range, &read_cancel, &read_progress));
         self.reading = Some(Reading { task, cancel, progress });
-        self.result = None;
         self.cancelled = false;
         self.needs_load = false;
     }
 
-    fn controls(&mut self, ui: &mut Ui) {
+    /// The period and branch choices, followed by the progress of a read while one runs. Returns
+    /// true when the read's Cancel was clicked.
+    fn controls(&mut self, ui: &mut Ui) -> bool {
         let c = theme::of(ui);
+        let mut cancel = false;
         ui.horizontal_wrapped(|ui| {
             ui.label(RichText::new(tr("Period")).small().color(c.muted));
             let periods = [
@@ -96,7 +111,13 @@ impl InsightsWindow {
                     self.needs_load = true;
                 }
             }
+            // The progress sits at the end of the row, so nothing below moves while it runs.
+            if let Some(reading) = &self.reading {
+                ui.add_space(12.0);
+                cancel = Self::reading_line(ui, reading);
+            }
         });
+        cancel
     }
 
     /// The progress line while a read runs, with Cancel. Returns true when Cancel was clicked.
@@ -109,15 +130,9 @@ impl InsightsWindow {
         } else {
             tr_fmt!("Reading history… {count} commits so far", count = count)
         };
-        let mut cancel = false;
-        ui.horizontal(|ui| {
-            ui.spinner();
-            ui.label(RichText::new(text).color(c.muted));
-            if ui.button(tr("Cancel")).clicked() {
-                cancel = true;
-            }
-        });
-        cancel
+        ui.spinner();
+        ui.label(RichText::new(text).small().color(c.muted));
+        ui.add(egui::Button::new(tr("Cancel")).small()).clicked()
     }
 }
 
@@ -154,20 +169,23 @@ impl ToolWindow for InsightsWindow {
         if let Some(result) = self.reading.as_mut().and_then(|reading| reading.task.get().cloned()) {
             self.reading = None;
             self.result = Some(result.map_err(|error| message(&error)));
+            self.arrived = Some(ui.input(|input| input.time));
         }
 
-        self.controls(ui);
-        ui.add_space(6.0);
-        if let Some(reading) = &self.reading {
-            if Self::reading_line(ui, reading) {
-                if let Some(reading) = self.reading.take() {
-                    reading.cancel.store(true, Ordering::Relaxed);
-                }
-                self.cancelled = true;
+        if self.controls(ui) {
+            if let Some(reading) = self.reading.take() {
+                reading.cancel.store(true, Ordering::Relaxed);
             }
+            self.cancelled = true;
+        }
+        ui.add_space(6.0);
+        // Before the first read ends, the window shows its layout with placeholders, so the
+        // figures arriving fill it in rather than making it jump.
+        if self.result.is_none() && !self.cancelled {
+            egui::ScrollArea::vertical().id_salt("insights").auto_shrink([false, false]).show(ui, placeholder);
             return;
         }
-        if self.cancelled {
+        if self.cancelled && self.result.is_none() {
             widgets::empty_state(ui, icon::CHART_BAR, tr("Reading the history was cancelled."));
             ui.vertical_centered(|ui| {
                 if ui.button(tr("Read again")).clicked() {
@@ -180,27 +198,77 @@ impl ToolWindow for InsightsWindow {
             None => {}
             Some(Err(text)) => widgets::error(ui, text),
             Some(Ok(insights)) => {
+                // A new result fades in, and the first one grows its bars from the baseline. With
+                // Reduce motion, egui's animation time is zero and both happen at once.
+                let duration = if ui.style().animation_time > 0.0 { REVEAL_SECONDS } else { 0.0 };
+                let elapsed = self.arrived.map_or(f64::INFINITY, |arrived| ui.input(|input| input.time) - arrived) as f32;
+                let progress = if duration > 0.0 { (elapsed / duration).clamp(0.0, 1.0) } else { 1.0 };
+                let eased = 1.0 - (1.0 - progress).powi(3);
+                if progress < 1.0 {
+                    ui.ctx().request_repaint();
+                } else {
+                    self.grown = true;
+                }
+                let grow = if self.grown { 1.0 } else { eased };
+                // An earlier result stays readable but dims, smoothly, while the next one is read.
+                let dim = ui.ctx().animate_bool(ui.scope_id().with("insights-dim"), self.reading.is_some());
+                let opacity = (0.45 + 0.55 * eased).min(1.0 - 0.55 * dim);
                 if insights.commits == 0 {
+                    ui.multiply_opacity(opacity);
                     widgets::empty_state(ui, icon::CHART_BAR, tr("No commits in this period."));
                     return;
                 }
                 egui::ScrollArea::vertical().id_salt("insights").auto_shrink([false, false]).show(ui, |ui| {
-                    show(ui, cx, insights);
+                    ui.multiply_opacity(opacity);
+                    show(ui, cx, insights, grow);
                 });
             }
         }
     }
 }
 
-/// Everything the window shows for a finished read.
-fn show(ui: &mut Ui, cx: &mut Ctx, insights: &Insights) {
+/// How long a new result takes to fade in, in seconds.
+const REVEAL_SECONDS: f32 = 0.35;
+
+/// The window's layout before the first read ends: the summary cards, the chart's frame and the
+/// tables' headings, with muted placeholders where the figures will go.
+fn placeholder(ui: &mut Ui) {
+    let c = theme::of(ui);
+    ui.horizontal_wrapped(|ui| {
+        for caption in [tr("Commits"), tr("Authors"), tr("Active days"), tr("First to last commit")] {
+            stat(ui, caption, "–".into());
+        }
+    });
+    ui.add_space(14.0);
+    widgets::section(ui, tr("Commits over time"));
+    ui.add_space(4.0);
+    let width = ui.available_width().max(120.0);
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(width, CHART_HEIGHT + 22.0), Sense::hover());
+    let plot = Rect::from_min_size(rect.min, Vec2::new(width, CHART_HEIGHT));
+    ui.painter().line_segment([plot.left_bottom(), plot.right_bottom()], Stroke::new(1.0, c.border));
+    for section in [tr("Authors"), tr("Most changed files"), tr("Folders")] {
+        ui.add_space(14.0);
+        widgets::section(ui, section);
+        ui.add_space(4.0);
+        for row in 0..3 {
+            let (line, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 20.0), Sense::hover());
+            let length = line.width() * [0.42, 0.3, 0.36][row];
+            let bar = Rect::from_min_size(Pos2::new(line.left(), line.center().y - 5.0), Vec2::new(length, 10.0));
+            ui.painter().rect_filled(bar, 3.0, c.subtle_bg);
+        }
+    }
+}
+
+/// Everything the window shows for a finished read. `grow`, from 0 to 1, is how far the chart's
+/// bars have grown in.
+fn show(ui: &mut Ui, cx: &mut Ctx, insights: &Insights, grow: f32) {
     if insights.truncated {
         widgets::callout(ui, tr("Showing the newest 20,000 commits."), false);
         ui.add_space(6.0);
     }
     summary(ui, insights);
     ui.add_space(14.0);
-    chart(ui, insights);
+    chart(ui, insights, grow);
     ui.add_space(14.0);
     authors(ui, &insights.authors);
     ui.add_space(14.0);
@@ -235,8 +303,9 @@ fn stat(ui: &mut Ui, caption: &str, value: String) {
     );
 }
 
-/// Commits over time as bars, one per bucket, which shrink to fit the width.
-fn chart(ui: &mut Ui, insights: &Insights) {
+/// Commits over time as bars, one per bucket, which shrink to fit the width. `grow` scales the
+/// bars' heights while they grow in.
+fn chart(ui: &mut Ui, insights: &Insights, grow: f32) {
     let c = theme::of(ui);
     widgets::section(ui, tr("Commits over time"));
     ui.add_space(4.0);
@@ -255,7 +324,7 @@ fn chart(ui: &mut Ui, insights: &Insights) {
             continue;
         }
         let x = plot.left() + slot * (index as f32 + 0.5);
-        let height = bucket.commits as f32 / max as f32 * (CHART_HEIGHT - 2.0);
+        let height = bucket.commits as f32 / max as f32 * (CHART_HEIGHT - 2.0) * grow;
         let half = (slot * 0.36).max(0.5);
         let bar = Rect::from_min_max(Pos2::new(x - half, plot.bottom() - height), Pos2::new(x + half, plot.bottom()));
         painter.rect_filled(bar, 1.0, c.accent);
@@ -345,7 +414,8 @@ fn files(ui: &mut Ui, cx: &mut Ctx, files: &[FileStat]) {
         ui.label(RichText::new(tr("No files changed in this period.")).small().color(c.muted));
         return;
     }
-    let path_width = (ui.available_width() - 190.0).max(120.0);
+    // The path takes what the two count columns and the gaps between the three columns leave.
+    let path_width = (ui.available_width() - (90.0 + 90.0 + 2.0 * ui.spacing().item_spacing.x)).max(120.0);
     for file in files {
         ui.horizontal(|ui| {
             let shown = truncate_from_left(ui, &file.path, path_width);
@@ -373,7 +443,8 @@ fn folders(ui: &mut Ui, folders: &[FolderStat]) {
     widgets::section(ui, tr("Folders"));
     ui.add_space(4.0);
     let max = folders.iter().map(|folder| folder.commits).max().unwrap_or(0).max(1);
-    let name_width = (ui.available_width() - 190.0).max(120.0);
+    // The name takes what the bar column and the gap before it leave.
+    let name_width = (ui.available_width() - (190.0 + ui.spacing().item_spacing.x)).max(120.0);
     for folder in folders.iter().take(FOLDER_LIMIT) {
         ui.horizontal(|ui| {
             left_cell(ui, [name_width, 20.0], egui::Label::new(RichText::new(&folder.name)).truncate());

@@ -1007,3 +1007,65 @@ fn profiles_screenshot() {
     settle(&mut harness);
     save(&mut harness, &folder, "profiles-manage-dark");
 }
+
+/// The website's screenshots: the demo repository from `scripts/website-demo-repository.sh` in
+/// five colour themes, each showing a different part of the app, at twice the scale. Pass the
+/// repository's `Weather` folder as `NICEGIT_SCREENSHOT_REPO`.
+#[test]
+#[ignore = "renders the website screenshots; run on request"]
+fn website_screenshots() {
+    use crate::theme::{ColorTheme, GraphPalette};
+    let (Some(folder), Some(repo)) =
+        (std::env::var_os("NICEGIT_SCREENSHOTS").map(PathBuf::from), std::env::var_os("NICEGIT_SCREENSHOT_REPO").map(PathBuf::from))
+    else {
+        eprintln!("Set NICEGIT_SCREENSHOTS to a folder and NICEGIT_SCREENSHOT_REPO to the demo repository.");
+        return;
+    };
+    std::fs::create_dir_all(&folder).unwrap();
+    let open = |theme: ColorTheme, appearance: Appearance| -> App {
+        let repo = repo.clone();
+        let mut harness = Harness::builder()
+            .with_size(egui::vec2(1440.0, 900.0))
+            .with_pixels_per_point(2.0)
+            .wgpu()
+            .build_eframe(move |cc| NiceGitApp::new(cc, Some(repo)));
+        let settings = &mut harness.state_mut().settings;
+        settings.appearance = appearance;
+        settings.color_theme = theme;
+        settings.graph_palette = GraphPalette::Pastel;
+        // The repositories column would show the demo's temporary path.
+        settings.show_repositories = false;
+        loaded(&mut harness);
+        run_until(&mut harness, 10, |h| h.state().repo().is_some_and(|r| r.worktree_summaries.len() >= 3));
+        settle(&mut harness);
+        harness
+    };
+
+    // The whole window: history, worktrees with their agents, and the changes.
+    let mut harness = open(ColorTheme::Blossom, Appearance::Light);
+    save(&mut harness, &folder, "site-history-blossom");
+
+    // A changed file's diff, ready to stage line by line.
+    let mut harness = open(ColorTheme::Mint, Appearance::Light);
+    harness.get_all_by_label("App/TodayView.swift").next().expect("the changed file").click();
+    wait(&mut harness, "the diff", |h| h.state().repo().is_some_and(|r| r.diff.is_some() && !r.diff_loading));
+    settle(&mut harness);
+    save(&mut harness, &folder, "site-diff-mint");
+
+    // Settings, with the colour themes to choose from.
+    let mut harness = open(ColorTheme::Sky, Appearance::Light);
+    harness.state_mut().show_settings = true;
+    run_until(&mut harness, 2, |_| false);
+    save(&mut harness, &folder, "site-settings-sky");
+
+    // Insights: commits over time, authors, and the files that change most.
+    let mut harness = open(ColorTheme::Peach, Appearance::Light);
+    harness.state_mut().open_tool(Box::new(crate::tools::insights::InsightsWindow::with_period(nicegit_core::insights::InsightsPeriod::Days30)));
+    run_until(&mut harness, 10, |h| shows_text(h, "Most changed files"));
+    run_until(&mut harness, 2, |_| false);
+    save(&mut harness, &folder, "site-insights-peach");
+
+    // Lavender, dark: the same history after dark.
+    let mut harness = open(ColorTheme::Lavender, Appearance::Dark);
+    save(&mut harness, &folder, "site-history-lavender-dark");
+}

@@ -46,18 +46,29 @@ fn settings_anchor(ui: &mut egui::Ui, index: usize) {
 }
 
 /// The list of Settings' parts: a click scrolls to one, and the part in view is highlighted.
+/// The width of the list of sections on the left of Settings.
+const NAV_WIDTH: f32 = 132.0;
+/// The size of a theme tile, and the gap between tiles.
+const TILE_SIZE: egui::Vec2 = egui::vec2(88.0, 80.0);
+const TILE_GAP: f32 = 8.0;
+/// The width of Settings' contents: the list, the rule beside it with the gaps either side
+/// (`item_spacing.x` is 8), and the row of theme tiles. The scroll bar floats over the contents,
+/// so it needs no room of its own.
+const SETTINGS_WIDTH: f32 =
+    NAV_WIDTH + 8.0 + 9.0 + 8.0 + TILE_SIZE.x * theme::ColorTheme::ALL.len() as f32 + TILE_GAP * (theme::ColorTheme::ALL.len() - 1) as f32;
+
 fn settings_nav(ui: &mut egui::Ui, viewport: egui::Rect) {
     let tops: Vec<f32> = ui.data(|data| data.get_temp(tops_id())).unwrap_or_default();
     // The part in view is the last whose heading is above the upper third of the settings.
     let line = viewport.top() + viewport.height() / 3.0;
     let current = tops.iter().rposition(|&top| top <= line).unwrap_or(0);
     ui.vertical(|ui| {
-        ui.set_width(132.0);
+        ui.set_width(NAV_WIDTH);
         ui.spacing_mut().item_spacing.y = 2.0;
         ui.add_space(2.0);
         for (index, page) in settings_pages().into_iter().enumerate() {
             let selected = index == current;
-            let button = egui::Button::selectable(selected, page).min_size(egui::vec2(132.0, 26.0));
+            let button = egui::Button::selectable(selected, page).min_size(egui::vec2(NAV_WIDTH, 26.0));
             if ui.add(button).clicked() {
                 ui.data_mut(|data| data.insert_temp(jump_id(), index));
             }
@@ -120,22 +131,27 @@ impl NiceGitApp {
         let mut reload_diff = false;
         let mut show_shortcuts = false;
         let mut take_tour = false;
-        // The window never grows past the app's window: its title bar, with the close button, stays
-        // on screen and the settings scroll beneath it.
-        let max_height = (ctx.content_rect().height() - 190.0).max(200.0);
+        // The window stays below the toolbar and never grows past the app's window: its title bar,
+        // with the close button, stays on screen and the settings scroll beneath it.
+        let area = ctx.content_rect().with_min_y(ctx.content_rect().top().max(self.toolbar_bottom + 8.0));
+        let max_height = (area.height() - 130.0).max(200.0);
         let window_id = egui::Id::unique("settings window");
+        // A window's width includes its frame's margins and stroke.
+        let outer_width = SETTINGS_WIDTH + egui::Frame::window(&ctx.global_style()).total_margin().sum().x;
         egui::Window::new(tr("Settings"))
             .id(window_id)
             .open(&mut open)
             .collapsible(false)
             .resizable(false)
-            // One width from the first frame, so nothing moves while the window settles.
-            .default_width(600.0)
-            .min_width(600.0)
-            .max_width(600.0)
+            // One width from the first frame, so nothing moves while the window settles. It fits
+            // the widest row, the theme tiles, so the title bar spans the whole window.
+            .default_width(outer_width)
+            .min_width(outer_width)
+            .max_width(outer_width)
             .default_height(max_height)
             .pivot(egui::Align2::CENTER_CENTER)
-            .default_pos(ctx.content_rect().center())
+            .default_pos(area.center())
+            .constrain_to(area)
             .show(ctx, |ui| {
               let viewport = ui.data(|data| data.get_temp::<egui::Rect>(egui::Id::unique("settings viewport"))).unwrap_or(egui::Rect::NOTHING);
               ui.horizontal_top(|ui| {
@@ -196,7 +212,7 @@ impl NiceGitApp {
                 let preview_dark = if separate { false } else { ui.visuals().dark_mode };
                 // One row of tiles also sets the window's width, which the footer's links need.
                 ui.horizontal(|ui| {
-                    ui.spacing_mut().item_spacing = egui::vec2(8.0, 10.0);
+                    ui.spacing_mut().item_spacing = egui::vec2(TILE_GAP, 10.0);
                     for choice in theme::ColorTheme::ALL {
                         if theme_tile(ui, choice, self.settings.color_theme == choice, preview_dark).clicked() {
                             self.settings.color_theme = choice;
@@ -209,7 +225,7 @@ impl NiceGitApp {
                     ui.label(RichText::new(tr("Dark mode theme")).small().color(c.muted));
                     ui.add_space(2.0);
                     ui.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing = egui::vec2(8.0, 10.0);
+                        ui.spacing_mut().item_spacing = egui::vec2(TILE_GAP, 10.0);
                         for choice in theme::ColorTheme::ALL {
                             if theme_tile(ui, choice, self.settings.dark_color_theme == choice, true).clicked() {
                                 self.settings.dark_color_theme = choice;
@@ -646,7 +662,7 @@ impl NiceGitApp {
 fn theme_tile(ui: &mut egui::Ui, choice: theme::ColorTheme, selected: bool, dark: bool) -> egui::Response {
     use egui::{pos2, vec2, CornerRadius, Rect, Stroke};
     let c = theme::of(ui);
-    let (rect, response) = ui.allocate_exact_size(vec2(88.0, 80.0), egui::Sense::click());
+    let (rect, response) = ui.allocate_exact_size(TILE_SIZE, egui::Sense::click());
     let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
     if !ui.is_rect_visible(rect) {
         return response;

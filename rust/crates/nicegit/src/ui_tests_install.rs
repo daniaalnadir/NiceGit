@@ -61,7 +61,7 @@ fn a_manual_copy_keeps_only_the_download_link() {
     let mut harness = open(repo.path());
     loaded(&mut harness);
     show_update(&mut harness);
-    assert!(harness.query_by_label("Download").is_some(), "the download link is always there");
+    assert!(harness.query_by_label("Download").is_some(), "a copy that cannot install itself links to the download");
     assert!(harness.query_by_label("Download and install").is_none(), "a copy that cannot replace itself offers no install");
 }
 
@@ -76,7 +76,7 @@ fn a_mac_app_offers_install_and_asks_before_anything_is_downloaded() {
     loaded(&mut harness);
     show_update(&mut harness);
 
-    assert!(harness.query_by_label("Download").is_some());
+    assert!(harness.query_by_label("Download").is_none(), "a copy that installs itself is not sent to the releases page");
     harness.get_by_label("Download and install").click();
     wait(&mut harness, "the install confirmation", confirmation_open);
     match &harness.state().dialog {

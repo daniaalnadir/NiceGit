@@ -296,6 +296,7 @@ impl NiceGitApp {
                     ui.horizontal(|ui| self.profile_picker(ui));
                 }
             });
+        self.toolbar_bottom = toolbar.response.rect.bottom();
         if self.snapshot().is_some() {
             self.tour_targets.toolbar = Some(toolbar.response.rect);
         }
