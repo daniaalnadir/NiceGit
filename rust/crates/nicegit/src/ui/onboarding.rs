@@ -579,7 +579,7 @@ fn loading_bubble(ctx: &egui::Context, screen: Rect) {
 /// Draws Sprig at `size` wide, keeping the picture's shape. Nothing is drawn if it failed to load.
 fn sprig(ui: &mut Ui, pictures: &Pictures, pose: Pose, size: f32) {
     if let Some(texture) = pictures.of(pose) {
-        let shape = texture.size_vec2();
+        let shape = texture.resolution_vec2();
         let height = if shape.x > 0.0 { size * shape.y / shape.x } else { size };
         ui.add(egui::Image::new((texture.id(), egui::vec2(size, height))).alt_text("Sprig"));
     }

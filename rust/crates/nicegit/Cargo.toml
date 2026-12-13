@@ -17,13 +17,13 @@ nicegit-core = { path = "../nicegit-core" }
 # "system_fonts" finds a system font for characters the bundled fonts lack (Chinese, Japanese,
 # Korean, Arabic, Hebrew, Thai, emoji in commit messages and file names), loaded only when one
 # is first shown; without it they draw as empty boxes.
-eframe = { version = "0.37", default-features = false, features = ["accesskit", "clipboard", "default_fonts", "glow", "links", "persistence", "system_fonts", "wayland", "x11"] }
-egui = { version = "0.37", features = ["experimental"] } # exposes `egui::theme`, for the button style
+eframe = { version = "0.38", default-features = false, features = ["accesskit", "clipboard", "default_fonts", "glow", "links", "persistence", "system_fonts", "wayland", "x11"] }
+egui = { version = "0.38", features = ["experimental"] } # exposes `egui::theme`, for the button style
 # Reads the clipboard for the Paste item of a text field's right-click menu; egui can only write it.
-arboard = { version = "3.6", default-features = false }
+arboard = { version = "3.7", default-features = false }
 rfd = "0.18"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "bmp", "webp", "tiff", "ico"] }
-egui-phosphor = "0.14.0"
+egui-phosphor = "0.15.0"
 serde = { version = "1.0.229", features = ["derive"] }
 # The start-up hint file (see preload.rs), in the format eframe already uses for settings.
 ron = "0.12"
@@ -40,12 +40,12 @@ sys-locale = "0.3"
 # Windows machines without GPU drivers (virtual machines, Remote Desktop) lack the OpenGL 2.0
 # the default renderer needs; wgpu draws through Direct3D 12, with a software fallback.
 [target.'cfg(windows)'.dependencies]
-eframe = { version = "0.37", default-features = false, features = ["wgpu"] }
+eframe = { version = "0.38", default-features = false, features = ["wgpu"] }
 
 # On macOS, wgpu draws through Metal and has the window ready sooner than OpenGL, which macOS
 # deprecated. NICEGIT_RENDERER=glow switches back.
 [target.'cfg(target_os = "macos")'.dependencies]
-eframe = { version = "0.37", default-features = false, features = ["wgpu"] }
+eframe = { version = "0.38", default-features = false, features = ["wgpu"] }
 
 # The local time of day for the command log's times, which the standard library cannot give.
 [target.'cfg(unix)'.dependencies]
@@ -55,7 +55,7 @@ libc = "0.2"
 winresource = "0.1"
 
 [dev-dependencies]
-egui_kittest = { version = "0.37", features = ["eframe", "wgpu"] }
+egui_kittest = { version = "0.38", features = ["eframe", "wgpu"] }
 tempfile = "3"
 
 [package.metadata.deb]
