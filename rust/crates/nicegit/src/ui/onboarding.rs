@@ -296,6 +296,7 @@ impl NiceGitApp {
 
     /// Runs what the person chose once the identity is settled.
     fn follow_onboarding(&mut self, after: AfterIdentity, name: &str, email: &str) {
+        self.make_default_profile(name, email);
         match after {
             AfterIdentity::Tour => self.start_practice_tour(name, email),
             AfterIdentity::Open => {

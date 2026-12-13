@@ -71,6 +71,76 @@ pub struct DiffContent {
     /// The diff as word rows, worked out when first needed. Boxed, since only the Words layout
     /// uses it and it would otherwise add to every diff's size.
     words: std::sync::OnceLock<Box<WordPlan>>,
+    /// How each line's Git file header is shown: most are hidden, and a diff of several files
+    /// keeps one banner naming each file.
+    headers: Vec<Header>,
+}
+
+/// How a line is shown with respect to Git's file headers.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Header {
+    /// Not a file header, or one worth reading (a mode change, rename, or binary note).
+    Shown,
+    /// `diff --git`, `index`, `---` or `+++`: Git's bookkeeping, which repeats the path the panel
+    /// already shows, so it takes no room.
+    Hidden,
+    /// The `diff --git` line of a diff covering several files, drawn as a banner with the path.
+    File(String),
+}
+
+/// Works out which lines are Git's file headers and how each is shown. Only metadata before a
+/// file's first hunk is considered, since file content can resemble these headers.
+fn file_headers(lines: &[DiffLine]) -> Vec<Header> {
+    let starts_file = |line: &DiffLine| {
+        line.kind == DiffLineKind::Metadata && ["diff --git ", "diff --cc ", "diff --combined "].iter().any(|p| line.text.starts_with(p))
+    };
+    let several = lines.iter().filter(|line| starts_file(line)).count() > 1;
+    let mut headers = vec![Header::Shown; lines.len()];
+    let mut in_header = false;
+    let mut banner: Option<usize> = None;
+    for (index, line) in lines.iter().enumerate() {
+        if starts_file(line) {
+            in_header = true;
+            headers[index] = if several {
+                banner = Some(index);
+                Header::File(path_of_diff_line(&line.text))
+            } else {
+                Header::Hidden
+            };
+            continue;
+        }
+        if line.kind != DiffLineKind::Metadata {
+            in_header = false;
+            continue;
+        }
+        if !in_header {
+            continue;
+        }
+        if line.text.starts_with("index ") {
+            headers[index] = Header::Hidden;
+        } else if let Some(path) = line.text.strip_prefix("+++ ").or_else(|| line.text.strip_prefix("--- ")) {
+            headers[index] = Header::Hidden;
+            // The new path names the file best; a deleted file has only the old one.
+            let path = path.strip_prefix("b/").or_else(|| path.strip_prefix("a/"));
+            if let (Some(path), Some(banner)) = (path, banner) {
+                if line.text.starts_with("+++ ") || !matches!(&headers[banner], Header::File(p) if !p.is_empty()) {
+                    headers[banner] = Header::File(path.to_string());
+                }
+            }
+        }
+    }
+    headers
+}
+
+/// A readable path from a `diff --git a/x b/x` line, used until a `+++` line gives a better one.
+fn path_of_diff_line(text: &str) -> String {
+    let rest = text.split_once(' ').and_then(|(_, rest)| rest.split_once(' ')).map_or(text, |(_, rest)| rest);
+    let half = rest.len() / 2;
+    // With equal paths the line reads "a/x b/x": the second half, after the space, is "b/x".
+    match rest.get(half + 1..).and_then(|second| second.strip_prefix("b/")) {
+        Some(path) if rest.get(..half).and_then(|first| first.strip_prefix("a/")) == Some(path) => path.to_string(),
+        _ => rest.to_string(),
+    }
 }
 
 /// A word diff prepared for display: its rows, the row each line is drawn in, and how tall
@@ -99,6 +169,7 @@ impl DiffContent {
         let max_columns = line_columns.iter().copied().max().unwrap_or(0);
         let highlights = inline::highlights(&lines);
         let syntax = syntax::Plan::new(&lines);
+        let headers = file_headers(&lines);
         Self {
             title,
             lines,
@@ -111,6 +182,31 @@ impl DiffContent {
             blocks: Default::default(),
             syntax,
             words: Default::default(),
+            headers,
+        }
+    }
+
+    /// Whether a line is one of Git's file headers that takes no room.
+    fn is_hidden(&self, line: usize) -> bool {
+        self.headers.get(line) == Some(&Header::Hidden)
+    }
+
+    /// The path a file banner names, when the line is one.
+    fn file_banner(&self, line: usize) -> Option<&str> {
+        match self.headers.get(line) {
+            Some(Header::File(path)) => Some(path),
+            _ => None,
+        }
+    }
+
+    /// Whether a row of the current layout is only hidden headers.
+    fn row_hidden(&self, row: usize, words: bool, split: bool) -> bool {
+        if words {
+            matches!(self.word_plan().rows[row], WordRow::Context(line) | WordRow::Other(line) if self.is_hidden(line))
+        } else if split {
+            matches!(self.split[row], SplitRow::Banner(line) if self.is_hidden(line))
+        } else {
+            self.is_hidden(row)
         }
     }
 
@@ -399,7 +495,9 @@ fn show_inner(ui: &mut Ui, content: &DiffContent, options: &mut DiffOptions, fin
     let mut top = 0.0;
     for row in 0..rows {
         tops.push(top);
-        top += if let Some(heights) = &word_heights {
+        top += if content.row_hidden(row, words, split) {
+            0.0
+        } else if let Some(heights) = &word_heights {
             style.measured_block_height(heights[row])
         } else if split {
             style.split_row_height(&content.split[row])
@@ -443,6 +541,10 @@ fn show_inner(ui: &mut Ui, content: &DiffContent, options: &mut DiffOptions, fin
             let first = tops.partition_point(|top| *top <= viewport.min.y).saturating_sub(1);
             let last = tops.partition_point(|top| *top < viewport.max.y).min(rows);
             for row in first..last {
+                // Hidden headers take no room and draw nothing.
+                if tops[row + 1] <= tops[row] {
+                    continue;
+                }
                 let rect = Rect::from_min_size(origin + vec2(0.0, tops[row]), vec2(view.style.total, tops[row + 1] - tops[row]));
                 if words {
                     draw_word_row(ui, row, rect, &view);
@@ -474,7 +576,24 @@ fn show_inner(ui: &mut Ui, content: &DiffContent, options: &mut DiffOptions, fin
                         .id_salt(("block buttons", first_row))
                         .max_rect(area)
                         .layout(egui::Layout::right_to_left(egui::Align::Center));
+                    // A backing in the diff's own colour, so code beneath a long line never shows
+                    // between or through the buttons.
+                    let backing = ui.painter().add(egui::Shape::Noop);
                     let shown = ui.scope_builder(builder, |ui| block_buttons(ui, buttons)).inner;
+                    // The line under the buttons: the right side's in a split diff, where an empty
+                    // side is shaded.
+                    let under = if split {
+                        match content.split[first_row] {
+                            SplitRow::Pair { right: Some(line), .. } => line_background(content.lines[line].kind, &view.style.colors),
+                            _ => Some(view.style.colors.subtle_bg),
+                        }
+                    } else {
+                        block.iter().next().and_then(|&line| line_background(content.lines[line].kind, &view.style.colors))
+                    };
+                    let behind = shown.rect.expand2(vec2(4.0, 0.0));
+                    let mut shapes = vec![egui::Shape::rect_filled(behind, 0.0, ui.visuals().panel_fill)];
+                    shapes.extend(under.map(|color| egui::Shape::rect_filled(behind, 0.0, color)));
+                    ui.painter().set(backing, egui::Shape::Vec(shapes));
                     drawn.push(shown.rect);
                     if let Some(action) = shown.action {
                         response.block_action = Some((action, block.clone()));
@@ -831,9 +950,25 @@ impl View<'_> {
         // Code is coloured by its language, unless a header is elided or the line is not code.
         let syntax_spans = self.content.syntax.line_spans(ui.ctx(), &self.content.lines, line, self.style.dark);
         let syntax_line: &[syntax::Span] = syntax_spans.as_ref().map_or(&[], |(spans, index)| spans[*index].as_slice());
-        let mut job = match &elided {
-            Some(text) => layout(text, &self.style.font, text_color, &[], &[]),
-            None => layout(&diff_line.text, &self.style.font, text_color, &self.spans(line), syntax_line),
+        let banner = self.content.file_banner(line);
+        if banner.is_some() {
+            // A file's banner in a diff of several files: a band naming the file, with a rule
+            // above it to separate it from the previous file.
+            painter.rect_filled(rect_own, 0.0, colors.subtle_bg);
+            if line > 0 {
+                painter.hline(rect.x_range(), rect.top() + 0.5, Stroke::new(1.0, colors.border));
+            }
+        }
+        let mut job = match (&elided, banner) {
+            (_, Some(path)) => {
+                let font = FontId::proportional(self.style.font.size);
+                let mut job = layout(&format!("{} {path}", icon::FILE), &font, self.style.text, &[], &[]);
+                job.wrap.max_rows = 1;
+                job.wrap.overflow_character = Some('…');
+                job
+            }
+            (Some(text), None) => layout(text, &self.style.font, text_color, &[], &[]),
+            (None, None) => layout(&diff_line.text, &self.style.font, text_color, &self.spans(line), syntax_line),
         };
         if wrap {
             // Lines wrap between words where they can, as measured for the row heights.
@@ -903,7 +1038,11 @@ fn draw_word_row(ui: &mut Ui, row: usize, rect: Rect, view: &View) {
 /// only while a screen reader listens.
 fn name_line(ui: &Ui, rect: Rect, view: &View, line: usize) {
     let response = ui.interact(rect, view.drag_id.with(("line text", line)), Sense::hover());
-    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, line_label(&view.content.lines[line])));
+    let label = || match view.content.file_banner(line) {
+        Some(path) => path.to_string(),
+        None => line_label(&view.content.lines[line]),
+    };
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, label()));
 }
 
 /// What a screen reader says for one line of a diff: its kind, its number, then its text.
@@ -1028,12 +1167,14 @@ fn line_button(ui: &mut Ui, view: &View, rect: Rect, line: usize, response: &mut
     button.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &name));
     let colors = view.style.colors;
     let line_hovered = ui.rect_contains_pointer(rect);
+    // Quiet until the pointer is on the line, so a long run of changes is not a column of
+    // buttons; still visible, so the hint above it has something to point at.
     let color = if button.hovered() {
         colors.accent_text
     } else if line_hovered {
         colors.accent
     } else {
-        view.style.muted
+        view.style.muted.gamma_multiply(0.55)
     };
     if button.hovered() {
         ui.painter().rect_filled(area.shrink(2.0), 4.0, colors.accent);
@@ -1094,7 +1235,7 @@ fn set_selected(options: &mut DiffOptions, line: usize, selected: bool) -> bool 
 /// Draws the find bar and handles its controls. Returns the matches for this frame and the line
 /// to scroll to, if navigation moved.
 fn find_bar_row(ui: &mut Ui, content: &DiffContent, options: &mut DiffOptions) -> (Vec<Occurrence>, Option<usize>) {
-    let mut occurrences = find_occurrences(&content.lines, &options.find.query);
+    let mut occurrences = content_occurrences(content, &options.find.query);
     let mut scroll_to = None;
     let muted = theme::of(ui).muted;
     ui.horizontal(|ui| {
@@ -1109,7 +1250,7 @@ fn find_bar_row(ui: &mut Ui, content: &DiffContent, options: &mut DiffOptions) -
             edit.request_focus();
         }
         if edit.changed() {
-            occurrences = find_occurrences(&content.lines, &options.find.query);
+            occurrences = content_occurrences(content, &options.find.query);
             options.find.current = 0;
             scroll_to = occurrences.first().map(|occurrence| occurrence.line);
         }
@@ -1142,6 +1283,13 @@ fn find_bar_row(ui: &mut Ui, content: &DiffContent, options: &mut DiffOptions) -
 struct Occurrence {
     line: usize,
     range: Range<usize>,
+}
+
+/// Matches of `query` in the lines the view shows as written; file headers are left out.
+fn content_occurrences(content: &DiffContent, query: &str) -> Vec<Occurrence> {
+    let mut found = find_occurrences(&content.lines, query);
+    found.retain(|occurrence| content.headers.get(occurrence.line) == Some(&Header::Shown));
+    found
 }
 
 fn find_occurrences(lines: &[DiffLine], query: &str) -> Vec<Occurrence> {
@@ -1525,5 +1673,54 @@ mod tests {
         }
         assert_eq!(elide_header("index 1f0d598..ae14e08 100644", 20), None, "a line without paths has its end cut");
         assert_eq!(elide_header(header, 15), None, "with no boundary leaving room, the end is cut");
+    }
+
+    fn meta(text: &str) -> DiffLine {
+        DiffLine { text: text.into(), kind: DiffLineKind::Metadata, old_number: None, new_number: None }
+    }
+
+    fn code(text: &str, kind: DiffLineKind) -> DiffLine {
+        DiffLine { text: text.into(), kind, old_number: Some(1), new_number: Some(1) }
+    }
+
+    #[test]
+    fn a_single_files_git_headers_take_no_room() {
+        let lines = vec![
+            meta("diff --git a/notes.txt b/notes.txt"),
+            meta("index 66a52ee..0f4a1ac 100644"),
+            meta("--- a/notes.txt"),
+            meta("+++ b/notes.txt"),
+            DiffLine { text: "@@ -1 +1 @@".into(), kind: DiffLineKind::Hunk, old_number: None, new_number: None },
+            code("--- not a header", DiffLineKind::Deletion),
+            code("+++ not a header", DiffLineKind::Addition),
+            meta("\\ No newline at end of file"),
+        ];
+        let headers = file_headers(&lines);
+        assert_eq!(&headers[..4], &[Header::Hidden, Header::Hidden, Header::Hidden, Header::Hidden]);
+        assert!(headers[4..].iter().all(|header| *header == Header::Shown), "{headers:?}");
+    }
+
+    #[test]
+    fn several_files_keep_a_banner_naming_each() {
+        let lines = vec![
+            meta("diff --git a/a.txt b/a.txt"),
+            meta("new file mode 100644"),
+            meta("index 0000000..e69de29"),
+            meta("--- /dev/null"),
+            meta("+++ b/a.txt"),
+            DiffLine { text: "@@ -0,0 +1 @@".into(), kind: DiffLineKind::Hunk, old_number: None, new_number: None },
+            code("+one", DiffLineKind::Addition),
+            meta("diff --git a/old dir/b.txt b/old dir/b.txt"),
+            meta("deleted file mode 100644"),
+            meta("--- a/old dir/b.txt"),
+            meta("+++ /dev/null"),
+        ];
+        let headers = file_headers(&lines);
+        assert_eq!(headers[0], Header::File("a.txt".into()));
+        assert_eq!(headers[1], Header::Shown, "a mode change is worth reading");
+        assert_eq!(headers[7], Header::File("old dir/b.txt".into()), "a deleted file is named by its old path");
+        assert_eq!(headers[8], Header::Shown);
+        assert_eq!(&headers[9..], &[Header::Hidden, Header::Hidden]);
+        assert_eq!(path_of_diff_line("diff --git a/x y b/x y"), "x y");
     }
 }

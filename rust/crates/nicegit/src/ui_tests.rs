@@ -205,17 +205,10 @@ pub(crate) fn wait_for_commit_file(harness: &mut Harness<'static, NiceGitApp>, l
     });
 }
 
-/// Clicks a toolbar button, through the More menu when it did not fit on the toolbar.
+/// Clicks a toolbar button by its name; every button is always on the toolbar.
 pub(crate) fn toolbar_button(harness: &mut Harness<'static, NiceGitApp>, label: &str) {
     settle(harness);
-    let role = egui::accesskit::Role::Button;
-    if harness.query_by_role_and_label(role, label).is_some() {
-        harness.get_by_role_and_label(role, label).click();
-    } else {
-        harness.get_by_label("More").click();
-        settle(harness);
-        harness.get_by_label_contains(&format!("  {label}")).click();
-    }
+    harness.get_by_role_and_label(egui::accesskit::Role::Button, label).click();
     harness.step();
 }
 
@@ -1296,7 +1289,8 @@ fn double_clicking_a_panel_edge_restores_its_width() {
     assert!((restored - default).abs() < 2.0, "restored {restored} to the default {default}");
 }
 
-/// With the repositories column hidden, its Show button sits at the top left of the sidebar, and
+/// With the repositories column hidden, its Show button sits at the top left of the sidebar, under
+/// the toolbar, and
 /// showing the column forgets recent repositories whose folders are gone.
 #[test]
 fn showing_the_hidden_repositories_column_from_the_top_left_forgets_missing_folders() {
@@ -1313,7 +1307,8 @@ fn showing_the_hidden_repositories_column_from_the_top_left_forgets_missing_fold
 
     let show = harness.get_by_label("Show repositories");
     assert!(show.rect().left() < 60.0, "the toggle is at the left edge of the window: {:?}", show.rect());
-    assert!(show.rect().top() < 60.0, "the toggle is at the top of the window, not in the status bar: {:?}", show.rect());
+    // The toolbar spans the top of the window; the toggle is just under it, not in the status bar.
+    assert!(show.rect().top() < 120.0, "the toggle is at the top of the window, not in the status bar: {:?}", show.rect());
     show.click();
     settle(&mut harness);
 

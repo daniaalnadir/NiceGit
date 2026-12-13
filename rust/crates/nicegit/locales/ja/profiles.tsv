@@ -29,3 +29,5 @@ Work	仕事
 Commits made in this profile's repositories, including in the terminal, use this name and email. With a signing key, they are signed too.	このプロファイルのリポジトリでのコミット（ターミナルを含む）には、この名前とメールが使われます。署名鍵を設定すると署名もされます。
 Optional	任意
 The terminal was restarted so its commits use the profile's settings.	プロファイルの設定でコミットされるよう、ターミナルを再起動しました。
+Profile	プロファイル
+Default	デフォルト

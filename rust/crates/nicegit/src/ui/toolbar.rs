@@ -14,7 +14,7 @@ use crate::ui::dialogs::{Dialog, InputKind};
 
 /// Space either side of a labelled button's label.
 const LABEL_PADDING: f32 = 7.0;
-/// The narrowest a button is, and the width of the More menu.
+/// The narrowest a button is, and its width as an icon alone.
 const COMPACT_WIDTH: f32 = 34.0;
 /// The width of the arrow beside a button that has a menu of choices.
 const CARET_WIDTH: f32 = 16.0;
@@ -84,8 +84,20 @@ impl ToolItem {
 
     /// The room the button takes, including its arrow.
     fn width(&self, ui: &Ui) -> f32 {
-        let caret = self.menu || self.history.is_some();
-        tool_width(ui, &self.label) + 2.0 + if caret { CARET_WIDTH + 2.0 } else { 0.0 }
+        tool_width(ui, &self.label) + 2.0 + self.caret_width()
+    }
+
+    /// The width shown as an icon alone, in a narrow window.
+    fn compact_width(&self) -> f32 {
+        COMPACT_WIDTH + 2.0 + self.caret_width()
+    }
+
+    fn caret_width(&self) -> f32 {
+        if self.menu || self.history.is_some() {
+            CARET_WIDTH + 2.0
+        } else {
+            0.0
+        }
     }
 }
 
@@ -171,12 +183,13 @@ fn menu_caret(ui: &mut Ui, label: &str, hover: &str) -> egui::Response {
     response
 }
 
-/// A toolbar button: an icon below its short label, which always shows.
-fn tool(ui: &mut Ui, glyph: &str, label: &str, tooltip: &str, enabled: bool) -> egui::Response {
+/// A toolbar button: an icon above its short label, or the icon alone when `compact`, with the
+/// label then leading its tooltip.
+fn tool(ui: &mut Ui, glyph: &str, label: &str, tooltip: &str, enabled: bool, compact: bool) -> egui::Response {
     let c = theme::of(ui);
-    let size = egui::vec2(tool_width(ui, label), 44.0);
+    let size = egui::vec2(if compact { COMPACT_WIDTH } else { tool_width(ui, label) }, 44.0);
     let (rect, response) = ui.allocate_exact_size(size, if enabled { egui::Sense::click() } else { egui::Sense::hover() });
-    let response = response.on_hover_text(tooltip);
+    let response = if compact { response.on_hover_text(format!("{label}: {tooltip}")) } else { response.on_hover_text(tooltip) };
     // Screen readers and UI tests find the button by its label.
     response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, label));
     if ui.is_rect_visible(rect) {
@@ -187,6 +200,10 @@ fn tool(ui: &mut Ui, glyph: &str, label: &str, tooltip: &str, enabled: bool) -> 
         // text in both themes and keeps about 3:1 contrast on the toolbar background. Scaling its
         // alpha instead washed it out to near-invisible on light backgrounds.
         let color = if enabled { ui.visuals().text_color() } else { c.muted };
+        if compact {
+            ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, glyph, egui::FontId::proportional(20.0), color);
+            return response;
+        }
         // The icon above its label, as macOS toolbars draw them.
         ui.painter().text(
             rect.center_top() + egui::vec2(0.0, 3.0),
@@ -200,7 +217,9 @@ fn tool(ui: &mut Ui, glyph: &str, label: &str, tooltip: &str, enabled: bool) -> 
             egui::Align2::CENTER_BOTTOM,
             label,
             egui::FontId::proportional(10.5),
-            if enabled { c.muted.lerp_to_gamma(color, 0.55) } else { color },
+            // An enabled label sits close to the icon's colour, so the step down to a disabled
+            // button (muted icon and label) is plain at a glance.
+            if enabled { c.muted.lerp_to_gamma(color, 0.8) } else { color },
         );
     }
     response
@@ -406,6 +425,9 @@ impl NiceGitApp {
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 2.0;
             let name = self.repo().map(|r| r.name()).unwrap_or_default();
+            // The profile comes first, so switching between work and personal is one click away.
+            self.profile_picker(ui);
+            ui.add_space(8.0);
             picker(ui, tr("Repository"), &name, |ui| self.repository_menu(ui));
             ui.add_space(8.0);
             picker(ui, tr("Branch"), &snapshot.current_branch, |ui| self.branch_menu_list(ui));
@@ -418,98 +440,42 @@ impl NiceGitApp {
             }
             ui.add_space(10.0);
 
-            // Buttons always keep their labels; whatever does not fit goes in a More menu, so the
-            // toolbar stays on one row.
+            // Every button is always shown. They keep their labels while the bar has room; a
+            // narrow window shows them as icons, each still named in its tooltip.
             let available = ui.available_width();
-            let count: usize = groups.iter().map(Vec::len).sum();
-            let width_for = |shown: usize| -> f32 {
-                let mut total = 0.0;
-                let mut seen = 0;
-                for group in &groups {
-                    if seen >= shown {
-                        break;
-                    }
-                    if seen > 0 {
-                        total += GROUP_GAP;
-                    }
-                    for item in group {
-                        if seen >= shown {
-                            break;
-                        }
-                        total += item.width(ui);
-                        seen += 1;
-                    }
-                }
-                total
+            let groups_width = |compact: bool| -> f32 {
+                let items: f32 = groups.iter().flatten().map(|item| if compact { item.compact_width() } else { item.width(ui) }).sum();
+                items + GROUP_GAP * (groups.len().saturating_sub(1)) as f32
             };
-            let shown = if width_for(count) <= available {
-                count
-            } else {
-                // Room for the More menu and the rule before it.
-                let room = available - COMPACT_WIDTH - GROUP_GAP;
-                (0..=count).rev().find(|&n| width_for(n) <= room).unwrap_or(0)
-            };
-            let mut index = 0;
-            let mut overflow: Vec<&ToolItem> = Vec::new();
-            for group in &groups {
-                if index > 0 && index < shown {
+            let compact = groups_width(false) > available;
+            for (index, group) in groups.iter().enumerate() {
+                if index > 0 {
                     ui.add_space((GROUP_GAP - 1.0) / 2.0);
                     group_rule(ui);
                     ui.add_space((GROUP_GAP - 1.0) / 2.0);
                 }
                 for item in group {
-                    if index < shown {
-                        let button = tool(ui, item.glyph, &item.label, &item.tip, item.enabled);
-                        if let Some(count) = item.badge {
-                            badge(ui, button.rect, count);
-                        }
-                        if button.clicked() {
-                            chosen = Some(item.action);
-                        }
-                        if item.menu {
-                            let caret = menu_caret(ui, tr("Fetch and Pull"), tr("Choose what Fetch and Pull does"));
-                            egui::Popup::menu(&caret).show(|ui| {
-                                if let Some(strategy) = sync_menu(ui, &mut sync_action, pull_ready) {
-                                    chosen = Some(ToolAction::PullWith(strategy));
-                                }
-                            });
-                        }
-                        // Only when there is something for Undo to step back through.
-                        if let Some(titles) = item.history.as_ref().filter(|titles| !titles.is_empty()) {
-                            let caret = menu_caret(ui, tr("Undo history"), tr("Show the steps Undo will step back through"));
-                            egui::Popup::menu(&caret).show(|ui| history_list(ui, titles));
-                        }
-                    } else {
-                        overflow.push(item);
+                    let button = tool(ui, item.glyph, &item.label, &item.tip, item.enabled, compact);
+                    if let Some(count) = item.badge {
+                        badge(ui, button.rect, count);
                     }
-                    index += 1;
-                }
-            }
-            if !overflow.is_empty() {
-                if shown > 0 {
-                    ui.add_space((GROUP_GAP - 1.0) / 2.0);
-                    group_rule(ui);
-                    ui.add_space((GROUP_GAP - 1.0) / 2.0);
-                }
-                // Drawn without a frame at rest, like the other toolbar buttons.
-                let visuals = &mut ui.visuals_mut().widgets.inactive;
-                visuals.weak_bg_fill = egui::Color32::TRANSPARENT;
-                visuals.bg_stroke = egui::Stroke::NONE;
-                let more = ui.menu_button(RichText::new(icon::DOTS_THREE).size(20.0), |ui| {
-                    for item in &overflow {
-                        if ui
-                            .add_enabled(item.enabled, egui::Button::new(format!("{}  {}", item.glyph, item.label)))
-                            .on_hover_text(&item.tip)
-                            .clicked()
-                        {
-                            ui.close();
-                            chosen = Some(item.action);
-                        }
+                    if button.clicked() {
+                        chosen = Some(item.action);
                     }
-                });
-                more.response
-                    .on_hover_text(tr("More actions"))
-                    .widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tr("More")));
+                    if item.menu {
+                        let caret = menu_caret(ui, tr("Fetch and Pull"), tr("Choose what Fetch and Pull does"));
+                        egui::Popup::menu(&caret).show(|ui| {
+                            if let Some(strategy) = sync_menu(ui, &mut sync_action, pull_ready) {
+                                chosen = Some(ToolAction::PullWith(strategy));
+                            }
+                        });
+                    }
+                    // Only when there is something for Undo to step back through.
+                    if let Some(titles) = item.history.as_ref().filter(|titles| !titles.is_empty()) {
+                        let caret = menu_caret(ui, tr("Undo history"), tr("Show the steps Undo will step back through"));
+                        egui::Popup::menu(&caret).show(|ui| history_list(ui, titles));
+                    }
+                }
             }
         });
 

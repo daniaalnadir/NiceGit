@@ -651,12 +651,66 @@ const ANIMATION_TIME: f32 = 1.0 / 12.0;
 
 /// Switches the interface's animations off, or back on, for every theme. Only the animation time
 /// changes, so the colours and the rest of the style stay as they are.
+/// Draws a ring around the focused control while focus moves by keyboard (Tab), so keyboard
+/// users can see where they are; egui otherwise shows focus only as a slight change of fill.
+/// A pointer press hides it again, so clicking never leaves a ring behind.
+pub fn keyboard_focus_ring(ctx: &egui::Context) {
+    let id = egui::Id::unique("keyboard focus");
+    let mut keyboard = ctx.data(|data| data.get_temp::<bool>(id)).unwrap_or(false);
+    ctx.input(|input| {
+        for event in &input.events {
+            match event {
+                egui::Event::Key { key: egui::Key::Tab, pressed: true, .. } => keyboard = true,
+                egui::Event::PointerButton { pressed: true, .. } => keyboard = false,
+                _ => {}
+            }
+        }
+    });
+    ctx.data_mut(|data| data.insert_temp(id, keyboard));
+    if !keyboard {
+        return;
+    }
+    let Some(response) = ctx.memory(|memory| memory.focused()).and_then(|focused| ctx.read_response(focused)) else {
+        return;
+    };
+    let accent = colors(ctx.global_style().visuals.dark_mode).accent;
+    ctx.layer_painter(response.layer_id).rect_stroke(response.rect.expand(1.0), 5.0, Stroke::new(2.0, accent), egui::StrokeKind::Outside);
+}
+
 pub fn set_reduce_motion(ctx: &egui::Context, reduce: bool) {
     let time = if reduce { 0.0 } else { ANIMATION_TIME };
     ctx.all_styles_mut(|style| style.animation_time = time);
 }
 
+/// Buttons drawn as egui draws them, except that a small button with a visible frame keeps some
+/// room around its text. egui gives small buttons no top or bottom padding, which suits a link in
+/// running text but makes a framed button's border touch its label.
+struct ButtonStyles;
+
+/// The room kept above and below a framed small button's text, and the least on either side.
+const SMALL_BUTTON_PADDING: egui::Vec2 = egui::vec2(8.0, 2.0);
+
+impl egui::theme::StyleProvider<egui::widget_style::ButtonStyle> for ButtonStyles {
+    fn style(&mut self, args: &egui::widget_style::StyleArgs<'_>) -> egui::widget_style::ButtonStyle {
+        use egui::class::HasClasses as _;
+        let mut style = egui::theme::StyleProvider::<egui::widget_style::ButtonStyle>::style(&mut egui::theme::DefaultStyle, args);
+        let framed = args.classes.has_class(&egui::Button::CLASS_FRAME)
+            || (!args.classes.has_class(&egui::Button::CLASS_NO_FRAME) && args.style.visuals.button_frame);
+        if framed && args.classes.has_class(&egui::Button::CLASS_SMALL) {
+            let margin = &mut style.atom_layout.frame.inner_margin;
+            let y = SMALL_BUTTON_PADDING.y as i8;
+            let x = SMALL_BUTTON_PADDING.x as i8;
+            margin.top = margin.top.max(y);
+            margin.bottom = margin.bottom.max(y);
+            margin.left = margin.left.max(x);
+            margin.right = margin.right.max(x);
+        }
+        style
+    }
+}
+
 pub fn apply(ctx: &egui::Context, appearance: Appearance) {
+    ctx.add_widget_theme::<egui::widget_style::ButtonStyle>(ButtonStyles);
     let theme = match appearance {
         Appearance::System => egui::ThemePreference::System,
         Appearance::Light => egui::ThemePreference::Light,

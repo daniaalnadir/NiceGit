@@ -29,3 +29,5 @@ Work	工作
 Commits made in this profile's repositories, including in the terminal, use this name and email. With a signing key, they are signed too.	在此配置文件的仓库中（包括终端里）所做的提交使用此姓名和邮箱。设置签名密钥后，提交也会被签名。
 Optional	可选
 The terminal was restarted so its commits use the profile's settings.	终端已重新启动，以便其提交使用配置文件的设置。
+Profile	配置文件
+Default	默认

@@ -107,6 +107,13 @@ fn saving_the_identity_writes_the_settings_file() {
     wait(&mut harness, "the identity to be saved", |_| config_value(&identity, "user.email") == "ada@example.com");
     assert_eq!(config_value(&identity, "user.name"), "Ada Lovelace");
     wait(&mut harness, "onboarding to finish", |h| h.state().onboarding.is_none());
+
+    // The details become the Default profile, which is in use and shown on the toolbar.
+    let settings = &harness.state().settings;
+    assert_eq!(settings.active_profile.as_deref(), Some("Default"));
+    let profile = settings.profiles.iter().find(|profile| profile.name == "Default").expect("a Default profile");
+    assert_eq!((profile.author_name.as_str(), profile.author_email.as_str()), ("Ada Lovelace", "ada@example.com"));
+    wait(&mut harness, "the profile picker", |h| h.query_by_label("Profile: Default").is_some());
 }
 
 #[test]

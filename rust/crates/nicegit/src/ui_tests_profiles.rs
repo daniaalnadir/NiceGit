@@ -98,3 +98,39 @@ fn deleting_the_profile_in_use_keeps_its_tabs_and_stops_its_identity() {
     assert_eq!(harness.state().repos.len(), 1, "the tab stays open");
     assert_eq!(nicegit_core::runner::profile_identity_for(repo.path()), None);
 }
+
+/// Keeps saved settings in memory, as eframe's storage would on disk.
+#[derive(Default)]
+struct MemoryStorage(std::collections::HashMap<String, String>);
+
+impl eframe::Storage for MemoryStorage {
+    fn get_string(&self, key: &str) -> Option<String> {
+        self.0.get(key).cloned()
+    }
+    fn set_string(&mut self, key: &str, value: String) {
+        self.0.insert(key.to_string(), value);
+    }
+    fn remove_string(&mut self, key: &str) {
+        self.0.remove(key);
+    }
+    fn flush(&mut self) {}
+}
+
+#[test]
+fn saving_the_app_keeps_the_open_tabs_in_the_profile_in_use() {
+    let first = repository();
+    let mut harness = open(first.path());
+    loaded(&mut harness);
+    create_profile(&mut harness, "Work", ("Work Name", "work@example.com"), true);
+    let second = repository();
+    harness.state_mut().open(second.path().to_path_buf());
+    loaded(&mut harness);
+
+    // Quitting in Work, without switching away, still records both of its tabs.
+    let mut storage = MemoryStorage::default();
+    eframe::App::save(harness.state_mut(), &mut storage);
+    let open: Vec<_> = harness.state().repos.iter().map(|r| r.path.clone()).collect();
+    let work = harness.state().settings.profiles.iter().find(|profile| profile.name == "Work").unwrap();
+    assert_eq!(work.repositories, open);
+    assert_eq!(work.active, 1);
+}

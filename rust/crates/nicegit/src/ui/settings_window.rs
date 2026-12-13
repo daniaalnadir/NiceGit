@@ -7,6 +7,64 @@ use crate::settings::Language;
 use crate::theme::{self, Appearance, GraphPalette};
 use crate::tools::widgets;
 
+/// The parts of Settings listed down its left side, in the order they appear.
+fn settings_pages() -> [&'static str; 8] {
+    [
+        tr("General"),
+        tr("Appearance"),
+        tr("Diffs"),
+        tr("Committing"),
+        tr("Repository"),
+        tr("Integrations"),
+        tr("Layout"),
+        tr("Accessibility"),
+    ]
+}
+
+/// Where the settings list asks to scroll to, and the top of each part on screen last frame.
+fn jump_id() -> egui::Id {
+    egui::Id::unique("settings jump")
+}
+
+fn tops_id() -> egui::Id {
+    egui::Id::unique("settings part tops")
+}
+
+/// Marks where part `index` of Settings starts: scrolls there when the list asked for it, and
+/// notes where it is so the list can show which part is in view.
+fn settings_anchor(ui: &mut egui::Ui, index: usize) {
+    let marker = egui::Rect::from_min_size(ui.cursor().min, egui::vec2(1.0, 1.0));
+    if ui.data(|data| data.get_temp::<usize>(jump_id())) == Some(index) {
+        ui.scroll_to_rect(marker, Some(egui::Align::TOP));
+        ui.data_mut(|data| data.remove::<usize>(jump_id()));
+    }
+    ui.data_mut(|data| {
+        let tops = data.get_temp_mut_or_default::<Vec<f32>>(tops_id());
+        tops.resize(settings_pages().len(), f32::INFINITY);
+        tops[index] = marker.top();
+    });
+}
+
+/// The list of Settings' parts: a click scrolls to one, and the part in view is highlighted.
+fn settings_nav(ui: &mut egui::Ui, viewport: egui::Rect) {
+    let tops: Vec<f32> = ui.data(|data| data.get_temp(tops_id())).unwrap_or_default();
+    // The part in view is the last whose heading is above the upper third of the settings.
+    let line = viewport.top() + viewport.height() / 3.0;
+    let current = tops.iter().rposition(|&top| top <= line).unwrap_or(0);
+    ui.vertical(|ui| {
+        ui.set_width(132.0);
+        ui.spacing_mut().item_spacing.y = 2.0;
+        ui.add_space(2.0);
+        for (index, page) in settings_pages().into_iter().enumerate() {
+            let selected = index == current;
+            let button = egui::Button::selectable(selected, page).min_size(egui::vec2(132.0, 26.0));
+            if ui.add(button).clicked() {
+                ui.data_mut(|data| data.insert_temp(jump_id(), index));
+            }
+        }
+    });
+}
+
 /// The name a Language choice shows in the menu. Native names are never translated; the System
 /// choice names the language it resolves to.
 fn language_name(language: Language) -> String {
@@ -71,13 +129,26 @@ impl NiceGitApp {
             .open(&mut open)
             .collapsible(false)
             .resizable(false)
-            .default_width(420.0)
+            // One width from the first frame, so nothing moves while the window settles.
+            .default_width(600.0)
+            .min_width(600.0)
+            .max_width(600.0)
             .default_height(max_height)
             .pivot(egui::Align2::CENTER_CENTER)
             .default_pos(ctx.content_rect().center())
             .show(ctx, |ui| {
-              egui::ScrollArea::vertical().id_salt("settings-scroll").max_height(max_height).auto_shrink([false, true]).show(ui, |ui| {
+              let viewport = ui.data(|data| data.get_temp::<egui::Rect>(egui::Id::unique("settings viewport"))).unwrap_or(egui::Rect::NOTHING);
+              ui.horizontal_top(|ui| {
+              settings_nav(ui, viewport);
+              // A rule beside the settings, drawn once their height is known. egui's separator
+              // would take the row's whole height, which grows with the window every frame.
+              let (rule, _) = ui.allocate_exact_size(egui::vec2(9.0, 0.0), egui::Sense::hover());
+              let scroll = egui::ScrollArea::vertical().id_salt("settings-scroll").max_height(max_height).min_scrolled_height(max_height).auto_shrink([false, true]).show(ui, |ui| {
+               // The row around the list and the settings lays out left to right; the settings
+               // themselves stack.
+               ui.vertical(|ui| {
                 let c = theme::of(ui);
+                settings_anchor(ui, 0);
                 widgets::section(ui, tr("General"));
                 ui.horizontal(|ui| {
                     ui.label(tr("Language"));
@@ -110,6 +181,7 @@ impl NiceGitApp {
                         .color(c.muted),
                 );
                 ui.add_space(10.0);
+                settings_anchor(ui, 1);
                 widgets::section(ui, tr("Appearance"));
                 ui.horizontal(|ui| {
                     for (value, label) in [(Appearance::System, tr("System")), (Appearance::Light, tr("Light")), (Appearance::Dark, tr("Dark"))] {
@@ -168,6 +240,7 @@ impl NiceGitApp {
                     });
                 }
                 ui.add_space(10.0);
+                settings_anchor(ui, 2);
                 widgets::section(ui, tr("Diffs"));
                 reload_diff |=
                     crate::tools::widgets::checkbox(ui, true, &mut self.settings.ignore_whitespace, tr("Hide whitespace-only changes"))
@@ -203,6 +276,7 @@ impl NiceGitApp {
                     tr("The command that opens a file in your editor; the file's path is added after it. Changed files then offer Open in it."),
                 );
                 ui.add_space(10.0);
+                settings_anchor(ui, 3);
                 widgets::section(ui, tr("Committing"));
                 ui.horizontal(|ui| {
                     ui.label("Conventional Commits");
@@ -217,6 +291,7 @@ impl NiceGitApp {
                 ui.add_space(10.0);
                 self.claude_section(ui);
                 ui.add_space(10.0);
+                settings_anchor(ui, 4);
                 widgets::section(ui, tr("Repository"));
                 crate::tools::widgets::checkbox(
                     ui,
@@ -294,6 +369,7 @@ impl NiceGitApp {
                 widgets::section(ui, tr("Custom actions"));
                 self.custom_actions_section(ui);
                 ui.add_space(10.0);
+                settings_anchor(ui, 5);
                 widgets::section(ui, "GitHub");
                 ui.checkbox(&mut self.settings.show_branch_checks, tr("Show pull request checks on branches"))
                     .on_hover_text(tr("A dot on a branch's label and in the sidebar shows whether its open pull or merge request's checks passed, failed, or are pending. Turning this off also stops reading them."));
@@ -359,6 +435,7 @@ impl NiceGitApp {
                 ui.add_space(10.0);
                 self.issue_links_section(ui);
                 ui.add_space(10.0);
+                settings_anchor(ui, 6);
                 widgets::section(ui, tr("Layout"));
                 ui.horizontal(|ui| {
                     ui.label(tr("Interface size"));
@@ -389,6 +466,7 @@ impl NiceGitApp {
                     self.settings.history_columns.widths.clear();
                 }
                 ui.add_space(10.0);
+                settings_anchor(ui, 7);
                 widgets::section(ui, tr("Accessibility"));
                 let mut larger = self.settings.larger_text;
                 let larger_box = widgets::checkbox(ui, true, &mut larger, tr("Larger text"))
@@ -406,6 +484,10 @@ impl NiceGitApp {
                     self.settings.reduce_motion = reduce;
                     crate::theme::set_reduce_motion(ctx, reduce);
                 }
+               });
+              });
+              ui.painter().vline(rule.center().x, rule.top()..=scroll.inner_rect.bottom(), ui.visuals().widgets.noninteractive.bg_stroke);
+              ui.data_mut(|data| data.insert_temp(egui::Id::unique("settings viewport"), scroll.inner_rect));
               });
                 // The version and shortcuts stay below the scrolling settings, always in view.
                 ui.separator();

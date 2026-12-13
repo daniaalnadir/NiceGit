@@ -88,8 +88,10 @@ fn the_toolbar_worktree_picker_appears_with_a_second_worktree() {
     loaded(&mut harness);
     assert!(harness.query_by_label("Worktree").is_some(), "the picker appears with two worktrees");
 
+    // The sidebar's worktree row names the folder too, so the menu adds a second mention.
+    let before = harness.query_all_by_label_contains("side-desk").count();
     click_worktree_picker(&mut harness);
-    assert!(harness.query_by_label_contains("side-desk").is_some(), "the menu lists the linked folder");
+    assert_eq!(harness.query_all_by_label_contains("side-desk").count(), before + 1, "the menu lists the linked folder");
 }
 
 #[test]
