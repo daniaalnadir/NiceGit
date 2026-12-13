@@ -18,6 +18,13 @@ use crate::ui::history_columns::{self, Column};
 use crate::ui::worktree_status::{BranchIndex, OtherCheckouts};
 
 const ROW_HEIGHT: f32 = 34.0;
+/// The room inside a branch or tag label on either side of its text, so neither the text nor the
+/// icons at its ends touch the label's edge.
+const LABEL_PADDING: f32 = 8.0;
+/// A branch or tag label's height: its small text with room above and below.
+const LABEL_HEIGHT: f32 = 22.0;
+/// The room a request's check dot takes at the start of a label: the dot and a gap before the text.
+const LABEL_DOT_SPACE: f32 = DOT_SPACE + 3.0;
 
 /// The commits dragged from the graph, as full hashes: the dragged row, or every marked commit when
 /// the dragged row is one of them. A local branch takes them as a cherry-pick; nothing else does.
@@ -787,7 +794,7 @@ impl NiceGitApp {
                 let suffix = if i == shown - 1 && remaining > 0 { format!(" +{remaining}") } else { String::new() };
                 let (lead, place) = label_icons(label, others);
                 let check = check_for(requests.as_deref(), label.branch.as_ref());
-                let dot_space = if check.is_some() { DOT_SPACE } else { 0.0 };
+                let dot_space = if check.is_some() { LABEL_DOT_SPACE } else { 0.0 };
                 let available = (label_limit - x - 6.0).max(30.0);
                 // Every label carries where it lives, after its name: a laptop for local, a cloud for
                 // remote, both side by side for a paired branch.
@@ -795,7 +802,7 @@ impl NiceGitApp {
                 // stay distinguishable; the full name is in the label's tooltip.
                 let fits = |text: &str| {
                     painter.layout_no_wrap(format!("{lead}{text}{place}{suffix}"), small.clone(), Color32::WHITE).size().x
-                        <= available - 12.0 - dot_space
+                        <= available - 2.0 * LABEL_PADDING - dot_space
                 };
                 // The last part of a name is what tells branches apart, so a prefix such as
                 // "feature/" goes first, before the middle of what remains.
@@ -808,11 +815,14 @@ impl NiceGitApp {
                     .unwrap_or_else(|| middle_ellipsis(&label.text, 4));
                 let full = format!("{lead}{text}{place}{suffix}");
                 let galley = painter.layout_no_wrap(
-                    truncate_to(&painter, &full, available - 12.0 - dot_space, small.clone()),
+                    truncate_to(&painter, &full, available - 2.0 * LABEL_PADDING - dot_space, small.clone()),
                     small.clone(),
                     Color32::WHITE,
                 );
-                let pill = egui::Rect::from_min_size(egui::pos2(x, y - 10.0), egui::vec2(galley.size().x + 12.0 + dot_space, 20.0));
+                let pill = egui::Rect::from_min_size(
+                    egui::pos2(x, y - LABEL_HEIGHT / 2.0),
+                    egui::vec2(galley.size().x + 2.0 * LABEL_PADDING + dot_space, LABEL_HEIGHT),
+                );
                 let fill = match label.kind {
                     LabelKind::Tag => c.tag,
                     _ => shade(lane_color, 0.78),
@@ -821,19 +831,20 @@ impl NiceGitApp {
                 if label.kind == LabelKind::Head || label.kind == LabelKind::Both && label.branch.as_ref().is_some_and(|b| b.is_current) {
                     painter.rect_stroke(pill, 5.0, egui::Stroke::new(1.5, Color32::WHITE.gamma_multiply(0.85)), egui::StrokeKind::Inside);
                 }
-                painter.galley(egui::pos2(pill.left() + 6.0 + dot_space, y - galley.size().y / 2.0), galley, Color32::WHITE);
+                painter.galley(egui::pos2(pill.left() + LABEL_PADDING + dot_space, y - galley.size().y / 2.0), galley, Color32::WHITE);
                 // A shortened name opens out to its full length while the pointer rests on it,
                 // drawn above the rows so it can run past its column.
                 if text != label.text && ui.rect_contains_pointer(pill.intersect(cell(refs))) {
                     let whole = painter.layout_no_wrap(format!("{lead}{}{place}{suffix}", label.text), small.clone(), Color32::WHITE);
-                    let open = egui::Rect::from_min_size(pill.min, egui::vec2(whole.size().x + 12.0 + dot_space, pill.height()));
+                    let open =
+                        egui::Rect::from_min_size(pill.min, egui::vec2(whole.size().x + 2.0 * LABEL_PADDING + dot_space, pill.height()));
                     let top = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Tooltip, egui::Id::unique("history-full-label")));
                     top.rect_filled(open.expand(3.0), 8.0, ui.visuals().window_fill.gamma_multiply(0.9));
                     top.rect_filled(open, 5.0, fill);
-                    top.galley(egui::pos2(open.left() + 6.0 + dot_space, y - whole.size().y / 2.0), whole, Color32::WHITE);
+                    top.galley(egui::pos2(open.left() + LABEL_PADDING + dot_space, y - whole.size().y / 2.0), whole, Color32::WHITE);
                 }
                 if let Some(check) = check {
-                    check_dots.push((egui::pos2(pill.left() + 6.0 + DOT_SPACE / 2.0, y), check, i));
+                    check_dots.push((egui::pos2(pill.left() + LABEL_PADDING + 3.5, y), check, i));
                 }
                 let tooltip = label.checked_out.as_ref().map(|path| {
                     let name = label.branch.as_ref().map_or_else(|| label.text.clone(), |b| b.display_name());

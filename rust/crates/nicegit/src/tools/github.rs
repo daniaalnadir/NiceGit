@@ -325,7 +325,7 @@ pub(crate) fn label_pill(ui: &mut Ui, name: &str, hex: &str) {
     egui::Frame::new()
         .fill(fill)
         .corner_radius(4.0)
-        .inner_margin(egui::Margin::symmetric(6, 1))
+        .inner_margin(egui::Margin::symmetric(8, 3))
         .show(ui, |ui| ui.label(RichText::new(name).small().color(text)));
 }
 

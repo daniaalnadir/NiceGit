@@ -8,6 +8,8 @@
   the buttons as icons, each named in its tooltip.
 - The name and email entered on the first run become the Default profile, which is put in use.
   Each profile's open tabs are now saved when NiceGit quits too, not only when switching profile.
+- Buttons and labels have room around their text: branch and tag labels in the graph, the
+  branch badges, and small framed buttons no longer have text or icons touching their edges.
 - Diffs leave out Git's header lines (`diff --git`, `index`, `---` and `+++`), which repeated the
   file's path; a diff of several files names each file in a band instead. Find in diff skips
   them too.
