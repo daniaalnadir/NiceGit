@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.11.0 - Profiles up front and a calmer window
 
 - The toolbar spans the top of the window, above every column, and starts with the profile
   picker, so switching profile is always one click away, even with no repository open. Every
