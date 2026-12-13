@@ -682,7 +682,7 @@ pub fn set_reduce_motion(ctx: &egui::Context, reduce: bool) {
     ctx.all_styles_mut(|style| style.animation_time = time);
 }
 
-/// Buttons drawn as egui draws them, except that a small button with a visible frame keeps some
+/// Buttons drawn as egui draws them, except that menu items get room around their text and a small button with a visible frame keeps some
 /// room around its text. egui gives small buttons no top or bottom padding, which suits a link in
 /// running text but makes a framed button's border touch its label.
 struct ButtonStyles;
@@ -690,20 +690,33 @@ struct ButtonStyles;
 /// The room kept above and below a framed small button's text, and the least on either side.
 const SMALL_BUTTON_PADDING: egui::Vec2 = egui::vec2(8.0, 2.0);
 
+/// The least room around an item's text in a menu or dropdown. egui's menu style leaves two
+/// points at the sides and none above or below, so the highlight hugs the label.
+const MENU_ITEM_PADDING: egui::Vec2 = egui::vec2(8.0, 4.0);
+
+fn in_menu(stack: &egui::UiStack) -> bool {
+    stack.iter().any(|frame| matches!(frame.kind(), Some(egui::UiKind::Menu | egui::UiKind::Popup)))
+}
+
+fn at_least(margin: &mut egui::Margin, padding: egui::Vec2) {
+    let (x, y) = (padding.x as i8, padding.y as i8);
+    margin.top = margin.top.max(y);
+    margin.bottom = margin.bottom.max(y);
+    margin.left = margin.left.max(x);
+    margin.right = margin.right.max(x);
+}
+
 impl egui::theme::StyleProvider<egui::widget_style::ButtonStyle> for ButtonStyles {
     fn style(&mut self, args: &egui::widget_style::StyleArgs<'_>) -> egui::widget_style::ButtonStyle {
         use egui::class::HasClasses as _;
         let mut style = egui::theme::StyleProvider::<egui::widget_style::ButtonStyle>::style(&mut egui::theme::DefaultStyle, args);
         let framed = args.classes.has_class(&egui::Button::CLASS_FRAME)
             || (!args.classes.has_class(&egui::Button::CLASS_NO_FRAME) && args.style.visuals.button_frame);
-        if framed && args.classes.has_class(&egui::Button::CLASS_SMALL) {
-            let margin = &mut style.atom_layout.frame.inner_margin;
-            let y = SMALL_BUTTON_PADDING.y as i8;
-            let x = SMALL_BUTTON_PADDING.x as i8;
-            margin.top = margin.top.max(y);
-            margin.bottom = margin.bottom.max(y);
-            margin.left = margin.left.max(x);
-            margin.right = margin.right.max(x);
+        let margin = &mut style.atom_layout.frame.inner_margin;
+        if in_menu(args.stack) {
+            at_least(margin, MENU_ITEM_PADDING);
+        } else if framed && args.classes.has_class(&egui::Button::CLASS_SMALL) {
+            at_least(margin, SMALL_BUTTON_PADDING);
         }
         style
     }
