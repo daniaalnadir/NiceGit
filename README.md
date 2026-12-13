@@ -4,7 +4,7 @@
 
 [Website](https://daniaalnadir.github.io/NiceGit/) · [Download](https://github.com/daniaalnadir/NiceGit/releases/latest) · [Feature guide](docs/FEATURES.md)
 
-![NiceGit in the Blossom theme, showing a repository's commit graph with a stash, its branches and worktrees, and staged changes](docs/images/nicegit-blossom-light.png)
+![NiceGit in the Blossom theme: a commit graph with merged feature branches, tags, a stash, and two coding agents' worktrees, beside the staged and unstaged files](docs/images/nicegit-blossom-light.png)
 
 NiceGit puts your repositories, branches, worktrees, history, and changes in one window.
 Follow how commits connect, review and stage changes line by line, keep an eye on the coding

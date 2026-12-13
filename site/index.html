@@ -3,162 +3,202 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>NiceGit · A fast, free Git client</title>
-  <meta name="description" content="NiceGit is a fast, free and open-source Git client for macOS, Windows and Linux. See your history, stage line by line, and rewrite history safely.">
+  <title>NiceGit · A free, fast, native Git client</title>
+  <meta name="description" content="NiceGit is a free, fast and native Git client for macOS, Windows and Linux. No account, no subscription. See your history, stage line by line, and watch your coding agents' worktrees.">
   <meta property="og:title" content="NiceGit">
-  <meta property="og:description" content="A fast, free and open-source Git client for macOS, Windows and Linux.">
-  <meta property="og:image" content="https://daniaalnadir.github.io/NiceGit/images/history.png">
-  <meta name="color-scheme" content="dark light">
+  <meta property="og:description" content="A free, fast, native Git client for macOS, Windows and Linux.">
+  <meta property="og:image" content="https://daniaalnadir.github.io/NiceGit/images/history-blossom.jpg">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#fff4e0">
   <link rel="icon" href="images/icon.png">
+  <link rel="preload" href="fonts/calistoga-400-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body class="home">
   <header class="top">
     <div class="wrap top-row">
       <a class="brand" href="#">
-        <img src="images/icon.png" alt="" width="28" height="28">
+        <img src="images/icon.png" alt="" width="30" height="30">
         <span>NiceGit</span>
       </a>
       <nav aria-label="Sections">
         <a href="#features">Features</a>
-        <a href="#safety">Safety</a>
+        <a href="#facts">Facts</a>
         <a href="guide.html">Guide</a>
-        <a href="#download">Download</a>
         <a href="https://github.com/daniaalnadir/NiceGit">GitHub</a>
+        <a class="nav-download" href="#download">Download</a>
       </nav>
     </div>
   </header>
 
   <main>
+    <!-- The first screen: one open packet, the other themes fanned behind it. -->
     <section class="hero">
-      <div class="wrap">
-        <img class="hero-icon" src="images/icon.png" alt="" width="88" height="88">
-        <h1>A fast Git client that keeps your work safe.</h1>
-        <p class="lead">
-          NiceGit puts your repositories, branches, history and changes in one window, on
-          macOS, Windows and Linux. Free and open source, with no account and no tracking:
-          only Git talks to your remotes, plus an optional daily check for a new version.
-        </p>
-        <div class="actions">
-          <a class="button primary" id="download-primary" href="https://github.com/daniaalnadir/NiceGit/releases/latest">Download NiceGit</a>
-          <a class="button" href="https://github.com/daniaalnadir/NiceGit">View the source</a>
+      <div class="wrap hero-stage">
+        <div class="rack" aria-hidden="true">
+          <div class="packet mini mint"><span>Mint</span><img src="images/diff-mint.jpg" alt="" width="2400" height="1500"></div>
+          <div class="packet mini lavender"><span>Lavender</span><img src="images/history-lavender-dark.jpg" alt="" width="2400" height="1500"></div>
+          <div class="packet mini peach"><span>Peach</span><img src="images/insights-peach.jpg" alt="" width="2400" height="1500"></div>
+          <div class="packet mini sky"><span>Sky</span><img src="images/settings-sky.jpg" alt="" width="2400" height="1500"></div>
         </div>
-        <p class="small muted" id="download-note">For macOS 11+, Windows 10+ and Linux, on Intel, AMD and ARM. Git must be installed.</p>
-      </div>
-      <div class="wrap wide">
-        <figure class="shot hero-shot">
-          <img src="images/history.png" width="1920" height="1080"
-               alt="NiceGit showing a commit graph with three branches and two tags, the authors and dates of each commit, and a list of staged and unstaged files">
-        </figure>
+
+        <article class="packet hero-packet blossom">
+          <h1 class="variety">NiceGit</h1>
+          <div class="packet-text">
+            <p class="tagline">Free, fast, native.</p>
+            <p class="lead">
+              A Git client for macOS, Windows and Linux that opens in a blink, keeps your work safe,
+              and costs nothing. No account, no subscription, no tracking.
+            </p>
+            <ul class="facts-strip" aria-label="At a glance">
+              <li>Free and open source</li>
+              <li>No account</li>
+              <li>macOS, Windows, Linux</li>
+            </ul>
+            <div class="tear">
+              <a class="button primary" id="download-primary" href="#download">Download NiceGit</a>
+              <a class="button ghost" href="https://github.com/daniaalnadir/NiceGit">View the source</a>
+            </div>
+          </div>
+          <figure class="window">
+            <img src="images/history-blossom.jpg" width="2400" height="1500" fetchpriority="high"
+                 alt="NiceGit in the Blossom theme, with a demo repository: a commit graph with merged feature branches, tags, two coding-agent worktrees and a stash, beside the list of staged and unstaged files">
+          </figure>
+          <p class="lot"><span>Version</span> <strong class="version">2.11.1</strong></p>
+        </article>
       </div>
     </section>
 
-    <section id="features" class="features">
-      <div class="wrap">
-        <div class="feature">
-          <div class="text">
-            <h2>See your history</h2>
-            <p>
-              A commit graph with stable lanes and colours, branch and tag labels, and your
-              uncommitted work joined to the commit it builds on. Search every branch by
-              message, author, code change or commit ID, blame any file, and follow a file's
-              history across renames.
-            </p>
-            <ul>
-              <li>Show every branch, only local ones, or just the current branch</li>
-              <li>Compare any two commits, side by side or in one column</li>
-              <li>Find the commit that introduced a bug with guided bisect</li>
-            </ul>
-          </div>
-          <figure class="shot">
-            <img src="images/inspector-light.png" width="1920" height="1080" loading="lazy"
-                 alt="The light appearance, with a commit selected and its author, date, branches and changed files shown in the inspector">
-          </figure>
-        </div>
-
-        <div class="feature flip">
-          <div class="text">
+    <!-- Features: each course is one theme's colour, with the app in that theme. -->
+    <div id="features">
+      <section class="course mint">
+        <div class="wrap course-row">
+          <div class="course-text">
             <h2>Stage exactly what you mean</h2>
             <p>
-              Stage and unstage whole files or single lines. Hover a change in a diff to stage,
-              unstage or discard just that change, and step through every changed file without
-              leaving the diff. Edit working files in place when a quick fix is all you need.
+              Stage, unstage or discard whole files or single lines. Hover a change to act on just
+              that change, see the changed words highlighted, and step through every file without
+              leaving the diff. Fix a typo in place with the built-in editor.
             </p>
             <ul>
-              <li>Side-by-side or unified diffs, with word-level highlights</li>
-              <li>Unstaged and staged files in their own lists, always in view</li>
+              <li>Side-by-side or unified diffs</li>
+              <li>Staged and unstaged files always in view</li>
               <li>A separate commit draft for each checkout</li>
             </ul>
           </div>
-          <figure class="shot">
-            <img src="images/stage-lines.png" width="1440" height="900" loading="lazy"
-                 alt="A diff of a Swift file with the changed words highlighted, and Stage and Discard buttons beside the change under the pointer">
+          <figure class="packet window-packet mint">
+            <figcaption>Mint</figcaption>
+            <div class="crop" style="--ar: 3/2; --w: 190%; --x: -36.1%; --y: -12.5%;"><img src="images/diff-mint.jpg" width="2400" height="1500" loading="lazy"
+                 alt="NiceGit in the Mint theme, with a demo repository, showing a Swift file's diff, with Stage, Stash and Discard buttons beside each change"></div>
           </figure>
         </div>
+      </section>
 
-        <div class="feature">
-          <div class="text">
-            <h2>Rewrite history with confidence</h2>
+      <section class="course lavender">
+        <div class="wrap course-row flip">
+          <div class="course-text">
+            <h2>Every branch, every worktree, every agent</h2>
             <p>
-              Interactive rebase lets you drag commits into order, and pick, reword, edit,
-              squash, fix up or drop them. Merge, rebase, cherry-pick, revert and reset, with a
-              preview of which files will conflict before you start, and a built-in editor to
-              resolve the conflicts that do.
+              A commit graph with steady lanes and colours, and your uncommitted work joined to the
+              commit it builds on. Worktrees made by Claude, Codex or Cursor are labelled with their
+              agent, with their changes counted, so you can see what each one is doing.
             </p>
             <ul>
-              <li>Fold staged changes into an older commit with Fix up</li>
-              <li>Edit the message of any commit on the branch</li>
+              <li>Search every branch by message, author, change or commit ID</li>
+              <li>Blame any file and follow it across renames</li>
+              <li>Find the commit that broke something with guided bisect</li>
+            </ul>
+          </div>
+          <figure class="packet window-packet lavender">
+            <figcaption>Lavender, dark</figcaption>
+            <div class="crop" style="--ar: 3/2; --w: 190%; --x: -36.1%; --y: -30.3%;"><img src="images/history-lavender-dark.jpg" width="2400" height="1500" loading="lazy"
+                 alt="NiceGit in the Lavender theme, dark, with a demo repository: the history graph with agent/air-quality and agent/home-widget worktree branches at the top"></div>
+          </figure>
+        </div>
+      </section>
+
+      <section class="course peach">
+        <div class="wrap course-row">
+          <div class="course-text">
+            <h2>Rewrite history, then undo it</h2>
+            <p>
+              Drag commits into order in an interactive rebase, and pick, reword, squash, fix up or
+              drop them. Merge, rebase and cherry-pick with a preview of the files that will
+              conflict, and resolve them in the built-in editor. Insights shows who changed what,
+              and when.
+            </p>
+            <ul>
+              <li>Undo commits, merges, rebases, resets and pulls</li>
               <li>Worktrees, submodules, stashes, GitFlow and Git LFS</li>
+              <li>Pull requests and issues through the GitHub CLI</li>
             </ul>
           </div>
-          <figure class="shot">
-            <img src="images/rebase.png" width="1440" height="900" loading="lazy"
-                 alt="The interactive rebase window listing three commits, one set to Squash, with a warning that they are already on a remote">
+          <figure class="packet window-packet peach">
+            <figcaption>Peach</figcaption>
+            <div class="crop" style="--ar: 6/5; --w: 200%; --x: -49%; --y: -21%;"><img src="images/insights-peach.jpg" width="2400" height="1500" loading="lazy"
+                 alt="NiceGit in the Peach theme, with a demo repository and the Insights window open: commits per day over 30 days, the four authors, and the most changed files"></div>
           </figure>
         </div>
+      </section>
 
-        <div class="feature flip">
-          <div class="text">
-            <h2>Made for the keyboard</h2>
+      <section class="course sky">
+        <div class="wrap course-row flip">
+          <div class="course-text">
+            <h2>Six colours, light or dark</h2>
             <p>
-              A command palette for actions, branches and repositories, an embedded terminal
-              for each checkout, and every shortcut in one list. NiceGit refreshes when files
-              change in other apps and fetches in the background, so what you see is current.
+              Classic, Blossom, Mint, Lavender, Peach and Sky, each in light and dark, with a
+              colour-blind safe graph palette. A command palette, an embedded terminal for each
+              checkout, profiles with their own commit name and email, and every shortcut in one list.
             </p>
             <ul>
-              <li>Light and dark appearance, and a colour-blind safe graph palette</li>
-              <li>Pull requests and issues through your existing GitHub CLI login</li>
-              <li>Make everything larger or smaller to suit your screen</li>
+              <li>Refreshes when files change in other apps</li>
+              <li>Fetches in the background</li>
+              <li>Make everything larger or smaller</li>
             </ul>
           </div>
-          <figure class="shot">
-            <img src="images/shortcuts.png" width="1440" height="900" loading="lazy"
-                 alt="The keyboard shortcuts list, grouped into Anywhere, History, Diff and Committing">
+          <figure class="packet window-packet sky">
+            <figcaption>Sky</figcaption>
+            <div class="crop" style="--ar: 3/2; --w: 230%; --x: -78%; --y: -86%;"><img src="images/settings-sky.jpg" width="2400" height="1500" loading="lazy"
+                 alt="NiceGit's Settings in the Sky theme, showing the six colour themes and four graph palettes"></div>
           </figure>
         </div>
-      </div>
-    </section>
+      </section>
+      <p class="demo-note">Screenshots show a demo repository; its people and commits are made up.</p>
+    </div>
 
-    <section id="safety" class="safety">
+    <!-- The back of the packet: plain facts, set densely. -->
+    <section id="facts" class="facts">
       <div class="wrap">
-        <h2>Built so mistakes can be undone</h2>
-        <p class="lead">Git is powerful, and NiceGit treats that power with care.</p>
-        <div class="cards">
-          <div class="card">
-            <h3>Undo</h3>
-            <p>Undo the last commit, merge, rebase, reset, pull, cherry-pick or branch deletion, and bring back a file's discarded changes.</p>
+        <div class="packet-back">
+          <div class="back-head">
+            <h2>On the back of the packet</h2>
+            <p>Everything you'd want to check before you install.</p>
           </div>
-          <div class="card">
-            <h3>Checks before it acts</h3>
-            <p>Every destructive action confirms that the branch, commit or remote you saw is still the one it will change, and refuses if it is not.</p>
-          </div>
-          <div class="card">
-            <h3>Safer force push</h3>
-            <p>Force push with a lease: the confirmation lists what the remote would lose, and the push is refused if someone else pushed since your last fetch.</p>
-          </div>
-          <div class="card">
-            <h3>Recover lost work</h3>
-            <p>Commits left behind by a reset or rebase can be found again from Repository › Recover Lost Work.</p>
+          <table class="info">
+            <tbody>
+              <tr><th scope="row">Price</th><td>Free. No paid tier, no subscription.</td></tr>
+              <tr><th scope="row">Account</th><td>None. Only Git talks to your remotes.</td></tr>
+              <tr><th scope="row">Network</th><td>One optional daily check for a newer version. Nothing else is sent.</td></tr>
+              <tr><th scope="row">Licence</th><td>MIT, with the source on GitHub</td></tr>
+              <tr><th scope="row">macOS</th><td>11 or newer · Apple Silicon and Intel · signed and notarized</td></tr>
+              <tr><th scope="row">Windows</th><td>10 or newer · x64 and ARM</td></tr>
+              <tr><th scope="row">Linux</th><td>x86_64 and ARM · glibc 2.35 or newer</td></tr>
+              <tr><th scope="row">Needs</th><td><a href="https://git-scm.com/downloads">Git</a>, installed and on your <code>PATH</code></td></tr>
+              <tr><th scope="row">Built with</th><td>Rust and egui, drawn on your graphics card</td></tr>
+            </tbody>
+          </table>
+          <div class="care">
+            <h3>Made so mistakes can be undone</h3>
+            <dl>
+              <dt>Undo</dt>
+              <dd>Undo the last commit, merge, rebase, reset, pull, cherry-pick or branch deletion, and bring back a file's discarded changes.</dd>
+              <dt>Checks before it acts</dt>
+              <dd>Every destructive action confirms that the branch, commit or remote you saw is still the one it will change.</dd>
+              <dt>Safer force push</dt>
+              <dd>Pushes with a lease, lists what the remote would lose, and refuses if someone else pushed since your last fetch.</dd>
+              <dt>Recover lost work</dt>
+              <dd>Commits left behind by a reset or rebase can be found again from Repository › Recover Lost Work.</dd>
+            </dl>
           </div>
         </div>
       </div>
@@ -166,48 +206,52 @@
 
     <section id="download" class="download">
       <div class="wrap">
-        <h2>Download</h2>
-        <p class="lead">Free, with no account, subscription or paid tier. Get the latest build for your system.</p>
+        <h2>Pick your packet</h2>
+        <p class="lead">The latest build for your system, free.</p>
         <div class="platforms">
-          <a class="platform" data-os="mac" href="https://github.com/daniaalnadir/NiceGit/releases/latest">
+          <a class="packet platform blossom" data-os="mac" href="https://github.com/daniaalnadir/NiceGit/releases/latest">
             <strong>macOS</strong>
             <span>11 or newer · Apple Silicon and Intel</span>
             <code>.dmg</code>
           </a>
-          <a class="platform" data-os="windows" href="https://github.com/daniaalnadir/NiceGit/releases/latest">
+          <a class="packet platform sky" data-os="windows" href="https://github.com/daniaalnadir/NiceGit/releases/latest">
             <strong>Windows</strong>
             <span>10 or newer · x64 and ARM</span>
             <code>.msi · .zip</code>
           </a>
-          <a class="platform" data-os="linux" href="https://github.com/daniaalnadir/NiceGit/releases/latest">
+          <a class="packet platform classic" data-os="linux" href="https://github.com/daniaalnadir/NiceGit/releases/latest">
             <strong>Linux</strong>
             <span>x86_64 and ARM · glibc 2.35+</span>
             <code>.deb · .rpm · .AppImage · .tar.gz</code>
           </a>
         </div>
-        <p class="muted small">Every version needs <a href="https://git-scm.com/downloads">Git</a> installed and on your <code>PATH</code>.</p>
 
-        <h3 class="build-title">Or install with Homebrew</h3>
-        <p>On macOS:</p>
-        <pre><code>brew trust daniaalnadir/nicegit
+        <div class="other-ways">
+          <div>
+            <h3>Or install with Homebrew</h3>
+            <p>On macOS:</p>
+            <pre><code>brew trust daniaalnadir/nicegit
 brew install --cask daniaalnadir/nicegit/nicegit</code></pre>
-
-        <h3 class="build-title">Or build it from source</h3>
-        <p>Install <a href="https://rustup.rs">Rust</a> 1.95 or newer, then:</p>
-        <pre><code>git clone https://github.com/daniaalnadir/NiceGit.git
+          </div>
+          <div>
+            <h3>Or build it from source</h3>
+            <p>With <a href="https://rustup.rs">Rust</a> 1.95 or newer:</p>
+            <pre><code>git clone https://github.com/daniaalnadir/NiceGit.git
 cd NiceGit/rust
 cargo run --release</code></pre>
-        <p class="muted small">
-          On Linux, first install the GTK 3, xkbcommon and Wayland or X11 development packages,
-          for example <code>libgtk-3-dev libxkbcommon-dev libwayland-dev</code>.
-        </p>
+            <p class="small">
+              On Linux, first install the GTK 3, xkbcommon and Wayland or X11 development packages,
+              for example <code>libgtk-3-dev libxkbcommon-dev libwayland-dev</code>.
+            </p>
+          </div>
+        </div>
       </div>
     </section>
   </main>
 
   <footer>
     <div class="wrap footer-row">
-      <span>NiceGit is free software under the <a href="https://github.com/daniaalnadir/NiceGit/blob/main/LICENSE">MIT License</a>.</span>
+      <p class="footer-brand"><img src="images/icon.png" alt="" width="24" height="24"> <span>NiceGit is free software under the <a href="https://github.com/daniaalnadir/NiceGit/blob/main/LICENSE">MIT License</a>.</span></p>
       <span>
         <a href="guide.html">Guide</a> ·
         <a href="https://github.com/daniaalnadir/NiceGit/blob/main/CHANGELOG.md">Changelog</a> ·
@@ -218,15 +262,26 @@ cargo run --release</code></pre>
   </footer>
 
   <script>
-    // Name the visitor's system on the main button and highlight its download.
     (function () {
+      // Name the visitor's system on the main button and highlight its download.
       var ua = navigator.userAgent;
       var os = /Mac/.test(ua) && !/iPhone|iPad/.test(ua) ? "mac" : /Windows/.test(ua) ? "windows" : /Linux/.test(ua) && !/Android/.test(ua) ? "linux" : null;
       var names = { mac: "macOS", windows: "Windows", linux: "Linux" };
-      if (!os) return;
-      document.getElementById("download-primary").textContent = "Download for " + names[os];
-      var card = document.querySelector('.platform[data-os="' + os + '"]');
-      if (card) card.classList.add("current");
+      if (os) {
+        var primary = document.getElementById("download-primary");
+        primary.textContent = "Download for " + names[os];
+        primary.href = "https://github.com/daniaalnadir/NiceGit/releases/latest";
+        var card = document.querySelector('.platform[data-os="' + os + '"]');
+        if (card) card.classList.add("current");
+      }
+      // Show the latest release's version on the packet; the printed one stays if this fails.
+      fetch("https://api.github.com/repos/daniaalnadir/NiceGit/releases/latest")
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (release) {
+          var tag = release && release.tag_name;
+          if (tag && /^v?\d+(\.\d+)*$/.test(tag)) document.querySelector(".version").textContent = tag.replace(/^v/, "");
+        })
+        .catch(function () {});
     })();
   </script>
 </body>
