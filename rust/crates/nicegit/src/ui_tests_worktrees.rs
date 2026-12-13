@@ -5,7 +5,7 @@
 
 use std::path::Path;
 
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT, Queryable};
 use egui_kittest::Harness;
 
 use crate::app::NiceGitApp;
@@ -55,6 +55,24 @@ fn click_last_still(harness: &mut Harness<'static, NiceGitApp>, label: &str) {
     });
     harness.get_all_by_label(label).last().unwrap_or_else(|| panic!("no control labelled {label}")).click();
     settle(harness);
+}
+
+/// Fills the text field labelled `label` with `text`, retrying until the field holds it: on a slow
+/// runner a dialog that has just opened can drop keystrokes while it lays itself out.
+fn fill(harness: &mut Harness<'static, NiceGitApp>, label: &str, text: &str) {
+    let value = |h: &Harness<'static, NiceGitApp>| {
+        h.query_by_role_and_label(egui::accesskit::Role::TextInput, label)
+            .and_then(|node| node.accesskit_node().value().map(|value| value.to_string()))
+            .unwrap_or_default()
+    };
+    for _ in 0..5 {
+        replace_text(harness, label, text);
+        settle(harness);
+        if value(harness) == text {
+            return;
+        }
+    }
+    panic!("the field {label} holds {:?}, not {text:?}", value(harness));
 }
 
 /// Opens the More menu of the last card (the main worktree is listed first), then clicks `item`.
@@ -129,7 +147,7 @@ fn lock_a_worktree_with_a_reason_then_unlock_it() {
     wait(&mut harness, "the status to be read", |h| h.query_all_by_label_contains("Clean").next().is_some());
 
     more_item(&mut harness, "Lock…");
-    type_into(&mut harness, "Why it is locked (optional)", "parked for review");
+    fill(&mut harness, "Why it is locked (optional)", "parked for review");
     settle(&mut harness);
     click_exact(&mut harness, "Lock");
     idle(&mut harness);
@@ -178,8 +196,8 @@ fn move_a_worktree_to_a_new_parent_folder() {
     wait(&mut harness, "the status to be read", |h| h.query_all_by_label_contains("Clean").next().is_some());
 
     more_item(&mut harness, "Move…");
-    type_into(&mut harness, "New parent folder", &destination_parent.path().display().to_string());
-    replace_text(&mut harness, "New folder name", "relocated");
+    fill(&mut harness, "New parent folder", &destination_parent.path().display().to_string());
+    fill(&mut harness, "New folder name", "relocated");
     settle(&mut harness);
     click_exact(&mut harness, "Move");
     idle(&mut harness);
