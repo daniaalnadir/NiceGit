@@ -115,6 +115,7 @@ fn check_now_runs_in_the_background_and_reports_why_it_could_not_check() {
     // Tests make no network request: the stand-in check fails at once, and Settings says so.
     wait(&mut harness, "the check's answer", |h| h.query_by_label_contains("Could not check:").is_some());
     assert!(harness.state().update_check.is_none(), "the check has finished");
+    assert!(harness.state().update_window.is_some(), "Check now opens the window that installs updates");
     assert!(opened().is_empty(), "nothing was opened");
 }
 

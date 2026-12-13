@@ -787,6 +787,8 @@ pub struct NiceGitApp {
     pub installed_update: Option<(String, crate::install::Installed)>,
     /// The Check for updates window, from the Help menu, while it is open.
     pub update_window: Option<crate::updates::UpdateWindow>,
+    /// The bottom edge of the toolbar in the last frame, so windows such as Settings open below it.
+    pub toolbar_bottom: f32,
     /// The right-click menu of text fields (Cut, Copy, Paste, Select All).
     pub text_menu: crate::ui::text_menu::TextMenu,
     /// The version whose install failed most recently, and why, for that window.
@@ -916,6 +918,7 @@ impl NiceGitApp {
             install: None,
             installed_update: None,
             update_window: None,
+            toolbar_bottom: 0.0,
             text_menu: Default::default(),
             install_failure: None,
             drafter: crate::claude::draft_with_claude,

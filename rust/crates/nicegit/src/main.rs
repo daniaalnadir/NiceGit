@@ -123,6 +123,8 @@ mod ui_tests_updates;
 #[cfg(test)]
 mod ui_tests_welcome;
 #[cfg(test)]
+mod ui_tests_window_widths;
+#[cfg(test)]
 mod ui_tests_word_diff;
 #[cfg(test)]
 mod ui_tests_worktrees;

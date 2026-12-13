@@ -52,7 +52,8 @@ fn insights_show_the_authors_and_the_most_changed_file_then_open_its_history() {
     let mut harness = open(repo.path());
     loaded(&mut harness);
     repository_menu(&mut harness, &folder_name(repo.path()), "Insights");
-    wait(&mut harness, "the Insights summary", |h| shows(h, "MOST CHANGED FILES"));
+    // The section headings show while the history is read, so wait for the results themselves.
+    wait(&mut harness, "the Insights summary", |h| shows(h, "Ann Lee") && shows(h, "src/lib.rs"));
 
     assert!(shows(&harness, "Ann Lee"), "the first author is listed");
     assert!(shows(&harness, "Bob Stone"), "the second author is listed");

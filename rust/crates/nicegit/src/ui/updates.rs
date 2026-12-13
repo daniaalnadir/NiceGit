@@ -42,9 +42,12 @@ impl NiceGitApp {
                     } else if progress.is_some() {
                         ui.spinner();
                     } else {
-                        download = ui.button(tr("Download")).on_hover_text(RELEASES_PAGE).clicked();
+                        // A copy that can replace itself installs; only one that cannot is sent to
+                        // the releases page.
                         if offers {
                             install = ui.add_enabled(can_install, egui::Button::new(tr("Download and install"))).clicked();
+                        } else {
+                            download = ui.button(tr("Download")).on_hover_text(RELEASES_PAGE).clicked();
                         }
                     }
                 });
@@ -64,7 +67,8 @@ impl NiceGitApp {
         }
     }
 
-    /// The Check now button and what the latest check the person asked for found.
+    /// The Check now button, which opens the Check for updates window, and what the latest check
+    /// the person asked for found.
     pub fn update_check_controls(&mut self, ui: &mut egui::Ui) {
         let c = theme::of(ui);
         let checking = self.update_check.is_some();
@@ -72,8 +76,9 @@ impl NiceGitApp {
         let (mut download, mut restart) = (false, false);
         let mut install_version = None;
         ui.horizontal(|ui| {
+            // Check now opens the Check for updates window, which installs a newer version itself.
             if ui.add_enabled(!checking, egui::Button::new(tr("Check now"))).clicked() {
-                self.start_update_check(true);
+                self.open_update_window();
             }
             match self.update_status.clone() {
                 Some(UpdateStatus::Checking) => {
@@ -93,9 +98,9 @@ impl NiceGitApp {
                         restart = ui.button(tr("Restart NiceGit")).clicked();
                     } else {
                         ui.label(tr_fmt!("NiceGit {version} is available.", version = version));
-                        download = ui.button(tr("Download")).on_hover_text(RELEASES_PAGE).clicked();
-                        if offers_install(&version) && ui.add_enabled(can_install, egui::Button::new(tr("Download and install"))).clicked()
-                        {
+                        if !offers_install(&version) {
+                            download = ui.button(tr("Download")).on_hover_text(RELEASES_PAGE).clicked();
+                        } else if ui.add_enabled(can_install, egui::Button::new(tr("Download and install"))).clicked() {
                             install_version = Some(version);
                         }
                     }

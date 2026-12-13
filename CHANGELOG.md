@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+- Settings' Check now opens the Check for updates window, which downloads and installs a newer
+  version itself. The update notice and Settings link to the releases page only when NiceGit
+  cannot install the update itself, as when Homebrew manages it.
+- Settings is wide enough for its theme tiles, so its title bar spans the whole window, and it
+  opens below the toolbar instead of covering the buttons' labels.
+- The Insights window's file and folder tables fit inside it, so its title bar spans the whole
+  window too.
+- Insights opens straight away with its layout in place while it reads the history, then fades
+  the figures in and grows the chart once. Changing the period keeps the old figures, dimmed,
+  until the new ones arrive. Reduce motion turns the animation off.
+
 ## 2.11.1 - Roomier menus and a centred toolbar
 
 - The toolbar buttons sit in the middle of the window, moving right only when the pickers
