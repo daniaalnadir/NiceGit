@@ -10,8 +10,32 @@ use crate::app::NiceGitApp;
 use crate::ui_tests::*;
 
 /// Commands that run Git or change the app rather than open a window.
-const NOT_WINDOWS: &[&str] =
-    &["Fetch", "Pull", "Push", "Force push", "Refresh", "Quit", "Undo", "Redo", "Pop stash", "Toggle terminal", "Restart"];
+const NOT_WINDOWS: &[&str] = &[
+    "Fetch",
+    "Pull",
+    "Push",
+    "Force push",
+    "Refresh",
+    "Quit",
+    "Undo",
+    "Redo",
+    "Pop stash",
+    "Toggle terminal",
+    "Restart",
+    // These reach outside the app: a web browser, a native file picker, a shell, or the network.
+    // On a Windows runner a browser or dialog left running slows every test that follows.
+    "Report a problem",
+    "Request a feature",
+    "Check for updates",
+    "Open repository",
+    "Find repositories in a folder",
+    "Apply patch",
+    "Show terminal",
+    // Not windows, and they change the repository.
+    "Stage all changes",
+    "Switch to ",
+    "Remember conflict resolutions",
+];
 
 /// The distance from each open window's close button to the window's right edge, by window.
 fn close_button_gaps(harness: &Harness<'static, NiceGitApp>) -> Vec<(String, f32)> {
