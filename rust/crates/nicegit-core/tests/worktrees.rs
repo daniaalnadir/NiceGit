@@ -425,3 +425,36 @@ fn repair_and_prune_run_without_error_on_healthy_repository() {
     client().prune_worktrees(repo.path()).expect("prune worktrees");
     assert_eq!(snapshot(repo.path()).worktrees.len(), 2);
 }
+
+/// Status reads running in the background while a worktree is moved and then removed. Windows
+/// cannot rename or delete a folder another process is working in, so without coordination the
+/// move or removal failed there and left the folder behind.
+#[test]
+fn moving_and_removing_wait_for_status_reads_in_the_folder() {
+    let (repo, parent, folder) = repo_with_feature_worktree();
+    write_file(&folder, "draft.txt", "unsaved\n");
+    let listed = listed_worktree(&snapshot(repo.path()).worktrees, &folder).path;
+    let stop = std::sync::atomic::AtomicBool::new(false);
+    let moved = parent.path().join("moved");
+    std::thread::scope(|scope| {
+        for _ in 0..3 {
+            scope.spawn(|| {
+                while !stop.load(std::sync::atomic::Ordering::SeqCst) {
+                    let _ = client().worktree_summaries(repo.path());
+                }
+            });
+        }
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        let moving = client().move_worktree(&listed, &moved, repo.path());
+        let fingerprint =
+            moving.as_ref().ok().map(|_| summary_for(&client().worktree_summaries(repo.path()).unwrap(), &moved).status_fingerprint);
+        let removing = fingerprint.map(|fingerprint| {
+            let moved = listed_worktree(&snapshot(repo.path()).worktrees, &moved).path;
+            client().force_remove_worktree(&moved, &fingerprint, 1 << 20, repo.path())
+        });
+        stop.store(true, std::sync::atomic::Ordering::SeqCst);
+        moving.expect("the move succeeds while status is being read");
+        removing.unwrap().expect("the removal succeeds while status is being read");
+    });
+    assert!(!folder.exists() && !moved.exists(), "the worktree folder is gone");
+}
