@@ -814,10 +814,19 @@ fn create_and_remove_a_worktree_from_the_interface() {
     settle(&mut harness);
     // The confirmation waits until the worktree's status has been read.
     wait(&mut harness, "the worktree to be read", |h| enabled(h, "Remove worktree"));
-    harness.get_by_label_contains("Remove worktree").scroll_to_me();
-    harness.run_steps(3);
-    harness.get_by_label_contains("Remove worktree").click();
-    // Wait for the folder itself, for the same reason.
+    // The card can still be resizing as its status arrives, so a click can land on a stale frame;
+    // click until the removal starts, then wait for the folder itself.
+    click_until(
+        &mut harness,
+        "the removal to start",
+        |h| {
+            if let Some(button) = h.query_by_label_contains("Remove worktree") {
+                button.scroll_to_me();
+                button.click();
+            }
+        },
+        |h| h.state().busy.is_some() || h.query_by_label_contains("Remove worktree").is_none() || !created.exists(),
+    );
     wait(&mut harness, "the worktree folder to be removed", |_| !created.exists());
     idle(&mut harness);
     assert!(!git(repo.path(), &["worktree", "list"]).contains("[feature]"));

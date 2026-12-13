@@ -62,9 +62,16 @@ fn click_last_still(harness: &mut Harness<'static, NiceGitApp>, label: &str) {
 fn more_item(harness: &mut Harness<'static, NiceGitApp>, item: &str) {
     let more = format!("{}  More", egui_phosphor::regular::DOTS_THREE);
     for _ in 0..5 {
-        click_last_still(harness, &more);
         if harness.query_all_by_label_contains(item).next().is_some() {
             break;
+        }
+        click_last_still(harness, &more);
+        // A slow runner can show the menu a few frames late; clicking More again then would close
+        // it, so give it time to appear before retrying.
+        let start = std::time::Instant::now();
+        while harness.query_all_by_label_contains(item).next().is_none() && start.elapsed() < std::time::Duration::from_secs(2) {
+            harness.step();
+            std::thread::sleep(std::time::Duration::from_millis(15));
         }
     }
     click_contains(harness, item);
