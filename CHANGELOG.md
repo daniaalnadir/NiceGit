@@ -1,7 +1,9 @@
 # Changelog
 
-## 2.11.1 - Roomier menus
+## 2.11.1 - Roomier menus and a centred toolbar
 
+- The toolbar buttons sit in the middle of the window, moving right only when the pickers
+  need the room.
 - Items in menus, dropdowns and right-click menus have room around their text, so the
   highlight no longer hugs the label.
 
