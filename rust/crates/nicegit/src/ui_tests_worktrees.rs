@@ -96,6 +96,27 @@ fn more_item(harness: &mut Harness<'static, NiceGitApp>, item: &str) {
     settle(harness);
 }
 
+/// Chooses `item` from the More menu until the dialog with the text field `field` opens. A click
+/// on the menu item can also be lost on a slow runner, which closes the menu without opening it.
+fn more_dialog(harness: &mut Harness<'static, NiceGitApp>, item: &str, field: &str) {
+    let open = |h: &Harness<'static, NiceGitApp>| h.query_by_role_and_label(egui::accesskit::Role::TextInput, field).is_some();
+    for _ in 0..5 {
+        more_item(harness, item);
+        let start = std::time::Instant::now();
+        while !open(harness) && start.elapsed() < std::time::Duration::from_secs(2) {
+            harness.step();
+            std::thread::sleep(std::time::Duration::from_millis(15));
+        }
+        if open(harness) {
+            settle(harness);
+            return;
+        }
+        harness.key_press(egui::Key::Escape);
+        settle(harness);
+    }
+    panic!("choosing {item} did not open its dialog");
+}
+
 #[test]
 fn create_a_worktree_on_a_new_branch_from_the_interface() {
     let repo = repository();
@@ -146,7 +167,7 @@ fn lock_a_worktree_with_a_reason_then_unlock_it() {
     open_worktrees(&mut harness, repo.path());
     wait(&mut harness, "the status to be read", |h| h.query_all_by_label_contains("Clean").next().is_some());
 
-    more_item(&mut harness, "Lock…");
+    more_dialog(&mut harness, "Lock…", "Why it is locked (optional)");
     fill(&mut harness, "Why it is locked (optional)", "parked for review");
     settle(&mut harness);
     click_exact(&mut harness, "Lock");
@@ -207,7 +228,7 @@ fn move_a_worktree_to_a_new_parent_folder() {
     open_worktrees(&mut harness, repo.path());
     wait(&mut harness, "the status to be read", |h| h.query_all_by_label_contains("Clean").next().is_some());
 
-    more_item(&mut harness, "Move…");
+    more_dialog(&mut harness, "Move…", "New parent folder");
     fill(&mut harness, "New parent folder", &destination_parent.path().display().to_string());
     fill(&mut harness, "New folder name", "relocated");
     settle(&mut harness);

@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::Mutex;
+use std::sync::{Mutex, RwLock, RwLockReadGuard, RwLockWriteGuard};
 
 use crate::client::GitClient;
 use crate::models::{GitError, Result, StatusKind, Worktree, WorktreeSummary};
@@ -19,6 +19,20 @@ fn same_folder(a: &Path, b: &Path) -> bool {
         (Ok(a), Ok(b)) => a == b,
         _ => a == b,
     }
+}
+
+/// Held for reading while Git runs inside a linked worktree's folder to read its status, and for
+/// writing while a worktree folder is removed or moved. Windows cannot delete or rename a folder
+/// that another process is working in, so a removal that overlapped a background status read
+/// failed there and left the folder behind.
+static WORKTREE_FOLDERS: RwLock<()> = RwLock::new(());
+
+fn reading_folders() -> RwLockReadGuard<'static, ()> {
+    WORKTREE_FOLDERS.read().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+fn changing_folders() -> RwLockWriteGuard<'static, ()> {
+    WORKTREE_FOLDERS.write().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
 /// The status a worktree is read with, every time, so fingerprints taken at different moments
@@ -115,6 +129,7 @@ impl GitClient {
             return Err(GitError::failed(command, format!("{} already exists. Choose another folder.", destination.display())));
         }
         let destination = destination.to_str().ok_or_else(|| GitError::failed(command, "Choose a folder whose name is valid text."))?;
+        let _folders = changing_folders();
         self.run(&["worktree", "move", "--", path, destination], directory).map(drop)
     }
 
@@ -150,6 +165,7 @@ impl GitClient {
         if worktree.is_locked {
             return Err(GitError::failed(command, "Unlock this worktree before removing it."));
         }
+        let _folders = changing_folders();
         self.run(&["worktree", "remove", "--", path], directory).map(drop)
     }
 
@@ -181,6 +197,8 @@ impl GitClient {
             return Err(GitError::failed(command, "This worktree's folder is gone. Prune worktrees instead."));
         }
         let folder = Path::new(path);
+        // Held from the status check to the removal, so no read starts inside the folder between.
+        let _folders = changing_folders();
         let fingerprint = status_fingerprint(&self.run(&WORKTREE_STATUS, folder)?);
         if fingerprint != expected_fingerprint {
             return Err(GitError::failed(command, "The worktree's files changed after they were shown. Review them again."));
@@ -234,6 +252,7 @@ impl GitClient {
     fn summarize_worktree(&self, worktree: &Worktree) -> WorktreeSummary {
         let mut summary = WorktreeSummary { path: worktree.path.clone(), ..Default::default() };
         let folder = Path::new(&worktree.path);
+        let _folders = reading_folders();
         if worktree.is_prunable || !folder.is_dir() {
             summary.error = Some("The folder no longer exists.".to_string());
             return summary;

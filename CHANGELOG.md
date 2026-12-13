@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.12.0 - Updates from Settings, calmer Insights, and a new website
 
 - Settings' Check now opens the Check for updates window, which downloads and installs a newer
   version itself. The update notice and Settings link to the releases page only when NiceGit
@@ -12,6 +12,10 @@
 - Insights opens straight away with its layout in place while it reads the history, then fades
   the figures in and grows the chart once. Changing the period keeps the old figures, dimmed,
   until the new ones arrive. Reduce motion turns the animation off.
+- On Windows, removing or moving a worktree no longer fails when NiceGit is reading that
+  worktree's status in the background at the same moment.
+- Built on egui 0.38.
+- A new, colourful website, with fresh screenshots of every colour theme.
 
 ## 2.11.1 - Roomier menus and a centred toolbar
 

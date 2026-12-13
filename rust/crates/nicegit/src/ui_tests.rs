@@ -153,7 +153,11 @@ pub(crate) fn wait(harness: &mut Harness<'static, NiceGitApp>, what: &str, done:
             note_progress(|| format!("finished waiting for {what}"));
             return;
         }
-        assert!(start.elapsed() < test_timeout(), "timed out waiting for {what}");
+        if start.elapsed() >= test_timeout() {
+            let state = harness.state();
+            let notice = state.notice.as_ref().map(|notice| notice.text.clone());
+            panic!("timed out waiting for {what} (busy {:?}, notice {notice:?})", state.busy);
+        }
         std::thread::sleep(Duration::from_millis(15));
     }
 }
