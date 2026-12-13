@@ -1,0 +1,581 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-13T17:25:19+00:00",
+  "title": "Design System: NiceGit website",
+  "extensions": {
+    "scope": "The project website in site/ only; not the desktop app's egui interface.",
+    "colorMeta": {
+      "cream": {
+        "role": "neutral",
+        "displayName": "Cream Card Stock",
+        "canonical": "#fff4e0",
+        "oklch": "oklch(97.0% 0.029 83)",
+        "tonalRamp": [
+          "#0d0b08",
+          "#272521",
+          "#44423d",
+          "#656159",
+          "#888277",
+          "#aca496",
+          "#d2c8b6",
+          "#f8edd9"
+        ]
+      },
+      "kraft": {
+        "role": "neutral",
+        "displayName": "Kraft",
+        "canonical": "#ecd6b0",
+        "oklch": "oklch(88.5% 0.056 81)",
+        "tonalRamp": [
+          "#0e0b05",
+          "#29241d",
+          "#474137",
+          "#6a604f",
+          "#8e8069",
+          "#b4a384",
+          "#dcc6a1",
+          "#ffebc5"
+        ]
+      },
+      "ink": {
+        "role": "primary",
+        "displayName": "Forest Ink",
+        "canonical": "#14301f",
+        "oklch": "oklch(28.1% 0.047 155)",
+        "tonalRamp": [
+          "#001004",
+          "#102c1b",
+          "#2f4938",
+          "#526759",
+          "#76877c",
+          "#9da8a0",
+          "#c3cbc6",
+          "#e9f1eb"
+        ]
+      },
+      "ink-soft": {
+        "role": "primary",
+        "displayName": "Soft Ink",
+        "canonical": "#3d5546",
+        "oklch": "oklch(42.5% 0.038 157)",
+        "tonalRamp": [
+          "#050e08",
+          "#19291f",
+          "#31483a",
+          "#506859",
+          "#75887c",
+          "#9ca9a0",
+          "#c4cbc7",
+          "#eaf0ec"
+        ]
+      },
+      "sun": {
+        "role": "neutral",
+        "displayName": "Sun",
+        "canonical": "#f7c548",
+        "oklch": "oklch(84.6% 0.148 86)",
+        "tonalRamp": [
+          "#120a00",
+          "#2d240f",
+          "#4f401e",
+          "#755e25",
+          "#9e7d2a",
+          "#ca9e2c",
+          "#f3c244",
+          "#ffe879"
+        ]
+      },
+      "straw": {
+        "role": "neutral",
+        "displayName": "Straw",
+        "canonical": "#fbe7a6",
+        "oklch": "oklch(92.9% 0.085 93)",
+        "tonalRamp": [
+          "#0e0b03",
+          "#292519",
+          "#474231",
+          "#696146",
+          "#8e825c",
+          "#b4a573",
+          "#dbc88b",
+          "#ffeead"
+        ]
+      },
+      "classic": {
+        "role": "variety",
+        "displayName": "Classic",
+        "canonical": "#4cc98a",
+        "oklch": "oklch(75.0% 0.144 158)",
+        "tonalRamp": [
+          "#001006",
+          "#152a1e",
+          "#234c35",
+          "#2b714d",
+          "#329866",
+          "#41c081",
+          "#73e4a7",
+          "#b1ffd3"
+        ]
+      },
+      "classic-deep": {
+        "role": "variety-deep",
+        "displayName": "Classic Deep",
+        "canonical": "#0f5a35",
+        "oklch": "oklch(41.4% 0.093 156)",
+        "tonalRamp": [
+          "#001103",
+          "#002f15",
+          "#00502c",
+          "#31704c",
+          "#628e72",
+          "#90ae9a",
+          "#becec3",
+          "#e3f3e8"
+        ]
+      },
+      "blossom": {
+        "role": "variety",
+        "displayName": "Blossom",
+        "canonical": "#f7a0c4",
+        "oklch": "oklch(80.2% 0.112 354)",
+        "tonalRamp": [
+          "#14060c",
+          "#301f26",
+          "#543844",
+          "#7e5264",
+          "#ab6c86",
+          "#da88aa",
+          "#ffabcf",
+          "#ffd5f3"
+        ]
+      },
+      "blossom-deep": {
+        "role": "variety-deep",
+        "displayName": "Blossom Deep",
+        "canonical": "#7d1544",
+        "oklch": "oklch(39.5% 0.142 359)",
+        "tonalRamp": [
+          "#23000a",
+          "#4d0023",
+          "#780e40",
+          "#993c5f",
+          "#b16981",
+          "#c895a4",
+          "#dec0c8",
+          "#ffe5ee"
+        ]
+      },
+      "mint": {
+        "role": "variety",
+        "displayName": "Mint",
+        "canonical": "#6fdcbc",
+        "oklch": "oklch(82.1% 0.112 172)",
+        "tonalRamp": [
+          "#000f0a",
+          "#162a23",
+          "#29493f",
+          "#386d5d",
+          "#47937c",
+          "#55ba9d",
+          "#74e1c1",
+          "#a7ffe7"
+        ]
+      },
+      "mint-deep": {
+        "role": "variety-deep",
+        "displayName": "Mint Deep",
+        "canonical": "#075c48",
+        "oklch": "oklch(42.4% 0.081 171)",
+        "tonalRamp": [
+          "#001009",
+          "#002e21",
+          "#004f3c",
+          "#2a6f5b",
+          "#5e8e7e",
+          "#8eada2",
+          "#bdcec7",
+          "#e2f3ed"
+        ]
+      },
+      "mint-course": {
+        "role": "variety-course",
+        "displayName": "Mint Course",
+        "canonical": "#d8f6ea",
+        "oklch": "oklch(94.8% 0.035 170)",
+        "tonalRamp": [
+          "#080c0b",
+          "#212624",
+          "#3c4441",
+          "#586460",
+          "#768780",
+          "#95aba2",
+          "#b5d1c6",
+          "#d9f7eb"
+        ]
+      },
+      "lavender": {
+        "role": "variety",
+        "displayName": "Lavender",
+        "canonical": "#bda8f7",
+        "oklch": "oklch(77.9% 0.113 296)",
+        "tonalRamp": [
+          "#0c0916",
+          "#262231",
+          "#443d57",
+          "#645984",
+          "#8777b2",
+          "#ab96e4",
+          "#cfbaff",
+          "#f3e3ff"
+        ]
+      },
+      "lavender-deep": {
+        "role": "variety-deep",
+        "displayName": "Lavender Deep",
+        "canonical": "#47289e",
+        "oklch": "oklch(39.6% 0.177 287)",
+        "tonalRamp": [
+          "#0e0035",
+          "#270267",
+          "#432298",
+          "#5f4cb6",
+          "#7e76c6",
+          "#a19ed5",
+          "#c7c5e5",
+          "#ecebff"
+        ]
+      },
+      "lavender-course": {
+        "role": "variety-course",
+        "displayName": "Lavender Course",
+        "canonical": "#e7defd",
+        "oklch": "oklch(91.7% 0.043 299)",
+        "tonalRamp": [
+          "#0c0a0f",
+          "#26242a",
+          "#434049",
+          "#635f6c",
+          "#847f91",
+          "#a8a1b9",
+          "#ccc4e1",
+          "#f2e9ff"
+        ]
+      },
+      "peach": {
+        "role": "variety",
+        "displayName": "Peach",
+        "canonical": "#ffb385",
+        "oklch": "oklch(82.9% 0.108 52)",
+        "tonalRamp": [
+          "#140803",
+          "#302119",
+          "#533c2e",
+          "#7d5841",
+          "#a97555",
+          "#d7936a",
+          "#ffb587",
+          "#ffddb2"
+        ]
+      },
+      "peach-deep": {
+        "role": "variety-deep",
+        "displayName": "Peach Deep",
+        "canonical": "#7a3209",
+        "oklch": "oklch(41.2% 0.112 45)",
+        "tonalRamp": [
+          "#1f0100",
+          "#461000",
+          "#702800",
+          "#914b2b",
+          "#aa735b",
+          "#c29b8b",
+          "#dac4bb",
+          "#ffe9e0"
+        ]
+      },
+      "peach-course": {
+        "role": "variety-course",
+        "displayName": "Peach Course",
+        "canonical": "#ffe3cf",
+        "oklch": "oklch(93.4% 0.041 58)",
+        "tonalRamp": [
+          "#0f0a07",
+          "#292420",
+          "#48403b",
+          "#6a5f56",
+          "#8f7f73",
+          "#b5a091",
+          "#dec3b1",
+          "#ffe8d4"
+        ]
+      },
+      "sky": {
+        "role": "variety",
+        "displayName": "Sky",
+        "canonical": "#86cdf5",
+        "oklch": "oklch(81.6% 0.091 234)",
+        "tonalRamp": [
+          "#030d13",
+          "#1a272f",
+          "#304552",
+          "#43667a",
+          "#5889a5",
+          "#6daed3",
+          "#8cd3fc",
+          "#baf8ff"
+        ]
+      },
+      "sky-deep": {
+        "role": "variety-deep",
+        "displayName": "Sky Deep",
+        "canonical": "#08507f",
+        "oklch": "oklch(41.7% 0.101 245)",
+        "tonalRamp": [
+          "#000c20",
+          "#002748",
+          "#004573",
+          "#2b6694",
+          "#5d87ab",
+          "#8da9c1",
+          "#bccbd9",
+          "#e1f1ff"
+        ]
+      },
+      "sky-course": {
+        "role": "variety-course",
+        "displayName": "Sky Course",
+        "canonical": "#dbeffc",
+        "oklch": "oklch(94.1% 0.028 236)",
+        "tonalRamp": [
+          "#090c0e",
+          "#222628",
+          "#3e4346",
+          "#5a6368",
+          "#79848c",
+          "#99a8b1",
+          "#baccd8",
+          "#def2ff"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "variety": {
+        "displayName": "Variety",
+        "purpose": "The product name on the hero packet only, in the packet's deep shade."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Section and course headings."
+      },
+      "tagline": {
+        "displayName": "Tagline",
+        "purpose": "The hero's one-line promise."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "h3s, packet figcaptions, facts row heads, platform names."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Running text."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Buttons, fact chips, badges."
+      },
+      "mono": {
+        "displayName": "Mono",
+        "purpose": "Commands and file types."
+      }
+    },
+    "shadows": [
+      {
+        "name": "lift",
+        "value": "0 2px 0 rgba(20, 48, 31, 0.08), 0 18px 40px -12px rgba(20, 48, 31, 0.32)",
+        "purpose": "Every packet, the packet back, and guide screenshot frames."
+      },
+      {
+        "name": "button-lift",
+        "value": "0 10px 24px -10px rgba(20, 48, 31, 0.7)",
+        "purpose": "Primary button at rest."
+      },
+      {
+        "name": "button-lift-hover",
+        "value": "0 16px 30px -12px rgba(20, 48, 31, 0.75)",
+        "purpose": "Primary button on hover."
+      },
+      {
+        "name": "die-cut-window",
+        "value": "inset 0 3px 8px rgba(20, 48, 31, 0.28), 0 0 0 2px color-mix(in srgb, var(--deep) 30%, transparent)",
+        "purpose": "The hero's recessed screenshot window."
+      }
+    ],
+    "focus": {
+      "value": "3px solid #14301f",
+      "offset": "3px",
+      "radius": "6px"
+    },
+    "backdrop": [
+      {
+        "name": "header",
+        "value": "saturate(1.4) blur(10px)",
+        "purpose": "Sticky header over cream at 92%."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-press",
+        "value": "cubic-bezier(0.2, 0.8, 0.2, 1)",
+        "purpose": "Buttons (160ms) and download packet hover (220ms)."
+      },
+      {
+        "name": "ease-rise",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Rack packets rise 90px over 900ms, staggered 120 to 360ms; lot stamp scales from 1.25 over 420ms at 700ms."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "prefers-reduced-motion: no-preference",
+        "purpose": "Gates all entrance motion and smooth scrolling."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "narrow",
+        "value": "1020px"
+      },
+      {
+        "name": "tablet",
+        "value": "760px"
+      },
+      {
+        "name": "phone",
+        "value": "560px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Ink pill in the tear strip; the main download action.",
+      "html": "<button class=\"ds-btn ds-btn-primary\">Download NiceGit</button>",
+      "css": ":host{--cream:#fff4e0;--ink:#14301f;--display:'Calistoga','Iowan Old Style',Georgia,serif;--body:'Figtree',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;--lift:0 2px 0 rgba(20,48,31,.08),0 18px 40px -12px rgba(20,48,31,.32);font-family:var(--body);color:var(--ink);}.ds-btn{display:inline-flex;align-items:center;justify-content:center;min-height:50px;padding:0 22px;border-radius:999px;font:700 1rem/1 var(--body);text-decoration:none;border:2px solid #14301f;cursor:pointer;transition:transform 160ms cubic-bezier(.2,.8,.2,1),background-color 160ms,box-shadow 160ms;}.ds-btn:focus-visible{outline:3px solid #14301f;outline-offset:3px;}.ds-btn:active{transform:translateY(1px);}.ds-btn-primary{background:#14301f;color:#fff4e0;box-shadow:0 10px 24px -10px rgba(20,48,31,.7);}.ds-btn-primary:hover{transform:translateY(-2px);box-shadow:0 16px 30px -12px rgba(20,48,31,.75);}"
+    },
+    {
+      "name": "Ghost Button",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Outlined ink pill for the secondary action beside the primary.",
+      "html": "<button class=\"ds-btn ds-btn-ghost\">View the source</button>",
+      "css": ":host{--cream:#fff4e0;--ink:#14301f;--display:'Calistoga','Iowan Old Style',Georgia,serif;--body:'Figtree',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;--lift:0 2px 0 rgba(20,48,31,.08),0 18px 40px -12px rgba(20,48,31,.32);font-family:var(--body);color:var(--ink);}.ds-btn{display:inline-flex;align-items:center;justify-content:center;min-height:50px;padding:0 22px;border-radius:999px;font:700 1rem/1 var(--body);text-decoration:none;border:2px solid #14301f;cursor:pointer;transition:transform 160ms cubic-bezier(.2,.8,.2,1),background-color 160ms,box-shadow 160ms;}.ds-btn:focus-visible{outline:3px solid #14301f;outline-offset:3px;}.ds-btn:active{transform:translateY(1px);}.ds-btn-ghost{background:transparent;color:#14301f;}.ds-btn-ghost:hover{background:rgba(20,48,31,.07);}"
+    },
+    {
+      "name": "Header Navigation",
+      "kind": "nav",
+      "refersTo": "nav-link",
+      "description": "Sticky translucent cream bar with pill links and the ink Download pill.",
+      "html": "<header class=\"ds-top\"><span class=\"ds-brand\">NiceGit</span><nav class=\"ds-nav\"><a href=\"#\">Features</a><a href=\"#\" aria-current=\"page\">Guide</a><a class=\"ds-nav-download\" href=\"#\">Download</a></nav></header>",
+      "css": ":host{--cream:#fff4e0;--ink:#14301f;--display:'Calistoga','Iowan Old Style',Georgia,serif;--body:'Figtree',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;--lift:0 2px 0 rgba(20,48,31,.08),0 18px 40px -12px rgba(20,48,31,.32);font-family:var(--body);color:var(--ink);}.ds-top{display:flex;align-items:center;justify-content:space-between;height:64px;padding:0 28px;background:color-mix(in srgb,#fff4e0 92%,transparent);backdrop-filter:saturate(1.4) blur(10px);border-bottom:1.5px solid rgba(20,48,31,.12);}.ds-brand{font:400 1.3rem/1 var(--display);letter-spacing:-.02em;}.ds-nav{display:flex;gap:4px;}.ds-nav a{color:#14301f;text-decoration:none;font-weight:600;font-size:.95rem;padding:8px 12px;border-radius:999px;}.ds-nav a:hover{background:rgba(20,48,31,.07);}.ds-nav a[aria-current=page]{background:rgba(20,48,31,.09);}.ds-nav a:focus-visible{outline:3px solid #14301f;outline-offset:3px;}.ds-nav .ds-nav-download{background:#14301f;color:#fff4e0;margin-left:6px;}.ds-nav .ds-nav-download:hover{background:#0a1f13;}"
+    },
+    {
+      "name": "Fact Chips",
+      "kind": "chip",
+      "refersTo": "facts-chip",
+      "description": "At-a-glance facts on the hero packet, ruled in the variety's deep shade.",
+      "html": "<ul class=\"ds-facts\"><li>Free and open source</li><li>No account</li><li>macOS, Windows, Linux</li></ul>",
+      "css": ":host{--cream:#fff4e0;--ink:#14301f;--display:'Calistoga','Iowan Old Style',Georgia,serif;--body:'Figtree',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;--lift:0 2px 0 rgba(20,48,31,.08),0 18px 40px -12px rgba(20,48,31,.32);font-family:var(--body);color:var(--ink);}.ds-facts{list-style:none;display:flex;flex-wrap:wrap;gap:8px;padding:16px;margin:0;background:#f7a0c4;}.ds-facts li{font-weight:700;font-size:.9rem;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.55);border:1.5px solid color-mix(in srgb,#7d1544 35%,transparent);}"
+    },
+    {
+      "name": "Window Packet",
+      "kind": "card",
+      "refersTo": "packet-platform",
+      "description": "Signature seed packet: flat variety face, crimped seal, lift, and a cream-framed window onto the app.",
+      "html": "<figure class=\"ds-packet ds-mint\"><figcaption>Mint</figcaption><div class=\"ds-window\"></div></figure>",
+      "css": ":host{--cream:#fff4e0;--ink:#14301f;--display:'Calistoga','Iowan Old Style',Georgia,serif;--body:'Figtree',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;--lift:0 2px 0 rgba(20,48,31,.08),0 18px 40px -12px rgba(20,48,31,.32);font-family:var(--body);color:var(--ink);}.ds-packet{--face:#6fdcbc;--deep:#075c48;position:relative;margin:24px 16px 16px;padding:46px 18px 18px;background:var(--face);border-radius:6px 6px 22px 22px;box-shadow:var(--lift);transform:rotate(-.8deg);}.ds-packet::before{content:'';position:absolute;left:0;right:0;top:-9px;height:10px;background:linear-gradient(45deg,var(--face) 50%,transparent 50%) 0 100%/14px 14px repeat-x,linear-gradient(-45deg,var(--face) 50%,transparent 50%) 0 100%/14px 14px repeat-x;}.ds-packet figcaption{position:absolute;top:12px;left:22px;font:400 1.15rem/1 var(--display);color:var(--deep);}.ds-window{aspect-ratio:3/2;border-radius:10px;border:5px solid #fff4e0;background:linear-gradient(135deg,#fff4e0,#d8f6ea);}"
+    },
+    {
+      "name": "Platform Packet",
+      "kind": "card",
+      "refersTo": "packet-platform",
+      "description": "Download link card per system; the visitor's system gets an ink outline and a 'Your system' badge.",
+      "html": "<a class=\"ds-platform ds-current\" href=\"#\"><strong>macOS</strong><span>11 or newer · Apple Silicon and Intel</span><code>.dmg</code></a>",
+      "css": ":host{--cream:#fff4e0;--ink:#14301f;--display:'Calistoga','Iowan Old Style',Georgia,serif;--body:'Figtree',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;--lift:0 2px 0 rgba(20,48,31,.08),0 18px 40px -12px rgba(20,48,31,.32);font-family:var(--body);color:var(--ink);}.ds-platform{--face:#f7a0c4;--deep:#7d1544;position:relative;display:flex;flex-direction:column;gap:8px;margin:28px 20px 20px;padding:40px 28px 26px;background:var(--face);color:#14301f;text-decoration:none;border-radius:6px 6px 18px 18px;box-shadow:var(--lift);transition:transform 220ms cubic-bezier(.2,.8,.2,1);}.ds-platform::before{content:'';position:absolute;left:0;right:0;top:-9px;height:10px;background:linear-gradient(45deg,var(--face) 50%,transparent 50%) 0 100%/14px 14px repeat-x,linear-gradient(-45deg,var(--face) 50%,transparent 50%) 0 100%/14px 14px repeat-x;}.ds-platform:hover{transform:translateY(-6px) rotate(-1deg);}.ds-platform:focus-visible{outline:3px solid #14301f;outline-offset:3px;}.ds-platform strong{font:400 2.2rem/1 var(--display);letter-spacing:-.03em;color:var(--deep);}.ds-platform span{font-weight:600;}.ds-platform code{font-family:ui-monospace,Menlo,monospace;font-size:.85rem;padding-top:14px;border-top:2px dashed color-mix(in srgb,var(--deep) 45%,transparent);}.ds-current{outline:4px solid #14301f;outline-offset:6px;}.ds-current::after{content:'Your system';position:absolute;top:-16px;right:18px;padding:6px 12px;border-radius:999px;background:#14301f;color:#fff4e0;font:700 .82rem/1 var(--body);transform:rotate(3deg);}"
+    },
+    {
+      "name": "Lot Stamp",
+      "kind": "custom",
+      "refersTo": null,
+      "description": "The version stamped on the packet like a lot number.",
+      "html": "<div class=\"ds-stamp-ground\"><p class=\"ds-lot\"><span>Version</span><strong>2.11.1</strong></p></div>",
+      "css": ":host{--cream:#fff4e0;--ink:#14301f;--display:'Calistoga','Iowan Old Style',Georgia,serif;--body:'Figtree',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;--lift:0 2px 0 rgba(20,48,31,.08),0 18px 40px -12px rgba(20,48,31,.32);font-family:var(--body);color:var(--ink);}.ds-stamp-ground{background:#f7a0c4;padding:28px;display:inline-block;}.ds-lot{--deep:#7d1544;margin:0;width:112px;height:112px;border-radius:50%;display:grid;place-content:center;text-align:center;color:var(--deep);border:3px solid var(--deep);outline:1.5px solid var(--deep);outline-offset:4px;transform:rotate(-12deg);mix-blend-mode:multiply;font-family:var(--display);line-height:1;}.ds-lot span{font:700 .7rem/1 var(--body);letter-spacing:.1em;text-transform:uppercase;}.ds-lot strong{font-size:1.5rem;font-weight:400;margin-top:5px;font-variant-numeric:tabular-nums;}"
+    },
+    {
+      "name": "Packet Back",
+      "kind": "card",
+      "refersTo": "packet-back",
+      "description": "Kraft facts panel with dot grain and an ink-ruled facts table.",
+      "html": "<div class=\"ds-back\"><h2>On the back of the packet</h2><table><tr><th>Price</th><td>Free. No paid tier, no subscription.</td></tr><tr><th>Account</th><td>None. Only Git talks to your remotes.</td></tr></table></div>",
+      "css": ":host{--cream:#fff4e0;--ink:#14301f;--display:'Calistoga','Iowan Old Style',Georgia,serif;--body:'Figtree',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;--lift:0 2px 0 rgba(20,48,31,.08),0 18px 40px -12px rgba(20,48,31,.32);font-family:var(--body);color:var(--ink);}.ds-back{background:#ecd6b0;background-image:radial-gradient(rgba(120,80,30,.10) 1px,transparent 1.4px);background-size:6px 6px;border-radius:8px 8px 28px 28px;padding:40px;box-shadow:var(--lift);}.ds-back h2{font:400 2rem/1.08 var(--display);letter-spacing:-.015em;margin:0 0 20px;padding-bottom:18px;border-bottom:3px solid #14301f;}.ds-back table{border-collapse:collapse;width:100%;font-size:.97rem;}.ds-back th,.ds-back td{text-align:left;padding:11px 0;border-bottom:1.5px solid rgba(20,48,31,.22);}.ds-back th{width:7.5em;padding-right:16px;font:400 1rem/1.3 var(--display);}"
+    },
+    {
+      "name": "Code Block",
+      "kind": "custom",
+      "refersTo": "code-block",
+      "description": "Install commands on cream with an ink border.",
+      "html": "<pre class=\"ds-pre\"><code>brew install --cask daniaalnadir/nicegit/nicegit</code></pre>",
+      "css": ":host{--cream:#fff4e0;--ink:#14301f;--display:'Calistoga','Iowan Old Style',Georgia,serif;--body:'Figtree',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;--lift:0 2px 0 rgba(20,48,31,.08),0 18px 40px -12px rgba(20,48,31,.32);font-family:var(--body);color:var(--ink);}.ds-pre{margin:0;padding:16px 18px;overflow-x:auto;background:#fff4e0;border:2px solid #14301f;border-radius:12px;line-height:1.55;font-family:ui-monospace,'SF Mono',Menlo,Consolas,monospace;font-size:.88em;}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Seed Packet Rack",
+    "overview": "**Creative North Star: \"The Seed Packet Rack\"**\n\nNiceGit's site is a rack of seed packets on cream card stock. Each of the app's colour themes is a variety with its own flat, saturated packet front; the app shows through a die-cut window in the packet; the version is a lot number stamped on the face; and the facts a careful developer wants before installing are printed densely on a kraft packet back. The visitor picks the packet for their system and tears it open.\n\nThe world is light, colourful, and printed rather than glowing. It refuses the dark developer-tool hero with a single green accent: colour comes from six varieties at once, and depth comes from paper sitting on paper, not from neon or glass. One focal object owns each screen: the open hero packet, then one full-width course per feature, then the packet back, then the rack of download packets.\n\nDisplay type is Calistoga, a soft, heavy, rounded display serif that reads as packet lettering; body text is Figtree. (The direction contract named a rounded slab; the shipped face is Calistoga, which is the record.)",
+    "keyCharacteristics": [
+      "Cream card stock ground, deep forest ink, six saturated variety faces each paired with a deep shade for text and edges.",
+      "Packets: flat colour face, crimped top seal, rounded base, a soft paper lift.",
+      "Real app screenshots shown through cream-framed die-cut windows, never mocked UI.",
+      "Full-width horizontal courses, one variety per course.",
+      "The variety name \"NiceGit\" at monumental size."
+    ],
+    "rules": [
+      {
+        "name": "The Face and Deep Rule",
+        "body": "Every variety is a pair: the light face fills the packet or course, and its deep shade sets the heading, figcaption, stamp, and dashed rules printed on it. A packet sets `--face` and `--deep` through its variety class (`.blossom`, `.sky`, ...); nothing on a packet uses another variety's deep shade.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Variety per Course Rule",
+        "body": "A full-width course carries exactly one variety: its pale course ground, its deep-shade heading, and a packet of the same variety showing the app in that theme.",
+        "section": "colors"
+      },
+      {
+        "name": "The Printed Name Rule",
+        "body": "The display face appears only at weight 400; emphasis comes from size and the variety's deep shade, never from a bolder cut or a different family.",
+        "section": "typography"
+      },
+      {
+        "name": "The Paper Lift Rule",
+        "body": "Depth is one soft ink-tinted lift under paper objects; tinted with forest ink, never neutral black, and never a hard offset block.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** set every surface on Cream Card Stock (#fff4e0) with Forest Ink (#14301f) text, and bring colour in only through variety packets and courses.",
+      "**Do** pair each variety's face with its own deep shade through `--face` and `--deep`; headings, figcaptions, stamps, and dashed rules on a packet use that deep shade.",
+      "**Do** show the real app, rendered from the synthetic demo repository, in the variety's own theme inside a cream-framed window, and keep the note that its people and commits are made up.",
+      "**Do** give each feature its own full-width course in one variety, alternating text and packet sides.",
+      "**Do** use the one paper lift (`0 2px 0 rgba(20, 48, 31, 0.08), 0 18px 40px -12px rgba(20, 48, 31, 0.32)`) for paper objects.",
+      "**Do** keep Calistoga at weight 400 and Figtree for everything readable at length.",
+      "**Do** keep entrance motion behind `prefers-reduced-motion: no-preference`."
+    ],
+    "donts": [
+      "**Don't** build a dark developer-tool hero with a single green accent; the world is light, printed, and many-coloured.",
+      "**Don't** invent numbers, testimonials, benchmarks, or user counts for packets, stamps, or the packet back.",
+      "**Don't** put more than one variety's colour into a single course or packet.",
+      "**Don't** add hard offset block shadows, glows, or glass panels; depth is the soft ink-tinted paper lift.",
+      "**Don't** add small uppercase labels above headings; the only uppercase label is the word inside the lot stamp.",
+      "**Don't** use glyph or emoji icons; the shapes in this world are drawn (crimps, leaves, stamps, dashed tear lines)."
+    ]
+  }
+}

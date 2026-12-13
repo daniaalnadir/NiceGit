@@ -1,0 +1,26 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "nested-cards",
+        "value": "*",
+        "files": [
+          "site/index.html"
+        ],
+        "createdAt": "2026-12-13T17:19:38.936Z",
+        "reason": "The flagged element is the round version stamp printed on the hero packet, not a nested card"
+      },
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "site/index.html"
+        ],
+        "createdAt": "2026-12-13T17:19:42.186Z",
+        "reason": "Cream card stock is the seed-packet world's ground, pinned in the direction contract; colour comes from the packets and courses"
+      }
+    ]
+  }
+}
