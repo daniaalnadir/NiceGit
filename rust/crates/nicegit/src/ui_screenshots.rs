@@ -1060,7 +1060,9 @@ fn website_screenshots() {
 
     // Insights: commits over time, authors, and the files that change most.
     let mut harness = open(ColorTheme::Peach, Appearance::Light);
-    harness.state_mut().open_tool(Box::new(crate::tools::insights::InsightsWindow::with_period(nicegit_core::insights::InsightsPeriod::Days30)));
+    harness
+        .state_mut()
+        .open_tool(Box::new(crate::tools::insights::InsightsWindow::with_period(nicegit_core::insights::InsightsPeriod::Days30)));
     run_until(&mut harness, 10, |h| shows_text(h, "Most changed files"));
     run_until(&mut harness, 2, |_| false);
     save(&mut harness, &folder, "site-insights-peach");
