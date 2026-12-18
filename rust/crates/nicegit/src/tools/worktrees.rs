@@ -724,20 +724,29 @@ fn worktree_card(ui: &mut Ui, cx: CardContext, is_main: bool, worktree: &Worktre
                     ui.label(RichText::new(time_ago(committed_at)).small().color(c.muted));
                 }
             });
-            if let Some(subject) = summary.and_then(|summary| summary.subject.as_deref()) {
-                ui.add(egui::Label::new(RichText::new(subject).small()).truncate());
-            }
+            // The subject and status lines keep their height while the status is read, so the
+            // buttons below stay put when it arrives: a card that grew under the pointer moved its
+            // buttons between a press and its release, and the click was lost.
+            let subject = summary.and_then(|summary| summary.subject.as_deref()).unwrap_or(" ");
+            ui.add(egui::Label::new(RichText::new(subject).small()).truncate());
 
-            // The status line, from the live summary.
-            match summary {
-                Some(summary) if summary.error.is_none() => status_line(ui, c, summary),
-                Some(summary) => {
-                    if let Some(error) = &summary.error {
-                        ui.add(egui::Label::new(RichText::new(error).small().color(c.warning)).wrap());
+            let row_height = ui.spacing().interact_size.y;
+            ui.allocate_ui_with_layout(
+                egui::vec2(ui.available_width(), row_height),
+                egui::Layout::left_to_right(egui::Align::Center),
+                |ui| {
+                    ui.set_min_height(row_height);
+                    match summary {
+                        Some(summary) if summary.error.is_none() => status_line(ui, c, summary),
+                        Some(summary) => {
+                            if let Some(error) = &summary.error {
+                                ui.add(egui::Label::new(RichText::new(error).small().color(c.warning)).truncate());
+                            }
+                        }
+                        None => widgets::loading(ui, tr("Reading the worktree")),
                     }
-                }
-                None => widgets::loading(ui, tr("Reading the worktree")),
-            }
+                },
+            );
 
             ui.add_space(6.0);
             ui.horizontal_wrapped(|ui| {

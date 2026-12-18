@@ -75,6 +75,20 @@ fn fill(harness: &mut Harness<'static, NiceGitApp>, label: &str, text: &str) {
     panic!("the field {label} holds {:?}, not {text:?}", value(harness));
 }
 
+/// Steps frames until `done` holds, or until at least 30 frames and 2 seconds have passed. A slow
+/// runner can take seconds over the few frames a menu or dialog needs to appear, so waiting by
+/// time alone retried too early, and a second click on More closed the menu it had opened.
+fn step_until(harness: &mut Harness<'static, NiceGitApp>, done: impl Fn(&Harness<'static, NiceGitApp>) -> bool) -> bool {
+    let start = std::time::Instant::now();
+    let mut frames = 0;
+    while !done(harness) && (frames < 30 || start.elapsed() < std::time::Duration::from_secs(2)) {
+        harness.step();
+        frames += 1;
+        std::thread::sleep(std::time::Duration::from_millis(15));
+    }
+    done(harness)
+}
+
 /// Opens the More menu of the last card (the main worktree is listed first), then clicks `item`.
 /// The click is retried if the menu does not show, as a click that lands mid-layout is lost.
 fn more_item(harness: &mut Harness<'static, NiceGitApp>, item: &str) {
@@ -84,13 +98,7 @@ fn more_item(harness: &mut Harness<'static, NiceGitApp>, item: &str) {
             break;
         }
         click_last_still(harness, &more);
-        // A slow runner can show the menu a few frames late; clicking More again then would close
-        // it, so give it time to appear before retrying.
-        let start = std::time::Instant::now();
-        while harness.query_all_by_label_contains(item).next().is_none() && start.elapsed() < std::time::Duration::from_secs(2) {
-            harness.step();
-            std::thread::sleep(std::time::Duration::from_millis(15));
-        }
+        step_until(harness, |h| h.query_all_by_label_contains(item).next().is_some());
     }
     click_contains(harness, item);
     settle(harness);
@@ -102,12 +110,7 @@ fn more_dialog(harness: &mut Harness<'static, NiceGitApp>, item: &str, field: &s
     let open = |h: &Harness<'static, NiceGitApp>| h.query_by_role_and_label(egui::accesskit::Role::TextInput, field).is_some();
     for _ in 0..5 {
         more_item(harness, item);
-        let start = std::time::Instant::now();
-        while !open(harness) && start.elapsed() < std::time::Duration::from_secs(2) {
-            harness.step();
-            std::thread::sleep(std::time::Duration::from_millis(15));
-        }
-        if open(harness) {
+        if step_until(harness, open) {
             settle(harness);
             return;
         }
@@ -202,11 +205,7 @@ fn removing_a_dirty_worktree_saves_a_snapshot_first() {
             break;
         }
         click_last_still(&mut harness, &remove);
-        let start = std::time::Instant::now();
-        while harness.query_by_label_contains("Save snapshot and remove").is_none() && start.elapsed() < std::time::Duration::from_secs(2) {
-            harness.step();
-            std::thread::sleep(std::time::Duration::from_millis(15));
-        }
+        step_until(&mut harness, |h| h.query_by_label_contains("Save snapshot and remove").is_some());
     }
     wait(&mut harness, "the snapshot button to be enabled", |h| enabled(h, "Save snapshot and remove"));
     click_contains(&mut harness, "Save snapshot and remove");
