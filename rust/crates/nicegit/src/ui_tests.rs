@@ -805,7 +805,16 @@ fn create_and_remove_a_worktree_from_the_interface() {
     // once because nothing started; it failed this way on Windows CI. Wait until the button is
     // enabled, click it, and wait for the folder itself.
     wait(&mut harness, "Create worktree to be enabled", |h| enabled(h, "Create worktree"));
-    harness.get_by_label_contains("Create worktree").click();
+    click_until(
+        &mut harness,
+        "the creation to start",
+        |h| {
+            if let Some(button) = h.query_by_label_contains("Create worktree").filter(|_| enabled(h, "Create worktree")) {
+                button.click();
+            }
+        },
+        |h| h.state().busy.is_some() || created.exists(),
+    );
     wait(&mut harness, "the worktree folder to be created", |_| created.join("notes.txt").exists());
     idle(&mut harness);
     assert!(git(repo.path(), &["worktree", "list"]).contains("[feature]"));
@@ -814,8 +823,19 @@ fn create_and_remove_a_worktree_from_the_interface() {
     settle(&mut harness);
     // The new worktree's card comes after the main worktree's, whose Remove is disabled.
     let remove = format!("{}  Remove", egui_phosphor::regular::TRASH);
-    harness.get_all_by_label(&remove).last().expect("remove button").click();
-    settle(&mut harness);
+    // The new worktree's card appears with the reread that follows the action; until then the
+    // last Remove button is the main worktree's, which is disabled.
+    wait(&mut harness, "the new worktree's card", |h| h.query_all_by_label(&remove).count() == 2);
+    click_until(
+        &mut harness,
+        "the removal confirmation",
+        |h| {
+            if let Some(button) = h.query_all_by_label(&remove).last() {
+                button.click();
+            }
+        },
+        |h| h.query_by_label_contains("Remove worktree").is_some(),
+    );
     // The confirmation waits until the worktree's status has been read.
     wait(&mut harness, "the worktree to be read", |h| enabled(h, "Remove worktree"));
     // The card can still be resizing as its status arrives, so a click can land on a stale frame;

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Worktree cards keep their height while each worktree's status is read, so their buttons no
+  longer jump as it arrives.
+
 ## 2.12.0 - Updates from Settings, calmer Insights, and a new website
 
 - Settings' Check now opens the Check for updates window, which downloads and installs a newer
