@@ -192,6 +192,9 @@ impl WorktreesWindow {
                 if widgets::icon_button(ui, icon::ARROW_CLOCKWISE, tr("Refresh"), true).clicked() {
                     self.summaries_wanted = true;
                 }
+                if ui.button(format!("{}  {}", icon::ROBOT, tr("Start an agent…"))).clicked() {
+                    cx.open(Box::new(super::agents::AgentsWindow::new()));
+                }
                 if ui.add_enabled(idle, egui::Button::new(format!("{}  {}", icon::WRENCH, tr("Repair links")))).clicked() {
                     cx.act(tr("Repair worktree links"), |client, dir| {
                         client.repair_worktrees(dir)?;
@@ -979,7 +982,7 @@ fn short_hash(hash: &str, count: usize) -> String {
 }
 
 /// How long ago a Unix time was, in words.
-fn time_ago(committed_at: i64) -> String {
+pub(crate) fn time_ago(committed_at: i64) -> String {
     let now = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |elapsed| elapsed.as_secs() as i64);
     let minutes = (now - committed_at).max(0) / 60;
     match minutes {
@@ -1004,7 +1007,7 @@ fn effective_folder(typed: &str, default: Option<String>) -> Option<String> {
 }
 
 /// A folder name derived from a branch, with characters that do not suit folder names replaced.
-fn folder_for(branch: &str) -> String {
+pub(crate) fn folder_for(branch: &str) -> String {
     branch
         .chars()
         .map(|character| if character.is_alphanumeric() || matches!(character, '-' | '_' | '.') { character } else { '-' })

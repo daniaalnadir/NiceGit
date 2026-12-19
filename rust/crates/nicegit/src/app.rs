@@ -772,6 +772,10 @@ pub struct NiceGitApp {
     /// operating system's.
     #[cfg(test)]
     pub sent_notifications: Vec<(String, String)>,
+    /// The coding agents the app would have started, as worktree, program and arguments. Tests
+    /// read these; no program is started in a test.
+    #[cfg(test)]
+    pub agent_launches: Vec<(PathBuf, String, Vec<String>)>,
     /// A debug-only light preview that does not touch saved settings.
     pub preview_light: bool,
     /// The terminal panel under the history, when shown.
@@ -910,6 +914,8 @@ impl NiceGitApp {
             action_started: None,
             #[cfg(test)]
             sent_notifications: Vec::new(),
+            #[cfg(test)]
+            agent_launches: Vec::new(),
             preview_light: false,
             terminal: None,
             fitted_to_monitor: false,
@@ -3083,6 +3089,51 @@ impl NiceGitApp {
         self.tools.push(tool);
     }
 
+    /// Opens the worktree at `worktree` in a new tab, then starts `program` with `args` in a new
+    /// terminal tab there. The agent is started only when the worktree is the repository now shown,
+    /// so a failed open starts nothing. Tests record the launch instead of starting a program.
+    pub fn launch_agent(&mut self, ctx: &egui::Context, worktree: PathBuf, program: &str, args: &[String]) {
+        if self.busy.is_some() {
+            self.notify(tr("Wait for the current action to finish."), true);
+            return;
+        }
+        let wanted = strip_verbatim(worktree.canonicalize().unwrap_or_else(|_| worktree.clone()));
+        self.open(worktree);
+        let Some(path) = self.repo().map(|repo| repo.path.clone()) else { return };
+        if path != wanted {
+            return;
+        }
+        #[cfg(test)]
+        {
+            let _ = ctx;
+            self.agent_launches.push((path, program.to_string(), args.to_vec()));
+        }
+        #[cfg(not(test))]
+        {
+            crate::tools::terminal::start_program_tab(ctx, &path, program, args);
+            if self.terminal.is_none() {
+                self.terminal = Some(crate::tools::terminal::TerminalWindow::new(ctx, path));
+            }
+        }
+    }
+
+    /// Opens Create pull request for the local branch `name`, when its upstream is a GitHub or
+    /// GitLab branch; otherwise says how to make it one.
+    pub fn create_pull_request_for(&mut self, name: &str) {
+        let target = self.snapshot().and_then(|snapshot| {
+            let branch = snapshot.branches.iter().find(|branch| !branch.is_remote && branch.name == name)?;
+            crate::git_ext::pull_request_target(snapshot, branch, self.settings.listed_hosts()).map(|_| branch.clone())
+        });
+        match target {
+            Some(branch) => {
+                let context = self.worker.context.clone();
+                self.open_pull_request(&context, &branch);
+            }
+            None => self
+                .notify(tr_fmt!("Publish {branch} to a GitHub or GitLab remote first, then create its pull request.", branch = name), true),
+        }
+    }
+
     pub fn has_unsaved_editor(&self) -> bool {
         self.tools.iter().any(|tool| tool.has_unsaved_changes())
     }
@@ -3251,6 +3302,12 @@ impl NiceGitApp {
                 self.open_in_merge_tool(&path, &context);
             }
             Request::CheckOut(request) => self.check_out_from_launchpad(request),
+            Request::LaunchAgent { worktree, program, args } => {
+                let context = self.worker.context.clone();
+                self.launch_agent(&context, worktree, &program, &args);
+            }
+            Request::Merge(branch) => self.request_merge(branch),
+            Request::CreatePullRequest(name) => self.create_pull_request_for(&name),
             Request::Refresh => self.load(true),
             Request::SetImageDiffMode(mode) => self.settings.image_diff_mode = mode,
         }

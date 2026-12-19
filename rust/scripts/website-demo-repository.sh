@@ -138,8 +138,20 @@ git branch -q --set-upstream-to=origin/feature/hourly-forecast feature/hourly-fo
 printf 'func feelsLike() {}\n' >> Core/Forecast.swift
 git add -A && commit "Ada Park" 8 "Add a feels-like temperature"
 
+# Records an agent's task beside its worktree, as NiceGit's Agents window does when it starts one.
+# Arguments: worktree folder, agent id, hours ago, task.
+record_task() {
+    local admin started task
+    admin=$(git -C "$1" rev-parse --path-format=absolute --git-dir)
+    started=$(( $(date +%s) - $3 * 3600 ))
+    task=$(printf '%s' "$4" | sed 's/\\/\\\\/g; s/"/\\"/g')
+    printf '{"version":1,"agent":"%s","task":"%s","base_branch":"main","base_commit":"%s","started_at":%s}' \
+        "$2" "$task" "$(git rev-parse main)" "$started" > "$admin/nicegit-agent.json"
+}
+
 # Two coding agents at work in their own worktrees.
 git worktree add -q -b agent/air-quality .claude/worktrees/air-quality main
+record_task .claude/worktrees/air-quality claude 3 "Show the air quality index on the Today screen, with a test for the colour bands"
 git worktree lock --reason "claude agent agent-4c1e (pid 51234)" .claude/worktrees/air-quality
 (
     cd .claude/worktrees/air-quality
@@ -149,6 +161,7 @@ git worktree lock --reason "claude agent agent-4c1e (pid 51234)" .claude/worktre
     printf 'final class AirQualityTests {}\n' > Tests/AirQualityTests.swift
 )
 git worktree add -q -b agent/home-widget .codex/worktrees/home-widget main
+record_task .codex/worktrees/home-widget codex 2 "Add a home screen widget in small and medium sizes"
 (
     cd .codex/worktrees/home-widget
     printf 'func widget() {}\n' > App/Widget.swift

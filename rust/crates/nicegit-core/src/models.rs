@@ -194,6 +194,8 @@ pub struct Worktree {
     pub is_prunable: bool,
     /// Why Git considers the worktree prunable, such as its folder being gone.
     pub prunable_reason: Option<String>,
+    /// The task a coding agent was given when NiceGit created this worktree, read from its record.
+    pub agent_task: Option<crate::agents::AgentTask>,
 }
 
 impl Worktree {
@@ -205,6 +207,9 @@ impl Worktree {
 
     /// The coding agent that made this worktree, guessed from its folder or its lock reason.
     pub fn agent(&self) -> Option<&'static str> {
+        if let Some(task) = &self.agent_task {
+            return Some(task.agent.name());
+        }
         let path = self.path.replace('\\', "/");
         if path.contains("/.claude/worktrees/") || self.lock_reason.as_deref().is_some_and(|reason| reason.starts_with("claude agent")) {
             Some("Claude")
@@ -258,6 +263,18 @@ mod worktree_tests {
         assert_eq!(at("/Users/me/repo/.cursor/worktrees/x", None).agent(), Some("Cursor"));
         assert_eq!(at("/Users/me/repo/feature", Some("pinned by hand")).agent(), None);
         assert_eq!(at("/Users/me/repo/feature", None).agent(), None);
+    }
+
+    #[test]
+    fn agent_comes_from_the_task_record_first() {
+        let mut worktree = at("/Users/me/repo/feature", None);
+        assert_eq!(worktree.agent(), None);
+        worktree.agent_task = Some(crate::agents::AgentTask { agent: crate::agents::AgentKind::Cursor, ..Default::default() });
+        assert_eq!(worktree.agent(), Some("Cursor"));
+        // The record wins over a folder guess.
+        let mut guessed = at("/Users/me/repo/.claude/worktrees/x", None);
+        guessed.agent_task = Some(crate::agents::AgentTask { agent: crate::agents::AgentKind::Codex, ..Default::default() });
+        assert_eq!(guessed.agent(), Some("Codex"));
     }
 
     #[test]
