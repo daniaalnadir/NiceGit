@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Worktree cards keep their height while each worktree's status is read, so their buttons no
+  longer jump as it arrives.
 - Security hardening: programs in the terminal can no longer replace the clipboard through OSC 52,
   every link opens through one check that accepts only `https://` addresses with a plain host, a
   file that can run as a program asks before the default app opens it, and update downloads are
@@ -11,8 +13,6 @@
 - A repository whose own Git settings name programs (such as `core.fsmonitor`) now asks
   "Trust this repository?" before NiceGit reads it, so a downloaded repository cannot run
   programs as soon as it opens.
-- Worktree cards keep their height while each worktree's status is read, so their buttons no
-  longer jump as it arrives.
 - Saving, restoring and resolving files never writes through a symbolic link in the repository,
   temporary files get random names, and the editor and image preview refuse files that are too
   large to edit or decode.
