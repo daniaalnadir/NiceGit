@@ -404,6 +404,13 @@ pub struct Repo {
     pub identity: Option<(String, String)>,
     /// The identity being read in the background.
     pub identity_read: Option<Task<(String, String)>>,
+    /// The check of the repository's own settings for programs, while it runs. Git runs those
+    /// programs during reads, so the check comes before the first read (see `trust`).
+    pub trust_task: Option<Task<Result<Vec<nicegit_core::repo_trust::RiskySetting>, GitError>>>,
+    /// The settings that run programs, while the person has yet to answer whether to trust them.
+    pub trust_risky: Option<Vec<nicegit_core::repo_trust::RiskySetting>>,
+    /// Whether the load that waits for trust was a deliberate one.
+    pub trust_deliberate: bool,
     pub commit_filter: String,
     /// The Author and Path filters the history is narrowed by. Kept in memory for this repository
     /// only, so it is not saved across restarts.
@@ -561,6 +568,11 @@ impl Repo {
         cleared
     }
 
+    /// Whether the repository waits for the person to trust its settings before it is read.
+    pub fn awaiting_trust(&self) -> bool {
+        self.trust_task.is_some() || self.trust_risky.is_some()
+    }
+
     pub fn new(path: PathBuf) -> Self {
         Self {
             path,
@@ -615,6 +627,9 @@ impl Repo {
             shape_read: None,
             identity: None,
             identity_read: None,
+            trust_task: None,
+            trust_risky: None,
+            trust_deliberate: false,
             commit_filter: String::new(),
             history_filter: nicegit_core::HistoryFilter::default(),
             filter_draft: None,
@@ -1249,6 +1264,12 @@ impl NiceGitApp {
         if self.busy.is_some() {
             return;
         }
+        // Nothing runs Git in a repository before its own settings are checked for programs, and
+        // trusted with the person's answer if they name any (see `trust`).
+        if self.repos.get(index).is_some_and(|repo| !crate::trust::is_cleared(&repo.path)) {
+            self.request_trust_check(index, deliberate);
+            return;
+        }
         let Some(repo) = self.repos.get_mut(index) else { return };
         self.generation += 1;
         repo.generation = self.generation;
@@ -1316,6 +1337,70 @@ impl NiceGitApp {
         }
     }
 
+    /// Starts checking a repository's own settings for programs, in the background. The load waits
+    /// for the check, and for the person's answer when there are programs to trust.
+    fn request_trust_check(&mut self, index: usize, deliberate: bool) {
+        let context = self.worker.context.clone();
+        let Some(repo) = self.repos.get_mut(index) else { return };
+        if repo.awaiting_trust() {
+            return;
+        }
+        repo.trust_deliberate = deliberate;
+        let path = repo.path.clone();
+        repo.trust_task = Some(Task::spawn(&context, move || GitClient::new().risky_local_settings(&path)));
+    }
+
+    /// Takes each finished settings check. A repository with no programs in its settings, or with
+    /// settings the person already trusted, is read at once; any other waits for the prompt.
+    fn receive_trust_checks(&mut self) {
+        for index in 0..self.repos.len() {
+            let Some(task) = self.repos[index].trust_task.as_mut() else { continue };
+            let Some(result) = task.get().cloned() else { continue };
+            let repo = &mut self.repos[index];
+            repo.trust_task = None;
+            let deliberate = repo.trust_deliberate;
+            match result {
+                Err(error) => repo.error = Some(error.to_string()),
+                Ok(settings) => {
+                    let trusted = settings.is_empty()
+                        || self.settings.trusted_repositories.get(&crate::trust::settings_key(&repo.path))
+                            == Some(&nicegit_core::repo_trust::fingerprint(&settings));
+                    if trusted {
+                        crate::trust::mark_cleared(&repo.path);
+                        self.start_load(index, deliberate, false);
+                    } else {
+                        repo.trust_risky = Some(settings);
+                    }
+                }
+            }
+        }
+        // One prompt at a time, and none while an action runs.
+        if self.dialog.is_none() && self.busy.is_none() {
+            if let Some(repo) = self.repos.iter().find(|repo| repo.trust_risky.is_some()) {
+                self.dialog = Some(crate::ui::dialogs::Dialog::TrustRepository {
+                    path: repo.path.clone(),
+                    settings: repo.trust_risky.clone().unwrap_or_default(),
+                });
+            }
+        }
+    }
+
+    /// Applies the person's answer in the trust prompt. Trusting saves these settings for the
+    /// repository and loads it; declining closes its tab and leaves Recent as it was.
+    pub(crate) fn answer_trust(&mut self, path: PathBuf, settings: Vec<nicegit_core::repo_trust::RiskySetting>, trust: bool) {
+        let Some(index) = self.repos.iter().position(|repo| repo.path == path) else { return };
+        if trust {
+            self.settings.trusted_repositories.insert(crate::trust::settings_key(&path), nicegit_core::repo_trust::fingerprint(&settings));
+            crate::trust::mark_cleared(&path);
+            let deliberate = self.repos[index].trust_deliberate;
+            self.repos[index].trust_risky = None;
+            self.start_load(index, deliberate, false);
+        } else {
+            self.repos[index].trust_risky = None;
+            self.close_tab(index);
+        }
+    }
+
     /// Reads the other open tabs in the background once the active one is shown, a couple at a
     /// time, so switching to any of them shows it at once. These reads never write the index, and
     /// each tab refreshes again when it is switched to, as before.
@@ -1329,7 +1414,9 @@ impl NiceGitApp {
             .repos
             .iter()
             .enumerate()
-            .filter(|(index, repo)| *index != self.active && repo.snapshot.is_none() && !repo.loading && repo.error.is_none())
+            .filter(|(index, repo)| {
+                *index != self.active && repo.snapshot.is_none() && !repo.loading && repo.error.is_none() && !repo.awaiting_trust()
+            })
             .map(|(index, _)| index)
             .take(AT_ONCE.saturating_sub(reading))
             .collect();
@@ -3678,6 +3765,7 @@ impl eframe::App for NiceGitApp {
         // Tabs closed or reordered since the last frame change which folders use the profile.
         self.sync_profile_identity();
         self.receive_language_font(&ctx);
+        self.receive_trust_checks();
         self.read_other_tabs();
         self.poll_merge_tool();
         self.receive_templates();

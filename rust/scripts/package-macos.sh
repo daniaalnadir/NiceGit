@@ -46,8 +46,16 @@ if [ "${#notary_auth[@]}" -gt 0 ] && [ -z "${MACOS_SIGN_IDENTITY:-}" ]; then
     exit 1
 fi
 
-cargo build --release --locked --target aarch64-apple-darwin
-cargo build --release --locked --target x86_64-apple-darwin
+# CI builds in an earlier step, before any signing secret is in the environment, and sets
+# NICEGIT_PREBUILT=1 so nothing is compiled (no build script runs) while the secrets are loaded.
+if [ "${NICEGIT_PREBUILT:-}" = 1 ]; then
+    for target in aarch64-apple-darwin x86_64-apple-darwin; do
+        [ -x "$rust_dir/target/$target/release/nicegit" ] || { echo "NICEGIT_PREBUILT is set but $target was not built." >&2; exit 1; }
+    done
+else
+    cargo build --release --locked --target aarch64-apple-darwin
+    cargo build --release --locked --target x86_64-apple-darwin
+fi
 
 rm -rf "$app" "$staging" "$dmg"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$staging"
@@ -65,7 +73,7 @@ cp "$repo_dir/LICENSE" "$app/Contents/Resources/LICENSE"
 # Copied before signing: a file added after codesign breaks the signature.
 licenses="$dist/THIRD_PARTY_LICENSES.txt"
 # Regenerated whenever cargo-about is installed, so a local build never ships a stale list.
-if command -v cargo-about >/dev/null 2>&1 || [ ! -f "$licenses" ]; then
+if { [ "${NICEGIT_PREBUILT:-}" != 1 ] && command -v cargo-about >/dev/null 2>&1; } || [ ! -f "$licenses" ]; then
     bash "$rust_dir/scripts/third-party-licenses.sh" "$licenses"
 fi
 cp "$licenses" "$app/Contents/Resources/THIRD_PARTY_LICENSES.txt"

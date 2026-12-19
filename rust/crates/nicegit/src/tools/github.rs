@@ -299,7 +299,7 @@ fn item_row(ui: &mut Ui, kind: ItemKind, item: &GitHubItem) {
             ui.horizontal(|ui| {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui.link(format!("{}  {}", icon::ARROW_SQUARE_OUT, tr("Open in browser"))).clicked() {
-                        ui.ctx().open_url(egui::OpenUrl::new_tab(&item.url));
+                        crate::ui::changes::open_url(&item.url);
                     }
                 });
             });

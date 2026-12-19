@@ -46,8 +46,10 @@ pub mod practice;
 pub mod range_diff;
 pub mod rebase;
 pub mod reflog;
+pub mod repo_trust;
 pub mod restore;
 pub mod runner;
+pub mod safe_path;
 pub mod search;
 pub mod settings;
 pub mod signature;
@@ -64,3 +66,4 @@ pub mod worktree;
 
 pub use client::{GitClient, NewRepository, PullStrategy};
 pub use models::*;
+pub use safe_path::{refused_symlink, safe_link_target, safe_target};

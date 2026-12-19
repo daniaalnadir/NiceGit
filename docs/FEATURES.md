@@ -372,6 +372,17 @@ cargo test --workspace
 
 ## Behavior and Limitations
 
+- Trust prompt for repositories with their own Git settings. A repository's local
+  configuration can name programs that Git runs during its automatic reads (for example
+  `core.fsmonitor`, which runs on every status check, or `core.sshCommand` and diff drivers).
+  NiceGit reads those settings before it reads the repository, and when it finds any, it asks
+  "Trust this repository?" and lists them with the file that sets each one. Nothing runs until
+  you choose "Trust and open"; "Don't open" closes the tab and leaves Recent unchanged. Dismissing
+  the prompt counts as "Don't open". A trusted repository is remembered with those exact settings,
+  so it opens without asking again, and a change to them asks again. The standard Git LFS filters
+  and a boolean `core.fsmonitor` are not reported. Your global and system settings are never
+  reported.
+
 The toolbar's Undo and Redo cover the actions listed under Current Features and step through
 the last 20 of them in turn. A new action ends the redo steps, and a change made outside
 NiceGit stops the chain: the next Undo is refused, and the older steps are dropped. For a
@@ -520,6 +531,12 @@ Pull requests and issues are GitHub-only. Remotes on GitLab (gitlab.com, and sel
 servers listed under GitLab in Settings), Bitbucket (bitbucket.org), and Azure DevOps (dev.azure.com,
 ssh.dev.azure.com, and visualstudio.com addresses) get browser links only, as described below;
 NiceGit makes no API calls for them and stores no token.
+
+Azure DevOps pull requests use a personal access token. Save one under Settings for an organization
+(dev.azure.com/<organization>), and NiceGit uses it only for that organization. The environment
+variable `AZURE_DEVOPS_EXT_PAT` is a fallback, and it is sent only to the organization named by
+`AZURE_DEVOPS_ORG` (compared without case); for any other organization, NiceGit sends no token. Tokens
+are kept in NiceGit's settings folder, readable only by you.
 
 The Launchpad (Repository menu, or the command palette) lists open pull requests and GitLab merge
 requests across every repository open as a tab, and across a saved workspace's folders when you

@@ -322,7 +322,7 @@ fn install_msi(release: &Release) -> Result<Installed, String> {
     let result = release.fetch(&msi).and_then(|()| {
         set_stage(release.stage, "Installing…");
         // The installer reads the file while it runs, so the folder is left for it.
-        Command::new("msiexec")
+        Command::new(msiexec_path())
             .arg("/i")
             .arg(&msi)
             .arg("/passive")
@@ -337,21 +337,64 @@ fn install_msi(release: &Release) -> Result<Installed, String> {
     result.map(|()| Installed::Installer)
 }
 
-/// Downloads the AppImage beside the current one as `<name>.new`, checks it, and renames it over
-/// the current file.
+/// The installer program, by absolute path under the Windows system folder, so a program earlier on
+/// the search path cannot stand in for it.
+fn msiexec_path() -> PathBuf {
+    let system_root = std::env::var_os("SystemRoot").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(r"C:\Windows"));
+    system_root.join("System32").join("msiexec.exe")
+}
+
+/// Downloads the AppImage into a private temporary folder and checks it there. Only then is a copy
+/// written beside the current AppImage as `<name>.new`, which is renamed over the current file.
+/// The staged file is created new, so nothing that already sits at its name is followed or reused.
 fn install_appimage(path: &Path, release: &Release) -> Result<Installed, String> {
     let file_name = path.file_name().ok_or("The AppImage has no file name.")?;
     let mut staged_name = file_name.to_os_string();
     staged_name.push(".new");
     let staged = path.with_file_name(staged_name);
-    release.fetch(&staged)?;
-    set_stage(release.stage, "Installing…");
-    let placed = make_executable(&staged)
-        .and_then(|()| std::fs::rename(&staged, path).map_err(|error| format!("The new AppImage could not be put in place: {error}")));
-    if placed.is_err() {
-        let _ = std::fs::remove_file(&staged);
+    let dir = fresh_temp_dir().map_err(|error| format!("No temporary folder could be made: {error}"))?;
+    let download = dir.join(release.asset);
+    let result = release.fetch(&download).and_then(|()| {
+        set_stage(release.stage, "Installing…");
+        place_staged(&download, &staged)?;
+        std::fs::rename(&staged, path).map_err(|error| {
+            let _ = std::fs::remove_file(&staged);
+            format!("The new AppImage could not be put in place: {error}")
+        })
+    });
+    let _ = std::fs::remove_file(&download);
+    let _ = std::fs::remove_dir(&dir);
+    result.map(|()| Installed::AppImage(path.to_path_buf()))
+}
+
+/// Copies the verified download to `staged`, made executable. A regular file already there (left by
+/// an earlier, interrupted install) is removed first; anything else, including a symbolic link, is
+/// refused rather than written through.
+fn place_staged(download: &Path, staged: &Path) -> Result<(), String> {
+    match std::fs::symlink_metadata(staged) {
+        Ok(meta) if meta.file_type().is_file() => {
+            std::fs::remove_file(staged).map_err(|error| format!("The old staged AppImage could not be removed: {error}"))?
+        }
+        Ok(_) => return Err(format!("{} is not a regular file, so it was not replaced.", staged.display())),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => return Err(format!("The staged AppImage could not be checked: {error}")),
     }
-    placed.map(|()| Installed::AppImage(path.to_path_buf()))
+    let copied = (|| -> Result<(), String> {
+        let mut source = std::fs::File::open(download).map_err(|error| format!("The download could not be read: {error}"))?;
+        let mut target = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(staged)
+            .map_err(|error| format!("The new AppImage could not be written: {error}"))?;
+        std::io::copy(&mut source, &mut target).map_err(|error| format!("The new AppImage could not be written: {error}"))?;
+        target.sync_all().map_err(|error| format!("The new AppImage could not be written: {error}"))?;
+        Ok(())
+    })();
+    let placed = copied.and_then(|()| make_executable(staged));
+    if placed.is_err() {
+        let _ = std::fs::remove_file(staged);
+    }
+    placed
 }
 
 #[cfg(unix)]
@@ -533,5 +576,44 @@ mod tests {
     fn removing_a_missing_path_is_not_an_error() {
         let dir = tempfile::tempdir().unwrap();
         assert_eq!(remove_path(&dir.path().join("nothing-here")), Ok(()));
+    }
+}
+
+#[cfg(all(test, unix))]
+mod staging_tests {
+    use super::*;
+    use std::os::unix::fs::PermissionsExt;
+
+    #[test]
+    fn a_verified_download_is_copied_executable_over_a_stale_staged_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let download = dir.path().join("NiceGit.AppImage");
+        let staged = dir.path().join("NiceGit.AppImage.new");
+        std::fs::write(&download, b"new build").unwrap();
+        std::fs::write(&staged, b"left by an interrupted install").unwrap();
+        place_staged(&download, &staged).unwrap();
+        assert_eq!(std::fs::read(&staged).unwrap(), b"new build");
+        assert_eq!(std::fs::metadata(&staged).unwrap().permissions().mode() & 0o777, 0o755);
+    }
+
+    #[test]
+    fn a_symbolic_link_where_the_copy_goes_is_refused_and_not_followed() {
+        let dir = tempfile::tempdir().unwrap();
+        let download = dir.path().join("NiceGit.AppImage");
+        let target = dir.path().join("elsewhere");
+        let staged = dir.path().join("NiceGit.AppImage.new");
+        std::fs::write(&download, b"new build").unwrap();
+        std::fs::write(&target, b"keep me").unwrap();
+        std::os::unix::fs::symlink(&target, &staged).unwrap();
+        assert!(place_staged(&download, &staged).is_err());
+        assert_eq!(std::fs::read(&target).unwrap(), b"keep me", "the link's target is untouched");
+    }
+
+    #[test]
+    fn a_fresh_temporary_folder_is_private_to_its_owner() {
+        let dir = fresh_temp_dir().unwrap();
+        let mode = std::fs::metadata(&dir).unwrap().permissions().mode() & 0o777;
+        std::fs::remove_dir(&dir).unwrap();
+        assert_eq!(mode & 0o077, 0, "no group or other access, found {mode:o}");
     }
 }

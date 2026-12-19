@@ -3,9 +3,7 @@
 //! applied to the working files, to the index as well, or as commits made by `git am`. The patch
 //! is written to a private temporary file that is removed whatever the outcome.
 
-use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::path::Path;
 
 use crate::blame::unquote;
 use crate::client::GitClient;
@@ -68,31 +66,25 @@ pub enum ApplyMode {
     Commits,
 }
 
-/// A patch written to a private temporary file. The file is removed when this is dropped.
-struct TempPatch(PathBuf);
+/// A patch written to a private temporary file with a random name. The file is removed when this
+/// is dropped, whatever the outcome, so the handle must live as long as Git reads the file.
+struct TempPatch(tempfile::NamedTempFile);
 
 impl TempPatch {
     fn write(contents: &[u8]) -> Result<Self> {
-        static SEQUENCE: AtomicU64 = AtomicU64::new(0);
-        let directory = std::env::temp_dir().join("nicegit-patches");
-        std::fs::create_dir_all(&directory).map_err(|error| GitError::failed(COMMAND, error.to_string()))?;
-        let nanos = SystemTime::now().duration_since(UNIX_EPOCH).map(|time| time.as_nanos()).unwrap_or(0);
-        let sequence = SEQUENCE.fetch_add(1, Ordering::Relaxed);
-        // Owned before writing, so a partly written file is removed too.
-        let temp = Self(directory.join(format!("{}-{nanos}-{sequence}.patch", std::process::id())));
-        std::fs::write(&temp.0, contents).map_err(|error| GitError::failed(COMMAND, error.to_string()))?;
-        Ok(temp)
+        use std::io::Write;
+        let mut file = tempfile::Builder::new()
+            .prefix("nicegit-patch-")
+            .suffix(".patch")
+            .tempfile()
+            .map_err(|error| GitError::failed(COMMAND, error.to_string()))?;
+        file.write_all(contents).map_err(|error| GitError::failed(COMMAND, error.to_string()))?;
+        Ok(Self(file))
     }
 
     /// The file's path as Git receives it. It is absolute, so it cannot be read as an option.
     fn path_text(&self) -> String {
-        self.0.to_string_lossy().into_owned()
-    }
-}
-
-impl Drop for TempPatch {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_file(&self.0);
+        self.0.path().to_string_lossy().into_owned()
     }
 }
 

@@ -360,12 +360,12 @@ impl NiceGitApp {
                     .inner
                     .on_hover_text(format!("{}\n{}", item.author.clone().unwrap_or_default(), item.url));
                 if response.clicked() {
-                    ui.ctx().open_url(egui::OpenUrl::new_tab(&item.url));
+                    crate::ui::changes::open_url(&item.url);
                 }
                 response.context_menu(|ui| {
                     if ui.button(format!("{}  {}", icon::ARROW_SQUARE_OUT, tr("Open in browser"))).clicked() {
                         ui.close();
-                        ui.ctx().open_url(egui::OpenUrl::new_tab(&item.url));
+                        crate::ui::changes::open_url(&item.url);
                     }
                     if ui.button(format!("{}  {}", icon::COPY, tr("Copy link"))).clicked() {
                         ui.close();

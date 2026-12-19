@@ -61,7 +61,15 @@ pub(crate) struct ImageSide {
     pub bytes: usize,
     /// The decoded picture, or `None` when this build cannot decode the format.
     pub image: Option<ColorImage>,
+    /// Why the picture was not decoded, when it was refused for its size rather than its format.
+    pub refusal: Option<&'static str>,
 }
+
+/// Images larger than this are not read, so a huge file cannot exhaust memory.
+const MAX_IMAGE_BYTES: u64 = 50 * 1024 * 1024;
+
+/// The largest width or height an image may have before it is decoded.
+const MAX_IMAGE_DIMENSION: u32 = 16_384;
 
 /// An image pair uploaded for drawing.
 pub(crate) struct Textures {
@@ -74,7 +82,11 @@ pub(crate) struct Textures {
 impl ImagePair {
     /// Reads and decodes both versions of an image.
     pub fn read(before: Option<Vec<u8>>, after: Option<Vec<u8>>) -> Self {
-        Self { before: before.map(decode_side), after: after.map(decode_side), difference: OnceLock::new() }
+        Self::from_sides(before.map(decode_side), after.map(decode_side))
+    }
+
+    fn from_sides(before: Option<ImageSide>, after: Option<ImageSide>) -> Self {
+        Self { before, after, difference: OnceLock::new() }
     }
 
     /// Uploads both versions for drawing, named after `key`.
@@ -350,9 +362,9 @@ fn image_pane(ui: &mut Ui, title: &str, side: Option<&ImageSide>, texture: Optio
                 let response = ui.add(image).on_hover_text(tr_fmt!("{title} image", title = title));
                 ui.painter().set(behind, image_diff::checkerboard_shape(response.rect, ui.visuals().dark_mode));
             }
-            (Some(_), _) => {
+            (Some(side), _) => {
                 ui.add_space(24.0);
-                ui.label(RichText::new(tr("This format cannot be previewed")).color(muted));
+                ui.label(RichText::new(side.refusal.unwrap_or_else(|| tr("This format cannot be previewed"))).color(muted));
             }
         }
     });
@@ -376,24 +388,68 @@ fn load_detail(
     request: DiffRequest,
 ) -> nicegit_core::Result<Detail> {
     if is_image(path) {
-        let before = client.file_bytes_at(Some(from), path, directory)?;
-        let after = client.file_bytes_at(to, path, directory)?;
-        return Ok(Detail::Images(ImagePair::read(before, after)));
+        let before = read_image_side(client, directory, Some(from), path)?;
+        let after = read_image_side(client, directory, to, path)?;
+        return Ok(Detail::Images(ImagePair::from_sides(before, after)));
     }
     let patch = client.compare_file_diff(from, to, path, request, directory)?;
     Ok(Detail::Diff(DiffContent::new(path.to_string(), parse_diff(&patch))))
 }
 
+/// Reads one version of an image. A file over `MAX_IMAGE_BYTES` is refused before its bytes are read.
+/// `None` means the file does not exist on that side.
+fn read_image_side(client: &GitClient, directory: &Path, revision: Option<&str>, path: &str) -> nicegit_core::Result<Option<ImageSide>> {
+    let Some(size) = image_size(client, directory, revision, path)? else {
+        return Ok(None);
+    };
+    if size > MAX_IMAGE_BYTES {
+        return Ok(Some(ImageSide {
+            bytes: usize::try_from(size).unwrap_or(usize::MAX),
+            image: None,
+            refusal: Some(tr("This image is too large to preview (over 50 MB).")),
+        }));
+    }
+    Ok(client.file_bytes_at(revision, path, directory)?.map(decode_side))
+}
+
+/// The size of one version of a file, without reading it. `None` when the file is not there.
+fn image_size(client: &GitClient, directory: &Path, revision: Option<&str>, path: &str) -> nicegit_core::Result<Option<u64>> {
+    let relative = Path::new(path);
+    if path.is_empty() || !relative.components().all(|component| matches!(component, std::path::Component::Normal(_))) {
+        return Err(GitError::failed("read file", "This path is not inside the repository."));
+    }
+    match revision {
+        None => Ok(std::fs::metadata(directory.join(relative)).ok().filter(|metadata| metadata.is_file()).map(|metadata| metadata.len())),
+        Some(revision) => {
+            // `cat-file -s` gives the stored size of the blob. A path that is not there fails, which means no file.
+            let object = format!("{revision}:{path}");
+            Ok(client.run(&["cat-file", "-s", &object], directory).ok().and_then(|text| text.trim().parse::<u64>().ok()))
+        }
+    }
+}
+
 /// Decodes one version of an image. Formats this build cannot decode keep their size only.
 fn decode_side(bytes: Vec<u8>) -> ImageSide {
     let size = bytes.len();
+    if let Some(refusal) = dimensions_refusal(&bytes) {
+        return ImageSide { bytes: size, image: None, refusal: Some(refusal) };
+    }
     let decoded = image::load_from_memory(&bytes).ok().or_else(|| largest_icns_png(&bytes)).or_else(|| decode_with_sips(&bytes));
     let image = decoded.map(|decoded| {
         let rgba = decoded.to_rgba8();
         let dimensions = [rgba.width() as usize, rgba.height() as usize];
         ColorImage::from_rgba_unmultiplied(dimensions, rgba.as_raw())
     });
-    ImageSide { bytes: size, image }
+    ImageSide { bytes: size, image, refusal: None }
+}
+
+/// The message for a picture whose header says it is larger than `MAX_IMAGE_DIMENSION` on a side.
+/// Only the header is read, so nothing is decoded. A format whose header cannot be read gives no refusal.
+fn dimensions_refusal(bytes: &[u8]) -> Option<&'static str> {
+    let reader = image::ImageReader::new(std::io::Cursor::new(bytes)).with_guessed_format().ok()?;
+    let (width, height) = reader.into_dimensions().ok()?;
+    (width > MAX_IMAGE_DIMENSION || height > MAX_IMAGE_DIMENSION)
+        .then(|| tr("This image is too large to preview (over 16384 × 16384 pixels)."))
 }
 
 /// Decodes formats such as HEIC with `sips`, which every Mac has, by converting to PNG.
@@ -409,7 +465,15 @@ fn decode_with_sips(bytes: &[u8]) -> Option<image::DynamicImage> {
             .arg(&output)
             .output()
             .ok()?;
-        converted.status.success().then(|| image::open(&output).ok()).flatten()
+        if !converted.status.success() {
+            return None;
+        }
+        // The converted PNG is checked by its header before it is decoded, as the input is.
+        let (width, height) = image::ImageReader::open(&output).ok()?.with_guessed_format().ok()?.into_dimensions().ok()?;
+        if width > MAX_IMAGE_DIMENSION || height > MAX_IMAGE_DIMENSION {
+            return None;
+        }
+        image::open(&output).ok()
     });
     let _ = std::fs::remove_dir_all(&folder);
     decoded
@@ -566,5 +630,36 @@ mod tests {
         assert!(made.status.success(), "{}", String::from_utf8_lossy(&made.stderr));
         let side = decode_side(std::fs::read(&heic).unwrap());
         assert_eq!(dimensions(&side), Some([6, 5]));
+    }
+
+    #[test]
+    fn an_image_wider_than_the_limit_is_refused_from_its_header_alone() {
+        let too_wide = encoded(MAX_IMAGE_DIMENSION + 1, 1, image::ImageFormat::Png);
+        let side = decode_side(too_wide);
+        assert!(side.image.is_none(), "an oversized image is not decoded");
+        assert!(side.refusal.is_some_and(|text| text.contains("16384")));
+        let at_limit = decode_side(encoded(MAX_IMAGE_DIMENSION, 1, image::ImageFormat::Png));
+        assert!(at_limit.refusal.is_none());
+        assert_eq!(dimensions(&at_limit), Some([MAX_IMAGE_DIMENSION as usize, 1]));
+    }
+
+    #[test]
+    fn an_image_over_fifty_megabytes_is_not_read() {
+        let folder = tempfile::tempdir().unwrap();
+        let file = std::fs::File::create(folder.path().join("huge.png")).unwrap();
+        file.set_len(MAX_IMAGE_BYTES + 1).unwrap();
+        let client = GitClient::new();
+        let side = read_image_side(&client, folder.path(), None, "huge.png").unwrap().expect("the file exists");
+        assert!(side.image.is_none());
+        assert!(side.refusal.is_some_and(|text| text.contains("50 MB")));
+        assert_eq!(side.bytes as u64, MAX_IMAGE_BYTES + 1);
+    }
+
+    #[test]
+    fn a_missing_image_side_is_none_and_a_path_outside_is_refused() {
+        let folder = tempfile::tempdir().unwrap();
+        let client = GitClient::new();
+        assert!(read_image_side(&client, folder.path(), None, "absent.png").unwrap().is_none());
+        assert!(read_image_side(&client, folder.path(), None, "../escape.png").is_err());
     }
 }

@@ -28,6 +28,7 @@ pub mod stacks;
 pub mod text_menu;
 pub mod tips;
 pub mod toolbar;
+pub mod trust;
 pub mod updates;
 pub mod workspaces;
 pub mod worktree_status;
@@ -506,6 +507,7 @@ impl NiceGitApp {
         let c = theme::of(ui);
         let error = self.repo().and_then(|r| r.error.clone());
         let loading = self.repo().is_some_and(|r| r.loading);
+        let awaiting_trust = self.repo().is_some_and(|r| r.awaiting_trust());
         ui.vertical_centered(|ui| {
             ui.add_space(ui.available_height() * 0.22);
             self.sprig_picture(ui, onboarding::Pose::Wave, 104.0);
@@ -518,6 +520,10 @@ impl NiceGitApp {
             }
             if loading {
                 widgets::loading(ui, tr("Opening repository…"));
+                return;
+            }
+            if awaiting_trust {
+                ui.label(RichText::new(tr("Waiting for you to trust this repository")).color(c.muted));
                 return;
             }
             if let Some(error) = error {

@@ -1,0 +1,6 @@
+Trust this repository?	このリポジトリを信頼しますか?
+This repository's own Git settings run programs. NiceGit runs Git in it automatically, so these programs would run as soon as it opens:	このリポジトリ自身の Git 設定はプログラムを実行します。NiceGit は自動的にこのリポジトリで Git を実行するため、開くとすぐにこれらのプログラムが実行されます:
+Only trust it if you know where it came from.	出所がわかっている場合にのみ信頼してください。
+Trust and open	信頼して開く
+Don't open	開かない
+Waiting for you to trust this repository	このリポジトリを信頼するかどうかの確認を待っています

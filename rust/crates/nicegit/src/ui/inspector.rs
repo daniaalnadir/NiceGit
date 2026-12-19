@@ -588,7 +588,7 @@ fn show_linked(ui: &mut Ui, segments: &[Segment], plain: impl Fn(&str) -> RichTe
                             let label = egui::Label::new(plain(text).color(accent).underline()).sense(egui::Sense::click());
                             let response = ui.add(label).on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(url);
                             if response.clicked() {
-                                ui.ctx().open_url(egui::OpenUrl::new_tab(url));
+                                crate::ui::changes::open_url(url);
                             }
                         }
                         None => {
