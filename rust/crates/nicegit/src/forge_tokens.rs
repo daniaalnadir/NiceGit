@@ -75,9 +75,29 @@ pub fn bitbucket_credentials(path: Option<&Path>) -> Option<String> {
     saved_for(path, BITBUCKET_KEY)
 }
 
-/// The Azure DevOps token for an organization: the one saved for it, else the environment's.
+/// The environment variable that names the one Azure DevOps organization `AZURE_ENVIRONMENT`'s token
+/// may be sent to.
+pub const AZURE_ORGANIZATION_ENVIRONMENT: &str = "AZURE_DEVOPS_ORG";
+
+/// The Azure DevOps token for an organization: the one saved for it. Only when none is saved does the
+/// environment's token apply, and then only if `AZURE_DEVOPS_ORG` names this organization. Otherwise
+/// there is no token, so a remote that names another organization never receives the environment's.
 pub fn azure_token(path: Option<&Path>, organization: &str) -> Option<String> {
-    saved_for(path, &azure_key(organization)).or_else(|| environment_value(AZURE_ENVIRONMENT))
+    saved_for(path, &azure_key(organization)).or_else(|| {
+        environment_azure_token(
+            organization,
+            environment_value(AZURE_ORGANIZATION_ENVIRONMENT).as_deref(),
+            environment_value(AZURE_ENVIRONMENT),
+        )
+    })
+}
+
+/// The environment's Azure DevOps token, when `named` (the organization `AZURE_DEVOPS_ORG` names)
+/// is the same organization, compared without case. An empty or missing name gives no token.
+fn environment_azure_token(organization: &str, named: Option<&str>, token: Option<String>) -> Option<String> {
+    let named = named.map(str::trim).filter(|name| !name.is_empty())?;
+    let organization = organization.trim();
+    (!organization.is_empty() && named.eq_ignore_ascii_case(organization)).then_some(token).flatten()
 }
 
 /// The organizations with a saved Azure DevOps token, in order, each without its prefix.
@@ -138,8 +158,34 @@ fn write(path: &Path, tokens: &Tokens) -> io::Result<()> {
         use std::os::unix::fs::PermissionsExt;
         file.set_permissions(std::fs::Permissions::from_mode(0o600))?;
     }
+    restrict_to_current_user(path);
     file.write_all(text.as_bytes())
 }
+
+/// On Windows, removes inherited access to `path` and grants only the current user full control,
+/// through `icacls` run by its absolute path. Failures are ignored and nothing is logged, since the
+/// file is still written either way and the output could name the account.
+#[cfg(windows)]
+pub(crate) fn restrict_to_current_user(path: &Path) {
+    use std::os::windows::process::CommandExt;
+    let Some(user) = std::env::var("USERNAME").ok().filter(|name| !name.is_empty()) else { return };
+    let system_root = std::env::var_os("SystemRoot").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(r"C:\Windows"));
+    let mut command = std::process::Command::new(system_root.join("System32").join("icacls.exe"));
+    command
+        .arg(path)
+        .args(["/inheritance:r", "/grant:r"])
+        .arg(format!("{user}:F"))
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        // Without this, the change flashes a console window.
+        .creation_flags(0x0800_0000);
+    let _ = command.status();
+}
+
+/// Windows only; on other systems the Unix file mode set above is what restricts access.
+#[cfg(not(windows))]
+pub(crate) fn restrict_to_current_user(_path: &Path) {}
 
 #[cfg(test)]
 mod tests {
@@ -149,6 +195,26 @@ mod tests {
         let dir = tempfile::tempdir().expect("temporary folder");
         let path = dir.path().join("forge-tokens.ron");
         (dir, path)
+    }
+
+    #[test]
+    fn the_environment_azure_token_is_used_only_for_the_named_organization() {
+        let token = || Some("env-pat".to_string());
+        assert_eq!(environment_azure_token("acme", Some("acme"), token()).as_deref(), Some("env-pat"));
+        assert_eq!(environment_azure_token("Acme", Some(" ACME "), token()).as_deref(), Some("env-pat"), "names compare without case");
+        assert_eq!(environment_azure_token("other", Some("acme"), token()), None, "another organization gets no token");
+        assert_eq!(environment_azure_token("acme", None, token()), None, "with no organization named, no token is used");
+        assert_eq!(environment_azure_token("acme", Some("  "), token()), None);
+        assert_eq!(environment_azure_token("", Some(""), token()), None);
+        assert_eq!(environment_azure_token("acme", Some("acme"), None), None);
+    }
+
+    #[test]
+    fn a_saved_azure_token_wins_and_the_environment_is_not_sent_to_other_organizations() {
+        let (_dir, path) = scratch();
+        save_token(&path, "dev.azure.com/acme", "saved-pat").unwrap();
+        assert_eq!(azure_token(Some(&path), "ACME").as_deref(), Some("saved-pat"));
+        assert_eq!(azure_token(Some(&path), "elsewhere").as_deref(), None, "no environment name set, so no token");
     }
 
     #[test]

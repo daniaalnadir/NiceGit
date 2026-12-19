@@ -1,0 +1,3 @@
+# ja: confirmation before opening a file that can run as a program.
+Open a program?	プログラムを開きますか？
+{file} can run as a program. Opening it lets it run with your permissions. Open it only if you trust this repository.	{file} はプログラムとして実行できます。開くと、あなたの権限で実行されます。このリポジトリを信頼する場合にのみ開いてください。

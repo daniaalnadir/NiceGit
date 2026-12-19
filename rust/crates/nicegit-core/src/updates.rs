@@ -60,6 +60,13 @@ pub fn latest_release_tag() -> Result<String, String> {
             "--location",
             "--max-time",
             "10",
+            // The release list is small JSON; HTTPS only, even across redirects, and a cap on its size.
+            "--proto",
+            "=https",
+            "--proto-redir",
+            "=https",
+            "--max-filesize",
+            "1048576",
             "-H",
             "Accept: application/vnd.github+json",
             LATEST_RELEASE_API,

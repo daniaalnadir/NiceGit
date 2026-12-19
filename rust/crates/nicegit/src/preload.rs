@@ -10,8 +10,9 @@
 //! simply loads as it always has.
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{channel, Receiver};
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use nicegit_core::{GitClient, GitError, HistoryFilter, Snapshot};
 use serde::{Deserialize, Serialize};
@@ -39,6 +40,8 @@ pub struct Key {
 struct Pending {
     key: Key,
     result: Receiver<Result<Snapshot, GitError>>,
+    /// Set when the read did not start because the repository's own settings must be trusted first.
+    skipped: Arc<AtomicBool>,
 }
 
 static PENDING: OnceLock<Mutex<Option<Pending>>> = OnceLock::new();
@@ -73,7 +76,18 @@ pub fn start(command_line: Option<&Path>) {
     }
     let (sender, result) = channel();
     let job = key.clone();
+    let skipped = Arc::new(AtomicBool::new(false));
+    let skip_flag = skipped.clone();
     std::thread::spawn(move || {
+        // Git runs the programs a repository's own settings name, so such a repository is read only
+        // once the person has trusted it; the app asks (see `trust`). Nothing is read here then.
+        match GitClient::new().risky_local_settings(&job.path) {
+            Ok(settings) if settings.is_empty() => crate::trust::mark_cleared(&job.path),
+            _ => {
+                skip_flag.store(true, Ordering::SeqCst);
+                return;
+            }
+        }
         let started = std::time::Instant::now();
         let scope = nicegit_core::HistoryScope::from(job.scope);
         let snapshot = GitClient::deliberate().load_snapshot_with_filter(
@@ -87,13 +101,15 @@ pub fn start(command_line: Option<&Path>) {
         crate::timing::report_since("preload: snapshot read during window creation", started);
         let _ = sender.send(snapshot);
     });
-    *PENDING.get_or_init(|| Mutex::new(None)).lock().unwrap() = Some(Pending { key, result });
+    *PENDING.get_or_init(|| Mutex::new(None)).lock().unwrap() = Some(Pending { key, result, skipped });
 }
 
 /// Takes the preload when it read exactly `key`. Any other first load discards it.
 pub fn take(key: &Key) -> Option<Receiver<Result<Snapshot, GitError>>> {
     let pending = PENDING.get()?.lock().ok()?.take()?;
-    (pending.key == *key).then_some(pending.result)
+    // A read skipped for trust, or one whose repository is not cleared yet, is never used.
+    let usable = pending.key == *key && !pending.skipped.load(Ordering::SeqCst) && crate::trust::is_cleared(&key.path);
+    usable.then_some(pending.result)
 }
 
 /// Remembers what the next launch should read first. Tests never call it: they must not write

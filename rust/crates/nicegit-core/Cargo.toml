@@ -13,6 +13,6 @@ publish = false
 [dependencies]
 # Checks the installer download against the release's published SHA-256 sums.
 sha2 = "0.11"
-
-[dev-dependencies]
+# Private temporary files and folders with random names, so a file in a shared temporary folder
+# cannot be guessed and replaced.
 tempfile = "3"

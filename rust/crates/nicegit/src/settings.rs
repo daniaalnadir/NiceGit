@@ -423,6 +423,11 @@ pub struct Settings {
     /// like `recent`; repositories remembered before times were kept have none.
     #[serde(default)]
     pub recent_opened_at: BTreeMap<PathBuf, u64>,
+    /// The repositories whose own Git settings run programs, which the person chose to trust. Keyed
+    /// by the repository's path; the value is the fingerprint of those settings when trusted. A
+    /// repository whose settings change is asked about again.
+    #[serde(default)]
+    pub trusted_repositories: BTreeMap<String, String>,
     /// Whether the Recent repositories list in the Repositories column is expanded.
     #[serde(default = "default_true")]
     pub recent_repositories_open: bool,
@@ -601,6 +606,7 @@ impl Default for Settings {
             active: 0,
             recent: Vec::new(),
             recent_opened_at: BTreeMap::new(),
+            trusted_repositories: BTreeMap::new(),
             recent_repositories_open: true,
             drafts: BTreeMap::new(),
             github_enterprise_hosts: Vec::new(),

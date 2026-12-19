@@ -878,7 +878,20 @@ impl NiceGitApp {
         }
         if file.is_file() && ui.button(format!("{}  {}", icon::ARROW_SQUARE_OUT, tr("Open in default app"))).clicked() {
             ui.close();
-            open_in_default_app(&file);
+            if runs_as_program(&file) {
+                // Opening such a file runs it, so the person confirms first; nothing opens until they do.
+                self.confirm(
+                    tr("Open a program?"),
+                    tr_fmt!(
+                        "{file} can run as a program. Opening it lets it run with your permissions. Open it only if you trust this repository.",
+                        file = entry.path
+                    ),
+                    tr("Open"),
+                    Pending::OpenProgram { path: file.clone() },
+                );
+            } else {
+                open_in_default_app(&file);
+            }
         }
         if ui.button(format!("{}  {}", icon::FOLDER_OPEN, tr("Show in file manager"))).clicked() {
             ui.close();
@@ -1543,9 +1556,35 @@ pub fn open_in_editor(command: &str, file: &std::path::Path) -> Result<(), Strin
         .map_err(|error| format!("Could not start {}: {error}", editor_name(command)))
 }
 
-/// Opens a web address in the default browser. Only `https://` addresses are opened.
+/// The longest web address `open_url` will open.
+const MAX_URL_LENGTH: usize = 2048;
+
+/// Whether `url` may be opened in a browser: an `https://` address whose host is letters, digits,
+/// dots and hyphens, with no user name, password or port, no whitespace or control characters, and
+/// at most `MAX_URL_LENGTH` bytes. Anything else is refused, so a link that comes from repository text
+/// cannot name another scheme or hide a different host behind a user name.
+pub fn is_openable_url(url: &str) -> bool {
+    const SCHEME: &str = "https://";
+    if url.len() > MAX_URL_LENGTH || !url.starts_with(SCHEME) || url.chars().any(|c| c.is_whitespace() || c.is_control()) {
+        return false;
+    }
+    let rest = &url[SCHEME.len()..];
+    // The host ends at the first `/`, `?` or `#`; a `@` or `\\` before it is refused by the character check.
+    let host = rest.split(['/', '?', '#']).next().unwrap_or_default();
+    // A self-hosted forge may use a port: `host:8443`, digits only.
+    let (name, port) = match host.split_once(':') {
+        Some((name, port)) => (name, Some(port)),
+        None => (host, None),
+    };
+    !name.is_empty()
+        && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-')
+        && port.is_none_or(|port| !port.is_empty() && port.len() <= 5 && port.chars().all(|c| c.is_ascii_digit()))
+}
+
+/// Opens a web address in the default browser. Only addresses that pass `is_openable_url` are opened;
+/// every link in the app goes through here.
 pub fn open_url(url: &str) {
-    if !url.starts_with("https://") {
+    if !is_openable_url(url) {
         return;
     }
     #[cfg(test)]
@@ -1556,6 +1595,75 @@ pub fn open_url(url: &str) {
     let _ = std::process::Command::new("explorer").arg(url).spawn();
     #[cfg(all(not(test), unix, not(target_os = "macos")))]
     let _ = std::process::Command::new("xdg-open").arg(url).spawn();
+}
+
+/// File extensions whose files start a program when opened, as scripts, installers, launchers or
+/// packages the system runs.
+const PROGRAM_EXTENSIONS: &[&str] = &[
+    "command",
+    "tool",
+    "app",
+    "sh",
+    "bash",
+    "zsh",
+    "csh",
+    "ksh",
+    "fish",
+    "py",
+    "pl",
+    "rb",
+    "js",
+    "jar",
+    "bat",
+    "cmd",
+    "com",
+    "exe",
+    "msi",
+    "ps1",
+    "psm1",
+    "vbs",
+    "vbe",
+    "wsf",
+    "wsh",
+    "scr",
+    "lnk",
+    "url",
+    "pif",
+    "reg",
+    "hta",
+    "cpl",
+    "pkg",
+    "mpkg",
+    "workflow",
+    "scpt",
+    "applescript",
+    "terminal",
+    "desktop",
+    "appimage",
+    "run",
+    "bin",
+    "dmg",
+];
+
+/// Whether opening `path` may run a program: its extension is one of `PROGRAM_EXTENSIONS` (in any
+/// letter case), or it has an executable bit on Unix. Such a file asks for confirmation first.
+pub fn runs_as_program(path: &std::path::Path) -> bool {
+    let by_extension = path
+        .extension()
+        .and_then(|ext| ext.to_str())
+        .is_some_and(|ext| PROGRAM_EXTENSIONS.iter().any(|known| ext.eq_ignore_ascii_case(known)));
+    by_extension || has_executable_bit(path)
+}
+
+#[cfg(unix)]
+fn has_executable_bit(path: &std::path::Path) -> bool {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::metadata(path).is_ok_and(|meta| meta.permissions().mode() & 0o111 != 0)
+}
+
+#[cfg(not(unix))]
+fn has_executable_bit(_path: &std::path::Path) -> bool {
+    false
 }
 
 pub fn reveal(path: &std::path::Path) {
@@ -1657,5 +1765,93 @@ mod reach_tests {
         assert!(any_reaches(&commits, ["x", "c3"].into_iter(), "b1"), "through a merge, from the second tip");
         assert!(!any_reaches(&commits, ["b1", "c2"].into_iter(), "c3"), "a descendant is not reached");
         assert!(!any_reaches(&commits, std::iter::empty(), "c1"), "no tips reach nothing");
+    }
+}
+
+#[cfg(test)]
+mod opening_tests {
+    use super::*;
+
+    #[test]
+    fn ordinary_https_links_are_opened() {
+        assert!(is_openable_url("https://github.com/acme/widgets/issues/42"));
+        assert!(is_openable_url("https://example.atlassian.net/browse/JIRA-7"));
+        assert!(is_openable_url("https://gitlab.com/octo/group/-/merge_requests/12?tab=notes#note_3"));
+        assert!(is_openable_url("https://dev.azure.com/acme/_git/repo?path=/src/main.rs&version=GBmain"));
+        assert!(is_openable_url("https://git.example.com:8443/acme/widgets/pulls/3"));
+        assert!(!is_openable_url("https://git.example.com:/acme"));
+        assert!(!is_openable_url("https://git.example.com:84a3/acme"));
+        assert!(!is_openable_url("https://evil.com:80@good.com/"));
+    }
+
+    #[test]
+    fn other_schemes_are_refused() {
+        assert!(!is_openable_url("http://example.com/"));
+        assert!(!is_openable_url("javascript:alert(1)"));
+        assert!(!is_openable_url("file:///etc/passwd"));
+        assert!(!is_openable_url("file://evil.com/share"));
+        assert!(!is_openable_url("ssh://git@github.com/acme/widgets"));
+        assert!(!is_openable_url("mailto:someone@example.com"));
+        assert!(!is_openable_url("//evil.com/x"));
+        assert!(!is_openable_url(""));
+    }
+
+    #[test]
+    fn user_names_and_passwords_in_the_host_are_refused() {
+        assert!(!is_openable_url("https://github.com@evil.com/"), "the browser would go to evil.com");
+        assert!(!is_openable_url("https://user:secret@example.com/"));
+        assert!(!is_openable_url("https://@example.com"));
+        assert!(!is_openable_url("https://evil.com\\@good.com"), "a backslash can change which host a browser reads");
+    }
+
+    #[test]
+    fn whitespace_and_control_characters_are_refused() {
+        assert!(!is_openable_url("https://good.com/a b"));
+        assert!(!is_openable_url("https://good.com/\nhere"));
+        assert!(!is_openable_url("https://good.com/\rx"));
+        assert!(!is_openable_url("https://good.com/\u{7}"));
+        assert!(!is_openable_url("https://good.com/\t"));
+        assert!(!is_openable_url("https://good.com\n@evil.com"));
+    }
+
+    #[test]
+    fn a_host_must_be_present_and_made_of_plain_characters() {
+        assert!(!is_openable_url("https://"));
+        assert!(!is_openable_url("https:///path"));
+        assert!(!is_openable_url("https://exa_mple.com/"));
+        assert!(!is_openable_url("https://ex%41mple.com/"));
+    }
+
+    #[test]
+    fn addresses_are_limited_to_2048_bytes() {
+        let longest = format!("https://a.com/{}", "x".repeat(MAX_URL_LENGTH - "https://a.com/".len()));
+        assert_eq!(longest.len(), MAX_URL_LENGTH);
+        assert!(is_openable_url(&longest));
+        assert!(!is_openable_url(&format!("{longest}x")));
+    }
+
+    #[test]
+    fn files_that_can_start_a_program_are_recognised_in_any_case() {
+        for name in ["setup.command", "SETUP.SH", "run.py", "tool.exe", "install.MSI", "shortcut.lnk", "image.dmg", "x.AppImage"] {
+            assert!(runs_as_program(std::path::Path::new(name)), "{name} can run");
+        }
+        for name in ["notes.txt", "readme.md", "archive.zip", "photo.png", "noextension"] {
+            assert!(!runs_as_program(std::path::Path::new(name)), "{name} is only data");
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_file_with_an_executable_bit_is_recognised_whatever_its_name() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let plain = dir.path().join("data");
+        let runnable = dir.path().join("tool-without-extension");
+        std::fs::write(&plain, "x").unwrap();
+        std::fs::write(&runnable, "x").unwrap();
+        std::fs::set_permissions(&plain, std::fs::Permissions::from_mode(0o644)).unwrap();
+        std::fs::set_permissions(&runnable, std::fs::Permissions::from_mode(0o755)).unwrap();
+        assert!(!runs_as_program(&plain));
+        assert!(runs_as_program(&runnable));
     }
 }

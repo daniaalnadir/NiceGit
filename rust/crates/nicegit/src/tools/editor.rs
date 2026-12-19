@@ -3,14 +3,19 @@
 //! changed on disk since it was opened.
 
 use crate::i18n::{tr, tr_fmt};
-use std::path::PathBuf;
+use std::io::Read;
+use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use egui::RichText;
 use egui_phosphor::regular as icon;
+use nicegit_core::{refused_symlink, safe_target};
 
 use crate::theme;
 use crate::tools::{widgets, Ctx, ToolWindow};
+
+/// Files larger than this are too large to open in the editor.
+const MAX_EDIT_BYTES: u64 = 10 * 1024 * 1024;
 
 pub struct EditorWindow {
     root: PathBuf,
@@ -31,38 +36,71 @@ impl EditorWindow {
         editor
     }
 
-    fn file(&self) -> PathBuf {
-        self.path.split('/').fold(self.root.clone(), |path, part| path.join(part))
-    }
-
     fn load(&mut self) {
-        let file = self.file();
-        match std::fs::read(&file) {
-            Ok(bytes) => match String::from_utf8(bytes) {
-                Ok(text) => {
-                    self.text = text.clone();
-                    self.saved = text;
-                    self.modified = std::fs::metadata(&file).and_then(|m| m.modified()).ok();
-                    self.error = None;
-                    self.loaded = true;
-                }
-                Err(_) => self.error = Some(tr("This file is not UTF-8 text, so it cannot be edited here.").into()),
-            },
-            Err(error) => self.error = Some(error.to_string()),
+        match open_text(&self.root, &self.path) {
+            Ok(opened) => {
+                self.text = opened.text.clone();
+                self.saved = opened.text;
+                self.modified = opened.modified;
+                self.error = None;
+                self.loaded = true;
+            }
+            Err(message) => self.error = Some(message),
         }
     }
 
     fn save(&mut self) -> Result<(), String> {
-        let file = self.file();
-        let current = std::fs::metadata(&file).and_then(|m| m.modified()).ok();
-        if current != self.modified {
-            return Err(tr("The file changed on disk since you opened it. Reload it, then reapply your edits.").into());
-        }
-        std::fs::write(&file, &self.text).map_err(|e| e.to_string())?;
+        self.modified = save_text(&self.root, &self.path, &self.text, self.modified)?;
         self.saved = self.text.clone();
-        self.modified = std::fs::metadata(&file).and_then(|m| m.modified()).ok();
         Ok(())
     }
+}
+
+/// A working file as the editor opened it: its text and when it was last changed on disk.
+struct OpenedText {
+    text: String,
+    modified: Option<SystemTime>,
+}
+
+/// The working file for `path`, refused when any part of it is a symbolic link. A new file is fine.
+fn working_file(root: &Path, path: &str) -> Result<PathBuf, String> {
+    safe_target(root, Path::new(path)).map_err(|error| match refused_symlink(&error) {
+        Some(_) => tr_fmt!("{path} is a symbolic link, so NiceGit will not write through it.", path = path),
+        None => error.to_string(),
+    })
+}
+
+/// Reads a working file for editing. A symbolic link is refused, and at most `MAX_EDIT_BYTES` are
+/// read, so a huge file cannot fill memory.
+fn open_text(root: &Path, path: &str) -> Result<OpenedText, String> {
+    let file = working_file(root, path)?;
+    let metadata = std::fs::metadata(&file).map_err(|error| error.to_string())?;
+    if metadata.len() > MAX_EDIT_BYTES {
+        return Err(tr("This file is too large to edit here (over 10 MB).").into());
+    }
+    let handle = std::fs::File::open(&file).map_err(|error| error.to_string())?;
+    let mut bytes = Vec::new();
+    handle.take(MAX_EDIT_BYTES + 1).read_to_end(&mut bytes).map_err(|error| error.to_string())?;
+    if bytes.len() as u64 > MAX_EDIT_BYTES {
+        return Err(tr("This file is too large to edit here (over 10 MB).").into());
+    }
+    let text = String::from_utf8(bytes).map_err(|_| tr("This file is not UTF-8 text, so it cannot be edited here.").to_string())?;
+    Ok(OpenedText { text, modified: modified_time(&file) })
+}
+
+/// Writes the editor's text, unless the file changed on disk since `opened`. Returns the file's new
+/// modification time. The target is checked again, so a link put in place since opening is refused.
+fn save_text(root: &Path, path: &str, text: &str, opened: Option<SystemTime>) -> Result<Option<SystemTime>, String> {
+    let file = working_file(root, path)?;
+    if modified_time(&file) != opened {
+        return Err(tr("The file changed on disk since you opened it. Reload it, then reapply your edits.").into());
+    }
+    std::fs::write(&file, text).map_err(|e| e.to_string())?;
+    Ok(modified_time(&file))
+}
+
+fn modified_time(file: &Path) -> Option<SystemTime> {
+    std::fs::metadata(file).and_then(|m| m.modified()).ok()
 }
 
 impl ToolWindow for EditorWindow {
@@ -198,7 +236,7 @@ fn gutter_numbers(rows_end_lines: impl Iterator<Item = bool>, digits: usize) -> 
 
 #[cfg(test)]
 mod tests {
-    use super::gutter_numbers;
+    use super::{gutter_numbers, open_text, save_text, MAX_EDIT_BYTES};
 
     #[test]
     fn wrapped_rows_are_not_numbered() {
@@ -213,5 +251,60 @@ mod tests {
         let numbers = gutter_numbers(rows, 2);
         assert_eq!(numbers.first().map(String::as_str), Some(" 1"));
         assert_eq!(numbers.last().map(String::as_str), Some("10"));
+    }
+
+    #[test]
+    fn a_working_file_opens_and_saves() {
+        let root = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(root.path().join("src")).unwrap();
+        std::fs::write(root.path().join("src/a.txt"), "one\n").unwrap();
+        let opened = open_text(root.path(), "src/a.txt").unwrap();
+        assert_eq!(opened.text, "one\n");
+        save_text(root.path(), "src/a.txt", "two\n", opened.modified).unwrap();
+        assert_eq!(std::fs::read_to_string(root.path().join("src/a.txt")).unwrap(), "two\n");
+    }
+
+    #[test]
+    fn a_path_outside_the_repository_is_refused() {
+        let root = tempfile::tempdir().unwrap();
+        assert!(open_text(root.path(), "../outside.txt").is_err());
+        assert!(save_text(root.path(), "../outside.txt", "x", None).is_err());
+    }
+
+    #[test]
+    fn a_file_over_the_limit_is_not_opened() {
+        let root = tempfile::tempdir().unwrap();
+        let file = std::fs::File::create(root.path().join("big.txt")).unwrap();
+        file.set_len(MAX_EDIT_BYTES + 1).unwrap();
+        let message = open_text(root.path(), "big.txt").err().unwrap();
+        assert!(message.contains("over 10 MB"), "{message}");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_symlinked_file_is_refused_for_open_and_save_and_nothing_outside_changes() {
+        let root = tempfile::tempdir().unwrap();
+        let outside = tempfile::tempdir().unwrap();
+        let target = outside.path().join("secret.txt");
+        std::fs::write(&target, "keep\n").unwrap();
+        std::os::unix::fs::symlink(&target, root.path().join("link.txt")).unwrap();
+
+        let open = open_text(root.path(), "link.txt").err().unwrap();
+        assert!(open.contains("is a symbolic link, so NiceGit will not write through it."), "{open}");
+        let save = save_text(root.path(), "link.txt", "changed\n", None).unwrap_err();
+        assert!(save.contains("symbolic link"), "{save}");
+        assert_eq!(std::fs::read_to_string(&target).unwrap(), "keep\n");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_symlinked_folder_is_refused() {
+        let root = tempfile::tempdir().unwrap();
+        let outside = tempfile::tempdir().unwrap();
+        std::fs::write(outside.path().join("x.txt"), "keep\n").unwrap();
+        std::os::unix::fs::symlink(outside.path(), root.path().join("dir")).unwrap();
+        assert!(open_text(root.path(), "dir/x.txt").is_err());
+        assert!(save_text(root.path(), "dir/x.txt", "changed\n", None).is_err());
+        assert_eq!(std::fs::read_to_string(outside.path().join("x.txt")).unwrap(), "keep\n");
     }
 }

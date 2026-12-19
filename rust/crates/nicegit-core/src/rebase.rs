@@ -5,8 +5,6 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::client::GitClient;
 use crate::models::{Branch, Commit, GitError, Operation, Result, StatusEntry, StatusKind};
@@ -657,41 +655,34 @@ pub(crate) fn io_failure(command: &str, error: io::Error) -> GitError {
 
 /// A private folder in the system's temporary location, removed when dropped. It holds the
 /// files Git reads during an operation, such as a todo list or a stored message.
+///
+/// The folder is made with `tempfile`, so its name is random and it is private to this user
+/// (0700 on Unix). A predictable name in the shared temporary folder could be planted in advance.
 pub(crate) struct Scratch {
-    path: PathBuf,
+    folder: tempfile::TempDir,
 }
 
 impl Scratch {
     pub(crate) fn new(command: &str) -> Result<Self> {
-        static COUNTER: AtomicUsize = AtomicUsize::new(0);
-        let nanos = SystemTime::now().duration_since(UNIX_EPOCH).map(|elapsed| elapsed.as_nanos()).unwrap_or(0);
-        let name = format!("nicegit-{}-{nanos}-{}", std::process::id(), COUNTER.fetch_add(1, Ordering::Relaxed));
-        let path = std::env::temp_dir().join(name);
-        fs::create_dir_all(&path).map_err(|error| io_failure(command, error))?;
-        Ok(Scratch { path })
+        let folder = tempfile::Builder::new().prefix("nicegit-rebase-").tempdir().map_err(|error| io_failure(command, error))?;
+        Ok(Scratch { folder })
     }
 
     /// The path of a file in this folder, which need not exist yet.
     pub(crate) fn path(&self, name: &str) -> PathBuf {
-        self.path.join(name)
+        self.folder.path().join(name)
     }
 
     /// The folder's path, for files that Git creates itself, such as a temporary index.
     pub(crate) fn dir(&self) -> &Path {
-        &self.path
+        self.folder.path()
     }
 
     /// Writes a file in this folder and returns its path.
     pub(crate) fn write(&self, command: &str, name: &str, contents: &[u8]) -> Result<PathBuf> {
-        let file = self.path.join(name);
+        let file = self.folder.path().join(name);
         fs::write(&file, contents).map_err(|error| io_failure(command, error))?;
         Ok(file)
-    }
-}
-
-impl Drop for Scratch {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.path);
     }
 }
 

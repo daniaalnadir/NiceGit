@@ -21,6 +21,7 @@ mod syntax;
 mod theme;
 mod timing;
 mod tools;
+mod trust;
 mod ui;
 #[cfg(test)]
 mod ui_bench;
@@ -79,6 +80,8 @@ mod ui_tests_notifications;
 #[cfg(test)]
 mod ui_tests_onboarding;
 #[cfg(test)]
+mod ui_tests_open_program;
+#[cfg(test)]
 mod ui_tests_parity_a;
 #[cfg(test)]
 mod ui_tests_parity_b;
@@ -118,6 +121,8 @@ mod ui_tests_text_menu;
 mod ui_tests_themes;
 #[cfg(test)]
 mod ui_tests_tools;
+#[cfg(test)]
+mod ui_tests_trust;
 #[cfg(test)]
 mod ui_tests_updates;
 #[cfg(test)]
