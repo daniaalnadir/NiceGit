@@ -1,0 +1,36 @@
+A branch with that name already exists.	Ein Branch mit diesem Namen existiert bereits.
+Agent	Agent
+Agent worktrees	Agent-Worktrees
+Agents	Agenten
+Agents…	Agenten…
+Choose a commit to start from.	Wähle einen Commit, von dem aus gestartet wird.
+Choose a parent folder.	Wähle einen übergeordneten Ordner.
+Could not start the agent in a terminal.	Der Agent konnte nicht im Terminal gestartet werden.
+Could not start the agent: PowerShell is needed.	Der Agent konnte nicht gestartet werden: PowerShell wird benötigt.
+Create pull request…	Pull Request erstellen…
+Describe the task first.	Beschreibe zuerst die Aufgabe.
+Describe the task, as you would to a colleague	Beschreibe die Aufgabe, wie du es einem Kollegen erklären würdest
+Discard…	Verwerfen…
+Give a coding agent a task. NiceGit makes a new worktree on its own branch, opens it, and starts the agent in the terminal there.	Gib einem Coding-Agenten eine Aufgabe. NiceGit erstellt einen neuen Worktree auf einem eigenen Branch, öffnet ihn und startet den Agenten dort im Terminal.
+HEAD (detached)	HEAD (losgelöst)
+Merge into {branch}…	In {branch} zusammenführen…
+Name the branch.	Benenne den Branch.
+No agent worktrees yet. Start one above, or open a repository where Claude Code, Codex or Cursor made worktrees.	Noch keine Agent-Worktrees. Starte oben einen, oder öffne ein Repository, in dem Claude Code, Codex oder Cursor Worktrees erstellt haben.
+No uncommitted changes	Keine uncommitteten Änderungen
+Publish {branch} to a GitHub or GitLab remote first, then create its pull request.	Veröffentliche {branch} zuerst auf einem GitHub- oder GitLab-Remote, dann erstelle den Pull Request.
+Reading its progress	Fortschritt wird gelesen
+Remove this worktree and its folder, after review. Its uncommitted files are saved as a snapshot first.	Diesen Worktree und seinen Ordner nach der Prüfung entfernen. Nicht committete Dateien werden vorher als Snapshot gesichert.
+Review changes	Änderungen prüfen
+Runs `{program}` in the built-in terminal. It must be installed and on your PATH.	Führt `{program}` im eingebauten Terminal aus. Es muss installiert und in deinem PATH sein.
+Save or close the file you are editing before starting an agent.	Speichere oder schließe die Datei, die du bearbeitest, bevor du einen Agenten startest.
+Start a coding agent in a new worktree, and review its work	Einen Coding-Agenten in einem neuen Worktree starten und seine Arbeit prüfen
+Start agent	Agent starten
+Start an agent	Agent starten
+Start an agent…	Agent starten…
+Started {agent} in {folder}.	{agent} in {folder} gestartet.
+Started {time}	Gestartet {time}
+Task	Aufgabe
+That folder already exists.	Dieser Ordner existiert bereits.
+The branch moved after it was shown. Review it again.	Der Branch wurde verschoben, nachdem er angezeigt wurde. Prüfe ihn erneut.
+detached	losgelöst
+since {base}	seit {base}

@@ -660,6 +660,7 @@ impl NiceGitApp {
         open(ui, self, icon::TERMINAL, tr("Command log…"), &|_| Box::new(tools::command_log::CommandLogWindow::new()));
         ui.separator();
         open(ui, self, icon::FOLDERS, tr("Worktrees…"), &|_| Box::new(tools::worktrees::WorktreesWindow::new()));
+        open(ui, self, icon::ROBOT, tr("Agents…"), &|_| Box::new(tools::agents::AgentsWindow::new()));
         open(ui, self, icon::PACKAGE, tr("Submodules…"), &|_| Box::new(tools::submodules::SubmodulesWindow::new()));
         open(ui, self, icon::FLOW_ARROW, "GitFlow…", &|_| Box::new(tools::gitflow::GitFlowWindow::new()));
         open(ui, self, icon::DATABASE, "Git LFS…", &|_| Box::new(tools::lfs::LfsWindow::new()));
