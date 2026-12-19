@@ -57,9 +57,9 @@ fn start_an_agent_on_a_task_from_the_window() {
     let (launched_in, program, args) = harness.state().agent_launches[0].clone();
     assert_eq!(program, "claude");
     assert_eq!(args, vec!["Fix the search box crash".to_string()]);
-    assert_eq!(launched_in, folder.canonicalize().expect("canonical worktree"));
+    assert_eq!(launched_in.canonicalize().expect("launch folder"), folder.canonicalize().expect("canonical worktree"));
     let active = harness.state().repo().expect("an open repository").path.clone();
-    assert_eq!(active, folder.canonicalize().expect("canonical worktree"));
+    assert_eq!(active.canonicalize().expect("open folder"), folder.canonicalize().expect("canonical worktree"));
 
     let record = nicegit_core::agents::read_record(&folder).expect("the task record beside the worktree");
     assert_eq!(record.agent, AgentKind::Claude);
