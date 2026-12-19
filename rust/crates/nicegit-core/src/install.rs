@@ -142,6 +142,9 @@ pub fn download(url: &str, destination: &Path) -> Result<(), String> {
             "=https",
             "--proto-redir",
             "=https",
+            // Largest release file accepted: 1 GiB. A bigger response is refused by curl.
+            "--max-filesize",
+            "1073741824",
             "--max-time",
             "600",
             "-o",
@@ -177,10 +180,19 @@ pub fn fetch_checksums(version: &str) -> Result<String, String> {
 }
 
 /// A new, empty folder under the system's temporary folder, with a name no other run uses.
+///
+/// The folder is created with `create_dir`, so an existing folder (possibly planted by another user)
+/// is an error rather than reused, and on Unix only its owner can read or write it.
 pub fn fresh_temp_dir() -> io::Result<PathBuf> {
     let nanos = SystemTime::now().duration_since(UNIX_EPOCH).map(|elapsed| elapsed.as_nanos()).unwrap_or(0);
     let dir = std::env::temp_dir().join(format!("nicegit-update-{}-{nanos}", std::process::id()));
-    std::fs::create_dir(&dir)?;
+    let mut builder = std::fs::DirBuilder::new();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::DirBuilderExt;
+        builder.mode(0o700);
+    }
+    builder.create(&dir)?;
     Ok(dir)
 }
 

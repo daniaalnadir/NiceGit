@@ -44,7 +44,7 @@ jobs:
       prerelease: ${{ steps.version.outputs.prerelease }}
       publish: ${{ steps.version.outputs.publish }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -139,38 +139,49 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 90
     environment: release
+    # No secret is set at job level: each step below gets only the secrets it reads. Step `if:`
+    # conditions cannot read secrets, so these non-secret flags say which secrets are configured.
     env:
       VERSION: ${{ needs.check.outputs.version }}
-      DEVELOPER_ID_P12: ${{ secrets.DEVELOPER_ID_P12 }}
-      DEVELOPER_ID_P12_PASSWORD: ${{ secrets.DEVELOPER_ID_P12_PASSWORD }}
-      # Notarization signs in with either an App Store Connect API key or an Apple ID.
-      NOTARY_KEY_P8: ${{ secrets.NOTARY_KEY_P8 }}
-      NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
-      NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
-      APPLE_ID: ${{ secrets.APPLE_ID }}
-      APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
-      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      HAS_SIGNING: ${{ secrets.DEVELOPER_ID_P12 != '' }}
+      HAS_NOTARY: ${{ secrets.NOTARY_KEY_P8 != '' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
 
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           targets: aarch64-apple-darwin,x86_64-apple-darwin
 
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: rust
 
+      # No secrets in this or any step before the "Import signing certificate" step.
       - name: Install cargo-about
         run: cargo install cargo-about --locked --version 0.9.2 --features cli
 
       - name: Generate the third-party license file
         run: bash rust/scripts/third-party-licenses.sh rust/dist/THIRD_PARTY_LICENSES.txt
 
+      # Compiles both architectures before any secret exists in the job, so build scripts and
+      # dependencies never run with signing or notarization credentials. package-macos.sh runs
+      # the same cargo commands again; they find the binaries built here and do nothing new.
+      - name: Build both architectures
+        working-directory: rust
+        run: |
+          cargo build --release --locked --target aarch64-apple-darwin
+          cargo build --release --locked --target x86_64-apple-darwin
+
       - name: Import signing certificate
-        if: env.DEVELOPER_ID_P12 != ''
+        if: env.HAS_SIGNING == 'true'
+        env:
+          DEVELOPER_ID_P12: ${{ secrets.DEVELOPER_ID_P12 }}
+          # Passed as an argument to `security import -P`, so it is briefly visible in the process
+          # list. macOS has no way to read it from stdin. The runner is ephemeral and single-job,
+          # so no other user or job on it can see it.
+          DEVELOPER_ID_P12_PASSWORD: ${{ secrets.DEVELOPER_ID_P12_PASSWORD }}
         run: |
           set -euo pipefail
           keychain="$RUNNER_TEMP/nicegit-signing.keychain-db"
@@ -196,20 +207,39 @@ jobs:
           echo "MACOS_SIGN_IDENTITY=$identity" >> "$GITHUB_ENV"
 
       - name: Prepare the notarization API key
-        if: env.NOTARY_KEY_P8 != ''
+        if: env.HAS_NOTARY == 'true'
+        env:
+          NOTARY_KEY_P8: ${{ secrets.NOTARY_KEY_P8 }}
         run: |
           set -euo pipefail
           key_path="$RUNNER_TEMP/AuthKey.p8"
           printf '%s' "$NOTARY_KEY_P8" | base64 --decode > "$key_path"
           echo "NOTARY_KEY_PATH=$key_path" >> "$GITHUB_ENV"
 
-      - name: Build, sign, and notarize
+      # Packaging and signing. Notarization sign-in is either an App Store Connect API key or an
+      # Apple ID; package-macos.sh uses whichever is complete. Both secrets sets are given here,
+      # as the script reads them from the environment.
+      - name: Package, sign, and notarize
+        env:
+          # Built in the step above, with no secrets loaded; the script only packages and signs.
+          NICEGIT_PREBUILT: "1"
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: bash rust/scripts/package-macos.sh
 
       - name: Check the signature and notarization
+        env:
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: bash rust/scripts/verify-macos.sh "rust/dist/NiceGit-$VERSION-macos-universal.dmg"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: macos
           path: rust/dist/*.dmg
@@ -238,13 +268,12 @@ jobs:
       VERSION: ${{ needs.check.outputs.version }}
       ARCH: ${{ matrix.arch }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
 
-      - uses: dtolnay/rust-toolchain@stable
-
-      - uses: actions/setup-dotnet@v4
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
         with:
           dotnet-version: 8.0.x
 
@@ -272,7 +301,7 @@ jobs:
         shell: pwsh
         run: pwsh rust/scripts/check-windows-packages.ps1 -Version $env:VERSION -Arch $env:ARCH
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: windows-${{ matrix.arch }}
           path: |
@@ -296,13 +325,12 @@ jobs:
     env:
       VERSION: ${{ needs.check.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
 
-      - uses: dtolnay/rust-toolchain@stable
-
-      - uses: Swatinem/rust-cache@v2
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: rust
 
@@ -331,7 +359,7 @@ jobs:
       - name: Check the packages
         run: bash rust/scripts/check-linux-packages.sh "$VERSION"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: linux-${{ matrix.arch }}
           path: |
@@ -356,7 +384,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           path: release
           merge-multiple: true

@@ -98,6 +98,8 @@ pub fn save_key(path: &Path, key: &str) -> io::Result<()> {
         use std::os::unix::fs::PermissionsExt;
         file.set_permissions(std::fs::Permissions::from_mode(0o600))?;
     }
+    // On Windows the key is restricted before it is written, so it is never readable by others.
+    crate::forge_tokens::restrict_to_current_user(path);
     file.write_all(key.as_bytes())
 }
 

@@ -1,0 +1,3 @@
+# es: confirmation before opening a file that can run as a program.
+Open a program?	¿Abrir un programa?
+{file} can run as a program. Opening it lets it run with your permissions. Open it only if you trust this repository.	{file} puede ejecutarse como un programa. Al abrirlo, se ejecutará con tus permisos. Ábrelo solo si confías en este repositorio.

@@ -3,11 +3,13 @@
 
 use std::collections::BTreeSet;
 use std::fs;
+use std::io::Write;
 use std::path::{Component, Path, PathBuf};
 
 use crate::client::GitClient;
 use crate::models::{GitError, Result, StatusKind};
 use crate::runner;
+use crate::safe_target;
 
 /// Files larger than this are too large for the built-in editor.
 const EDITOR_LIMIT_BYTES: u64 = 2_000_000;
@@ -164,7 +166,8 @@ impl GitClient {
             return Err(conflict_error("Only regular files inside the repository can be edited here."));
         }
         let root = self.repository_root(directory)?;
-        let file = root.join(relative);
+        // Refuses a symbolic link anywhere on the path, so nothing is written through one.
+        let file = safe_target(&root, relative).map_err(|error| conflict_error(&error.to_string()))?;
         // `symlink_metadata` does not follow links, so a symbolic link is refused outright.
         let metadata = fs::symlink_metadata(&file).map_err(io_failure)?;
         if !metadata.file_type().is_file() {
@@ -268,19 +271,19 @@ fn io_failure(error: std::io::Error) -> GitError {
 
 /// Replaces a file's contents through a temporary file in the same folder, keeping its
 /// permissions. The rename is atomic, so a failed save never leaves a half-written file.
+///
+/// The temporary file has a random name and is created in the same folder, so a predictable name
+/// cannot be planted as a link. The caller has already checked that `file` is not a symbolic link.
 fn write_keeping_permissions(file: &Path, bytes: &[u8]) -> Result<()> {
     let permissions = fs::metadata(file).map_err(io_failure)?.permissions();
-    let name = file.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
-    let temporary = file.with_file_name(format!(".{name}.nicegit-{}.tmp", std::process::id()));
-    let result = (|| -> std::io::Result<()> {
-        fs::write(&temporary, bytes)?;
-        fs::set_permissions(&temporary, permissions)?;
-        fs::rename(&temporary, file)
-    })();
-    if result.is_err() {
-        let _ = fs::remove_file(&temporary);
-    }
-    result.map_err(io_failure)
+    let parent = file.parent().ok_or_else(|| conflict_error("The file has no folder to save into."))?;
+    let mut temporary = tempfile::NamedTempFile::new_in(parent).map_err(io_failure)?;
+    temporary.write_all(bytes).map_err(io_failure)?;
+    temporary.as_file().set_permissions(permissions).map_err(io_failure)?;
+    temporary.as_file().sync_all().map_err(io_failure)?;
+    // `persist` renames over the file, so a failed save never leaves a half-written file.
+    temporary.persist(file).map_err(|error| io_failure(error.error))?;
+    Ok(())
 }
 
 #[cfg(test)]

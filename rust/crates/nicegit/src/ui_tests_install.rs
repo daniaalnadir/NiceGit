@@ -140,9 +140,12 @@ fn an_appimage_update_that_fails_its_checksum_leaves_the_running_file_alone() {
     });
 
     assert_eq!(std::fs::read(&appimage).unwrap(), b"the current build");
+    // The download goes to a private temporary folder, and no staged copy is made beside the AppImage
+    // until the checksum passes.
     let downloads = log.lock().unwrap().clone();
-    assert!(downloads[0].1.file_name().unwrap().to_string_lossy().ends_with("AppImage.new"), "the copy is made beside it");
+    assert!(downloads[0].1.parent() != Some(dir.path()), "the download is kept out of the AppImage's folder");
     assert!(!downloads[0].1.exists());
+    assert!(!dir.path().join("NiceGit.AppImage.new").exists(), "no staged copy is written before the check passes");
 }
 
 #[test]

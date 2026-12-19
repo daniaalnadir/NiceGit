@@ -3395,6 +3395,8 @@ fn create_signed_annotated_tag_from_the_dialog() {
     }
     git(path, &["tag", "--delete", "nicegit-probe"]);
     let mut harness = open(path);
+    wait(&mut harness, "the signing program trust prompt", |h| shows(h, "gpg.ssh.program"));
+    harness.get_by_label("Trust and open").click();
     loaded(&mut harness);
 
     new_tag_on_head(&mut harness, "v9.9.9");

@@ -23,6 +23,10 @@ pub enum Pending {
     },
     Discard(StatusEntry),
     DiscardAll(Vec<StatusEntry>),
+    /// Opening a file that can run as a program in the default app, after the person confirms.
+    OpenProgram {
+        path: std::path::PathBuf,
+    },
     /// Discarding some of a file's unstaged lines, as indices into the review's lines.
     DiscardLines {
         lines: std::collections::BTreeSet<usize>,
@@ -528,6 +532,11 @@ pub enum Dialog {
     FindOffer {
         folder: std::path::PathBuf,
     },
+    /// A repository whose own Git settings run programs: asks before it is read.
+    TrustRepository {
+        path: std::path::PathBuf,
+        settings: Vec<nicegit_core::repo_trust::RiskySetting>,
+    },
 }
 
 impl Dialog {
@@ -639,6 +648,7 @@ impl Pending {
             self,
             Pending::Discard(_)
                 | Pending::DiscardAll(_)
+                | Pending::OpenProgram { .. }
                 | Pending::DeleteBranch { .. }
                 | Pending::SwitchAndDeleteBranch { .. }
                 | Pending::DeleteBranches { .. }
@@ -834,6 +844,8 @@ impl NiceGitApp {
         let mut open_picker = false;
         // The force push confirmation's "Compare with remote" link: the remote tip and the local tip.
         let mut compare_remote: Option<(String, String)> = None;
+        // The trust prompt's answer: true to open the repository, false to close its tab.
+        let mut trust_answer: Option<bool> = None;
         let picker_open = self.clone_picker.is_some();
         let published = self.head_published();
         let mut snapshot_commits: Vec<(String, String)> = Vec::new();
@@ -1382,9 +1394,18 @@ impl NiceGitApp {
                     Choice::Close => close = true,
                     Choice::Add => run = true,
                 },
+                Dialog::TrustRepository { path, settings } => match crate::ui::trust::show(ui, path, settings) {
+                    crate::ui::trust::TrustChoice::Pending => {}
+                    crate::ui::trust::TrustChoice::Trust => trust_answer = Some(true),
+                    crate::ui::trust::TrustChoice::Decline => trust_answer = Some(false),
+                },
             }
         });
         if modal.should_close() && !picker_open {
+            // Dismissing the trust prompt is the same as "Don't open", so the tab never waits unseen.
+            if matches!(dialog, Dialog::TrustRepository { .. }) {
+                trust_answer = Some(false);
+            }
             close = true;
         }
         if open_picker {
@@ -1407,6 +1428,11 @@ impl NiceGitApp {
         if let Some((old, new)) = compare_remote {
             self.open_tool(Box::new(crate::tools::range_diff::RangeDiffWindow::new(crate::tools::range_diff::Start::Tips { old, new })));
         }
+        if let (Some(trust), Dialog::TrustRepository { path, settings }) = (trust_answer, &dialog) {
+            let (path, settings) = (path.clone(), settings.clone());
+            self.answer_trust(path, settings, trust);
+            return;
+        }
         if let (Some(rebase), Dialog::Integrate { source }) = (integrate, &dialog) {
             let source = source.clone();
             if rebase {
@@ -1422,6 +1448,8 @@ impl NiceGitApp {
                 Dialog::Input { kind, value, second, .. } => self.run_input(kind, value, second),
                 Dialog::Integrate { .. } => {}
                 Dialog::FindOffer { folder } => self.start_find(ctx, folder),
+                // Answered above, before the dialog would be run.
+                Dialog::TrustRepository { .. } => {}
                 Dialog::FindRepositories { state, open_tabs, .. } => {
                     if let FindState::Done { found, .. } = state {
                         let chosen: Vec<std::path::PathBuf> =
@@ -1504,6 +1532,7 @@ impl NiceGitApp {
                 }
             }
             Pending::InstallUpdate { version } => self.start_install(version),
+            Pending::OpenProgram { path } => crate::ui::changes::open_in_default_app(&path),
             Pending::Discard(entry) => {
                 let name = entry.path.clone();
                 self.act_with_record(

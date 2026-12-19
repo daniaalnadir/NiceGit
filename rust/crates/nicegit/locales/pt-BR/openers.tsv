@@ -1,0 +1,3 @@
+# pt-BR: confirmation before opening a file that can run as a program.
+Open a program?	Abrir um programa?
+{file} can run as a program. Opening it lets it run with your permissions. Open it only if you trust this repository.	{file} pode ser executado como um programa. Abri-lo permite que ele rode com as suas permissões. Abra-o somente se confiar neste repositório.

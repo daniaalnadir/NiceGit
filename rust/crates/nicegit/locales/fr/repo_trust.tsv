@@ -1,0 +1,6 @@
+Trust this repository?	Faire confiance à ce dépôt ?
+This repository's own Git settings run programs. NiceGit runs Git in it automatically, so these programs would run as soon as it opens:	Les propres réglages Git de ce dépôt exécutent des programmes. NiceGit exécute Git dedans automatiquement, donc ces programmes s'exécuteraient dès son ouverture :
+Only trust it if you know where it came from.	Ne lui faites confiance que si vous savez d'où il vient.
+Trust and open	Faire confiance et ouvrir
+Don't open	Ne pas ouvrir
+Waiting for you to trust this repository	En attente de votre décision pour faire confiance à ce dépôt

@@ -105,7 +105,6 @@ impl EventListener for Listener {
                 self.ctx.request_repaint();
             }
             Event::PtyWrite(text) => self.reply(text.into_bytes()),
-            Event::ClipboardStore(_, text) => self.ctx.copy_text(text),
             Event::ColorRequest(index, format) => {
                 let rgb = lock(&self.shared.palette).rgb_at(index);
                 self.reply(format(rgb).into_bytes());
@@ -115,8 +114,10 @@ impl EventListener for Listener {
                 self.reply(format(size).into_bytes());
             }
             Event::Wakeup | Event::MouseCursorDirty | Event::CursorBlinkingChange | Event::Bell => self.ctx.request_repaint(),
-            // Reading the system clipboard for OSC 52 is not supported; the request is ignored.
-            Event::ClipboardLoad(..) | Event::Exit => {}
+            // Programs running in the terminal may not change or read the system clipboard through OSC 52:
+            // any output could otherwise replace what the person copied. Copying a selection is handled by
+            // `egui::Event::Copy` in the input code, so this does not affect it.
+            Event::ClipboardStore(..) | Event::ClipboardLoad(..) | Event::Exit => {}
         }
     }
 }

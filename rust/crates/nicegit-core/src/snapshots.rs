@@ -20,6 +20,7 @@ use crate::diff::DiffRequest;
 use crate::models::{GitError, Result, StatusKind};
 use crate::rebase::{io_failure, Scratch};
 use crate::runner::{self, RunOptions};
+use crate::safe_path::{safe_link_target, safe_target};
 
 /// Files larger than this are left out of snapshots, so a large download or build output does not
 /// fill the repository.
@@ -329,12 +330,14 @@ pub fn restore_from_snapshot(client: &GitClient, snapshot: &SnapshotInfo, paths:
     let mut files = Vec::new();
     for path in paths {
         let (mode, bytes) = snapshot_entry(client, &root, snapshot, path)?;
-        files.push((path.as_str(), mode, bytes));
+        // Checked before anything is saved or written, so a refused path changes nothing.
+        let target = restore_target(&root, path, &mode).map_err(|error| GitError::failed(command, error.to_string()))?;
+        files.push((path.as_str(), mode, bytes, target));
     }
     take_snapshot(client, &root, DEFAULT_MAX_FILE_BYTES)
         .map_err(|error| GitError::failed(command, format!("Could not save the current files first: {error}")))?;
-    for (path, mode, bytes) in files {
-        write_working_file(&root.join(path), &mode, &bytes)
+    for (path, mode, bytes, target) in files {
+        write_working_file(&target, &mode, &bytes)
             .map_err(|error| GitError::failed(command, format!("Could not write {path}: {error}")))?;
     }
     Ok(())
@@ -361,8 +364,18 @@ fn snapshot_entry(client: &GitClient, root: &Path, snapshot: &SnapshotInfo, path
     Ok((mode.to_string(), bytes))
 }
 
+/// The absolute path a snapshot entry is restored to. A symbolic link entry may replace an existing
+/// link, but no other entry may be written through a link or into a folder reached through one.
+fn restore_target(root: &Path, path: &str, mode: &str) -> std::io::Result<PathBuf> {
+    if mode == "120000" {
+        safe_link_target(root, Path::new(path))
+    } else {
+        safe_target(root, Path::new(path))
+    }
+}
+
 /// Writes one file, creating its folders, with the executable bit or symbolic link the snapshot
-/// recorded. An existing folder at the path is refused.
+/// recorded. An existing folder at the path is refused. `file` must come from `restore_target`.
 fn write_working_file(file: &Path, mode: &str, bytes: &[u8]) -> std::io::Result<()> {
     if let Some(parent) = file.parent() {
         fs::create_dir_all(parent)?;
@@ -372,6 +385,13 @@ fn write_working_file(file: &Path, mode: &str, bytes: &[u8]) -> std::io::Result<
     }
     if mode == "120000" {
         return write_symlink(file, bytes);
+    }
+    // Checked again here, so file contents are never written through a link that appeared since.
+    if fs::symlink_metadata(file).is_ok_and(|metadata| metadata.file_type().is_symlink()) {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::PermissionDenied,
+            format!("{} is a symbolic link, so NiceGit will not write through it.", file.display()),
+        ));
     }
     fs::write(file, bytes)?;
     set_executable(file, mode == "100755")

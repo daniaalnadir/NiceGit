@@ -1,0 +1,6 @@
+Trust this repository?	信任此仓库吗？
+This repository's own Git settings run programs. NiceGit runs Git in it automatically, so these programs would run as soon as it opens:	此仓库自身的 Git 设置会运行程序。NiceGit 会自动在其中运行 Git，因此这些程序会在打开时立即运行：
+Only trust it if you know where it came from.	仅当你清楚它的来源时才信任它。
+Trust and open	信任并打开
+Don't open	不打开
+Waiting for you to trust this repository	正在等待你确认是否信任此仓库

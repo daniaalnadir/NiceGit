@@ -3,25 +3,21 @@
 //! helpers in `ui_tests`.
 
 use egui::accesskit::Role;
-use egui::{Key, Modifiers, OutputCommand};
+use egui::{Key, Modifiers};
 use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
 
 use crate::app::NiceGitApp;
 use crate::ui_tests::*;
 
-/// The addresses the app asked to open, from the last frame.
-fn opened_urls(harness: &Harness<'static, NiceGitApp>) -> Vec<String> {
-    harness
-        .output()
-        .platform_output
-        .commands
-        .iter()
-        .filter_map(|command| match command {
-            OutputCommand::OpenUrl(open) => Some(open.url.clone()),
-            _ => None,
-        })
-        .collect()
+/// The addresses the app asked to open since they were last cleared. Links open through
+/// `changes::open_url`, which records them under test instead of starting a browser.
+fn opened_urls(_harness: &Harness<'static, NiceGitApp>) -> Vec<String> {
+    crate::ui::changes::OPENED_URLS.with(|opened| opened.borrow().clone())
+}
+
+fn clear_opened_urls() {
+    crate::ui::changes::OPENED_URLS.with(|opened| opened.borrow_mut().clear());
 }
 
 /// Scrolls the Settings window until the widget labelled `label` is in view, wherever its section
@@ -94,9 +90,11 @@ fn a_rule_added_in_settings_links_the_message_and_the_host_link_opens_its_issue(
     assert!(harness.query_by_label("JIRA-7").is_some(), "JIRA-7 is a link in the description");
 
     // A click on #42 asks for its issue on the remote's host; a click on JIRA-7 asks for its tracker page.
+    clear_opened_urls();
     harness.get_by_label("#42").click();
     harness.step();
     assert_eq!(opened_urls(&harness), vec!["https://github.com/acme/widgets/issues/42".to_string()]);
+    clear_opened_urls();
     harness.get_by_label("JIRA-7").click();
     harness.step();
     assert_eq!(opened_urls(&harness), vec!["https://example.atlassian.net/browse/JIRA-7".to_string()]);

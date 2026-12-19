@@ -6,7 +6,6 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::ops::Range;
 use std::path::Path;
-use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::client::GitClient;
 use crate::diff::{parse_diff, DiffLine, DiffLineKind};
@@ -603,8 +602,6 @@ fn build_patch(review: &FileReview, baseline: &str, target: &str) -> String {
     patch
 }
 
-static PATCH_COUNTER: AtomicU64 = AtomicU64::new(0);
-
 /// Writes the patch to a temporary file, applies it to the index (`cached`) or the working
 /// files, and removes the file.
 fn apply_patch(client: &GitClient, patch: &str, cached: bool, directory: &Path) -> Result<()> {
@@ -621,18 +618,19 @@ fn apply_patch_in(client: &GitClient, patch: &str, cached: bool, index: Option<&
 /// Applies a patch given as bytes with extra `git apply` flags, such as `--check` or `--cached`.
 /// Without `index`, the working files are changed.
 fn apply_patch_bytes(client: &GitClient, patch: &[u8], flags: &[&str], index: Option<&str>, directory: &Path) -> Result<()> {
-    let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|time| time.as_nanos()).unwrap_or(0);
-    let sequence = PATCH_COUNTER.fetch_add(1, Ordering::Relaxed);
-    let file = std::env::temp_dir().join(format!("nicegit-lines-{}-{nanos}-{sequence}.patch", std::process::id()));
-    std::fs::write(&file, patch).map_err(|error| GitError::failed("stage lines", error.to_string()))?;
-    let file_text = file.to_string_lossy().into_owned();
+    // A random name in the temporary folder, removed when `file` drops after Git has read it.
+    let mut file = tempfile::Builder::new()
+        .prefix("nicegit-lines-")
+        .suffix(".patch")
+        .tempfile()
+        .map_err(|error| GitError::failed("stage lines", error.to_string()))?;
+    std::io::Write::write_all(&mut file, patch).map_err(|error| GitError::failed("stage lines", error.to_string()))?;
+    let file_text = file.path().to_string_lossy().into_owned();
     let mut arguments = vec!["apply"];
     arguments.extend(flags);
     arguments.extend(["--whitespace=nowarn", "--", &file_text]);
     let environment: Vec<(&str, &str)> = index.map(|path| ("GIT_INDEX_FILE", path)).into_iter().collect();
-    let result = runner::run(&arguments, directory, &RunOptions { env: &environment, ..client.options() }).map(drop);
-    let _ = std::fs::remove_file(&file);
-    result
+    runner::run(&arguments, directory, &RunOptions { env: &environment, ..client.options() }).map(drop)
 }
 
 #[cfg(test)]
