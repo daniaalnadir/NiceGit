@@ -318,18 +318,18 @@ fn larger_text_and_reduce_motion_are_settings_that_apply_at_once() {
     let repo = repository();
     let mut harness = open(repo.path());
     loaded(&mut harness);
-    // The Accessibility section is at the foot of Settings, below the Snapshots section and the Gitea
-    // and Forgejo token rows, so the window is made tall enough to show it.
-    harness.set_size(egui::vec2(1440.0, 3600.0));
     harness.state_mut().show_settings = true;
     settle(&mut harness);
     let zoom = harness.ctx.zoom_factor();
-
+    harness.get_by_role_and_label(Role::Button, "Accessibility").click();
+    harness.run_steps(8);
     harness.get_by_role_and_label(Role::CheckBox, "Larger text").click();
     settle(&mut harness);
     assert!(harness.state().settings.larger_text, "the choice is saved");
     assert!((harness.ctx.zoom_factor() - zoom * 1.25).abs() < 0.001, "the interface is a quarter larger");
 
+    harness.get_by_role_and_label(Role::Button, "Accessibility").click();
+    harness.run_steps(8);
     harness.get_by_role_and_label(Role::CheckBox, "Reduce motion").click();
     settle(&mut harness);
     assert!(harness.state().settings.reduce_motion, "the choice is saved");

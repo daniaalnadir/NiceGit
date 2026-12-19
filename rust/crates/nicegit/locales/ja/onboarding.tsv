@@ -17,11 +17,9 @@ Each dot is a commit, newest at the top. The lines show where branches split off
 Branches and more	ブランチなど
 Your branches, remotes, tags and stashes are listed here. Double-click a branch to switch to it.	ブランチ、リモート、タグ、スタッシュはここに表示されます。ブランチをダブルクリックすると切り替えられます。
 Stage a change	変更をステージ
-I've changed hello.txt for you. Click it to see the change, then press Stage, or Stage all.	hello.txt を変更しておきました。クリックして変更を確認し、ステージ、またはすべてステージを押してください。
 Commit it	コミットする
 Write a short message saying what you changed, then press Commit.	変更内容を短いメッセージで書いて、コミットを押してください。
 Share your work	作業を共有する
-Pull brings in other people's commits, Push sends yours, and Branch starts a new line of work. Undo takes back most actions.	プルは他の人のコミットを取り込み、プッシュは自分のコミットを送り、ブランチは新しい作業の流れを始めます。取り消しでほとんどの操作を元に戻せます。
 Press Shift-Cmd-P to search every command.	Shift-Cmd-P を押すと、すべてのコマンドを検索できます。
 Press Shift-Ctrl-P to search every command.	Shift-Ctrl-P を押すと、すべてのコマンドを検索できます。
 Find anything	何でも探す

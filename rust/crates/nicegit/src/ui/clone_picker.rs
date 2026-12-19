@@ -10,7 +10,6 @@ use egui_phosphor::regular as icon;
 use nicegit_core::github::{Cancel, GhStatus, GitHubRepoListing, CANCELLED};
 use nicegit_core::{GitClient, GitError};
 
-use crate::theme;
 use crate::tools::{widgets, Task};
 
 /// Repositories requested from `gh`. The picker says so when the list reaches this many.
@@ -97,9 +96,9 @@ impl ClonePicker {
         let mut host = self.host.clone();
         let mut picked = None;
         let mut check_again = false;
-        let modal = egui::Modal::new(egui::Id::unique("clone-picker")).show(ctx, |ui| {
-            ui.set_width(440.0);
-            let c = theme::of(ui);
+        let modal = crate::ui::windows::modal(ctx, egui::Id::unique("clone-picker"), |ui| {
+            ui.set_width(512.0_f32.min(ui.ctx().content_rect().width() - 64.));
+            let c = crate::ui::reading_colors(ui);
             ui.heading(tr("Choose a GitHub repository"));
             ui.add_space(8.0);
             if hosts.len() > 1 {
@@ -139,7 +138,15 @@ impl ClonePicker {
                 }
                 Listing::Ready(Ok(Loaded::SignedOut(explanation))) => {
                     let command = sign_in_command(&self.host);
-                    widgets::callout(ui, &tr_fmt!("GitHub CLI is not signed in to {host}. Run {command} in a terminal, then check again.", host = self.host, command = command), true);
+                    widgets::callout(
+                        ui,
+                        &tr_fmt!(
+                            "GitHub CLI is not signed in to {host}. Run {command} in a terminal, then check again.",
+                            host = self.host,
+                            command = command
+                        ),
+                        true,
+                    );
                     if !explanation.is_empty() {
                         ui.add_space(4.0);
                         ui.label(RichText::new(explanation.as_str()).small().color(c.muted));
@@ -175,7 +182,7 @@ impl ClonePicker {
 /// The rows of the loaded list, filtered by the person's text. Returns the chosen address when a
 /// row is clicked.
 fn repository_list(ui: &mut egui::Ui, repositories: &[GitHubRepoListing], filter: &str, use_ssh: bool) -> Option<String> {
-    let c = theme::of(ui);
+    let c = crate::ui::reading_colors(ui);
     if repositories.is_empty() {
         widgets::empty_state(ui, icon::CHECK_CIRCLE, tr("No repositories on this host"));
         return None;

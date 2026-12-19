@@ -187,7 +187,7 @@ impl ToolWindow for PullRequestDetailWindow {
     }
 
     fn default_size(&self) -> egui::Vec2 {
-        egui::vec2(680.0, 600.0)
+        egui::vec2(952.0, 600.0)
     }
 
     fn ui(&mut self, ui: &mut Ui, cx: &mut Ctx) {
@@ -286,12 +286,20 @@ impl ToolWindow for PullRequestDetailWindow {
                 refresh |= ui.button(format!("{}  {}", icon::ARROW_CLOCKWISE, tr("Check again"))).clicked();
             }
             Some(Ok(Loaded::Read { detail, .. })) => {
-                tabs(ui, &mut tab, detail);
+                let checks = tr_fmt!("Checks ({count})", count = detail.check_rows.len());
+                let conversation = tr_fmt!("Conversation ({count})", count = detail.reviews.len() + detail.comments.len());
+                let files = tr_fmt!("Files ({count})", count = detail.changed_files);
+                let pages = [
+                    (Tab::Description, icon::NOTE_PENCIL, tr("Description")),
+                    (Tab::Checks, icon::CHECK_CIRCLE, checks.as_str()),
+                    (Tab::Conversation, icon::CHATS, conversation.as_str()),
+                    (Tab::Files, icon::FILES, files.as_str()),
+                ];
                 ui.add_space(4.0);
                 let refusal = thread_refusal(detail.state, idle);
                 let pull = pull_of(detail, &self.repository);
                 let mut switch: Option<Tab> = None;
-                egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+                tab = crate::ui::windows::pages(ui, tab, &pages, |ui, tab| {
                     if tab == Tab::Files {
                         files_summary(ui, detail);
                         let view = FilesView { pull: &pull, files: &detail.files, diff, threads, refusal, now };
@@ -422,8 +430,9 @@ impl PullRequestDetailWindow {
         let Some(confirm) = self.confirm.as_mut() else { return };
         let busy = self.write.is_some();
         let error = self.write_error.clone();
-        let response = egui::Modal::new(egui::Id::unique(("pull request confirmation", self.number)))
-            .show(ctx, |ui| confirm_body(ui, confirm, busy, error.as_deref()));
+        let response = crate::ui::windows::modal(ctx, egui::Id::unique(("pull request confirmation", self.number)), |ui| {
+            confirm_body(ui, confirm, busy, error.as_deref())
+        });
         let closing = response.should_close();
         let (submit, cancel) = response.inner;
         if (cancel || closing) && !busy {
@@ -530,25 +539,7 @@ fn badges(ui: &mut Ui, detail: &PullRequestDetail, now: i64) {
     });
 }
 
-/// The section buttons, each with its count.
-fn tabs(ui: &mut Ui, tab: &mut Tab, detail: &PullRequestDetail) {
-    let conversation = detail.reviews.len() + detail.comments.len();
-    let sections = [
-        (Tab::Description, tr("Description").to_string()),
-        (Tab::Checks, tr_fmt!("Checks ({count})", count = detail.check_rows.len())),
-        (Tab::Conversation, tr_fmt!("Conversation ({count})", count = conversation)),
-        (Tab::Files, tr_fmt!("Files ({count})", count = detail.changed_files)),
-    ];
-    ui.horizontal(|ui| {
-        for (section, text) in sections {
-            if ui.selectable_label(*tab == section, text).clicked() {
-                *tab = section;
-            }
-        }
-    });
-}
-
-/// The Files tab's summary of the changed files, and a note when GitHub listed fewer than all of them.
+/// The changed file and line counts above the patch.
 fn files_summary(ui: &mut Ui, detail: &PullRequestDetail) {
     let c = theme::of(ui);
     ui.label(
@@ -831,7 +822,7 @@ fn review_form(ui: &mut Ui, shown: &Shown, choice: &mut ReviewChoice, body: &mut
     if review_refusal(shown, *choice).is_some() {
         *choice = ReviewChoice::Comment;
     }
-    widgets::section(ui, tr("Review"));
+    crate::ui::section_heading(ui, tr("Review"));
     ui.add_space(2.0);
     for (option, text) in [
         (ReviewChoice::Approve, tr("Approve")),
@@ -872,7 +863,7 @@ fn review_form(ui: &mut Ui, shown: &Shown, choice: &mut ReviewChoice, body: &mut
 /// The merge methods and the footer. The merge goes ahead only if the head commit is still the one shown.
 fn merge_form(ui: &mut Ui, shown: &Shown, method: &mut MergeMethod, busy: bool) -> (Option<Submit>, bool) {
     let c = theme::of(ui);
-    widgets::section(ui, tr("Method"));
+    crate::ui::section_heading(ui, tr("Method"));
     ui.add_space(2.0);
     for (option, text) in [
         (MergeMethod::Merge, tr("Create a merge commit")),

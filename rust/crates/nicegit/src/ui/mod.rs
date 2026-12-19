@@ -6,6 +6,7 @@ pub mod branch_checks;
 pub mod changes;
 pub mod clone_picker;
 pub mod commit_tree;
+pub mod desk;
 pub mod dialogs;
 pub mod find_repositories;
 pub mod forge_settings;
@@ -30,6 +31,7 @@ pub mod tips;
 pub mod toolbar;
 pub mod trust;
 pub mod updates;
+pub(crate) mod windows;
 pub mod workspaces;
 pub mod worktree_status;
 
@@ -57,6 +59,9 @@ const CHECKOUT_RESERVE: f32 = 180.0;
 
 impl NiceGitApp {
     pub fn shortcuts(&mut self, ctx: &egui::Context) {
+        if self.repo().is_some_and(|repo| repo.desk.assistant) && ctx.egui_wants_keyboard_input() {
+            return;
+        }
         let command = |key| KeyboardShortcut::new(Modifiers::COMMAND, key);
         let command_shift = |key| KeyboardShortcut::new(Modifiers::COMMAND | Modifiers::SHIFT, key);
         let command_alt = |key| KeyboardShortcut::new(Modifiers::COMMAND | Modifiers::ALT, key);
@@ -301,47 +306,56 @@ impl NiceGitApp {
         if self.snapshot().is_some() {
             self.tour_targets.toolbar = Some(toolbar.response.rect);
         }
-        if self.settings.show_repositories {
+        if self.snapshot().is_some() {
+            self.desk_bar(ui);
+            self.assistant_window(ui.ctx());
+        }
+        let (repositories, branches, changes) = self.desk_panels(width);
+        if repositories {
             let shown = egui::Panel::left("repositories")
                 .resizable(true)
-                .default_size(220.0_f32.min(width * 0.16))
+                .default_size(202.0_f32.min(width * 0.16))
                 .size_range(150.0..=320.0_f32.min(width * 0.22).max(150.0))
                 .frame(panel)
                 .show(ui, |ui| self.repositories_column(ui));
             edges.push(("repositories", PanelEdge::Right(shown.response.rect)));
         }
         if self.snapshot().is_some() {
-            let shown = egui::Panel::left("sidebar")
-                .resizable(true)
-                .default_size(260.0_f32.min(width * 0.2))
-                .size_range(180.0..=440.0_f32.min(width * 0.3).max(180.0))
-                .frame(panel)
-                .show_separator_line(false)
-                .show(ui, |ui| self.sidebar(ui));
-            self.tour_targets.sidebar = Some(shown.response.rect);
-            edges.push(("sidebar", PanelEdge::Right(shown.response.rect)));
-            let shown = egui::Panel::right("changes")
-                .resizable(true)
-                .default_size(400.0_f32.min(width * 0.28))
-                .size_range(260.0..=640.0_f32.min(width * 0.4).max(260.0))
-                // The Changes panel floats as a card beside the history's, on the window's chrome.
-                .frame(panel.inner_margin(egui::Margin { left: 0, right: gap, top: gap, bottom: gap }))
-                .show_separator_line(false)
-                .show(ui, |ui| {
-                    theme::card(ui).show(ui, |ui| {
-                        ui.set_min_size(ui.available_size());
-                        if matches!(
-                            self.repo().map(|r| &r.selection),
-                            Some(Selection::Commit { .. } | Selection::CommitFile { .. } | Selection::Stash { .. })
-                        ) {
-                            self.inspector(ui);
-                        } else {
-                            self.changes_panel(ui);
-                        }
+            if branches {
+                let shown = egui::Panel::left("sidebar")
+                    .resizable(true)
+                    .default_size(232.0_f32.min(width * 0.2))
+                    .size_range(180.0..=440.0_f32.min(width * 0.3).max(180.0))
+                    .frame(panel)
+                    .show_separator_line(false)
+                    .show(ui, |ui| self.sidebar(ui));
+                self.tour_targets.sidebar = Some(shown.response.rect);
+                edges.push(("sidebar", PanelEdge::Right(shown.response.rect)));
+            }
+            if changes {
+                let shown = egui::Panel::right("changes")
+                    .resizable(true)
+                    .default_size(400.0_f32.min(width * 0.32).max(310.0))
+                    .size_range(300.0..=640.0_f32.min(width * 0.4).max(310.0))
+                    // The Changes panel floats as a card beside the history's, on the window's chrome.
+                    .frame(panel.inner_margin(egui::Margin { left: 0, right: gap, top: gap, bottom: gap }))
+                    .show_separator_line(false)
+                    .show(ui, |ui| {
+                        theme::card(ui).show(ui, |ui| {
+                            ui.set_min_size(ui.available_size());
+                            if matches!(
+                                self.repo().map(|r| &r.selection),
+                                Some(Selection::Commit { .. } | Selection::CommitFile { .. } | Selection::Stash { .. })
+                            ) {
+                                self.inspector(ui);
+                            } else {
+                                self.changes_panel(ui);
+                            }
+                        });
                     });
-                });
-            self.tour_targets.changes = Some(shown.response.rect);
-            edges.push(("changes", PanelEdge::Left(shown.response.rect)));
+                self.tour_targets.changes.get_or_insert(shown.response.rect);
+                edges.push(("changes", PanelEdge::Left(shown.response.rect)));
+            }
         }
         let central = if self.snapshot().is_some() {
             egui::Frame::new().inner_margin(egui::Margin::same(gap))
@@ -1451,4 +1465,36 @@ pub fn copyable_label(ui: &mut egui::Ui, text: RichText, full: &str) -> egui::Re
     let response = ui.add(egui::Label::new(text).wrap().selectable(true));
     copy_menu(&response, full);
     response
+}
+
+pub(crate) fn reading_colors(ui: &egui::Ui) -> theme::Colors {
+    let mut colors = theme::of(ui);
+    colors.muted = colors.muted.lerp_to_gamma(ui.visuals().text_color(), 0.25);
+    colors
+}
+
+pub(crate) fn reading_style(ui: &mut egui::Ui) {
+    use egui::TextStyle::*;
+    for (style, size) in [(Body, 15.), (Small, 13.5), (Button, 14.), (Monospace, 14.), (Heading, 19.)] {
+        if let Some(font) = ui.style_mut().text_styles.get_mut(&style) {
+            font.size = size;
+        }
+    }
+    let spacing = ui.spacing_mut();
+    spacing.item_spacing.y = 7.;
+    spacing.interact_size.y = 29.;
+    spacing.button_padding = egui::vec2(10., 5.);
+}
+
+pub(crate) fn section_button(ui: &mut egui::Ui, glyph: &str, page: &str, selected: bool, width: f32) -> egui::Response {
+    let text = RichText::new(format!("{glyph}   {page}")).size(14.5);
+    let response = ui.add(egui::Button::selectable(selected, text).min_size(egui::vec2(width, 34.)).right_text(""));
+    widgets::name_icon(&response, page);
+    response
+}
+
+pub(crate) fn section_heading(ui: &mut egui::Ui, label: &str) {
+    ui.add_space(3.);
+    ui.label(RichText::new(label).font(theme::strong(18.)));
+    ui.add_space(3.);
 }

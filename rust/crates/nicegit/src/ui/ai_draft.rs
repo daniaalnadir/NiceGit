@@ -181,7 +181,7 @@ impl NiceGitApp {
     /// The Claude section of Settings: the switch, the model, and the saved key.
     pub fn claude_section(&mut self, ui: &mut egui::Ui) {
         let c = theme::of(ui);
-        widgets::section(ui, "Claude");
+        super::section_heading(ui, "Claude");
         widgets::checkbox(ui, true, &mut self.settings.draft_with_claude, tr("Draft commit messages with Claude"));
         ui.label(
             RichText::new(

@@ -197,16 +197,6 @@ impl RepositorySettingsWindow {
         let shown = middle_truncated(ui, &full, ui.available_width());
         ui.add(egui::Label::new(RichText::new(shown).monospace().small().color(c.muted)).truncate()).on_hover_text(full);
         ui.add_space(4.0);
-        ui.horizontal(|ui| {
-            let tabs = [
-                (Section::Identity, icon::USER_CIRCLE, tr("Identity")),
-                (Section::Profiles, icon::IDENTIFICATION_CARD, tr("Profiles")),
-                (Section::Remotes, icon::CLOUD, tr("Remotes")),
-            ];
-            for (section, glyph, text) in tabs {
-                ui.selectable_value(&mut self.section, section, format!("{glyph}  {text}"));
-            }
-        });
         ui.separator();
     }
 
@@ -214,7 +204,7 @@ impl RepositorySettingsWindow {
         let idle = cx.idle;
         let loading = self.identity_task.is_some();
         let editable = idle && !loading;
-        widgets::section(ui, tr("Commit identity"));
+        crate::ui::section_heading(ui, tr("Commit identity"));
         ui.label(
             RichText::new(tr("Commits made in this repository use this name and email. Other repositories keep their own."))
                 .color(theme::of(ui).muted),
@@ -259,7 +249,7 @@ impl RepositorySettingsWindow {
     fn profiles_section(&mut self, ui: &mut Ui, cx: &mut Ctx) {
         let idle = cx.idle;
         let c = theme::of(ui);
-        widgets::section(ui, tr("Saved profiles"));
+        crate::ui::section_heading(ui, tr("Saved profiles"));
         ui.label(
             RichText::new(tr("A profile stores a name, email, and optional signing key. Applying one sets this repository's identity. A profile with a key also turns on commit signing."))
                 .color(c.muted),
@@ -362,7 +352,7 @@ impl RepositorySettingsWindow {
     fn remotes_section(&mut self, ui: &mut Ui, cx: &mut Ctx) {
         let snapshot: &Snapshot = cx.snapshot;
         let idle = cx.idle;
-        widgets::section(ui, tr("Remotes"));
+        crate::ui::section_heading(ui, tr("Remotes"));
         if snapshot.remotes.is_empty() {
             widgets::empty_state(ui, icon::CLOUD, tr("No remotes yet. Add one below."));
         }
@@ -376,7 +366,7 @@ impl RepositorySettingsWindow {
         }
 
         ui.add_space(10.0);
-        widgets::section(ui, tr("Add a remote"));
+        crate::ui::section_heading(ui, tr("Add a remote"));
         egui::Grid::new("add_remote_form").num_columns(2).spacing([16.0, 10.0]).show(ui, |ui| {
             ui.label(tr("Name"));
             ui.add_enabled(idle, egui::TextEdit::singleline(&mut self.new_remote_name).hint_text("origin").desired_width(320.0))
@@ -617,7 +607,7 @@ impl ToolWindow for RepositorySettingsWindow {
     }
 
     fn default_size(&self) -> egui::Vec2 {
-        egui::vec2(640.0, 580.0)
+        egui::vec2(952.0, 580.0)
     }
 
     fn ui(&mut self, ui: &mut Ui, cx: &mut Ctx) {
@@ -631,14 +621,20 @@ impl ToolWindow for RepositorySettingsWindow {
             widgets::loading(ui, tr("An action is running. Controls return when it finishes."));
             ui.add_space(4.0);
         }
-        egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            match self.section {
+        self.section = crate::ui::windows::pages(
+            ui,
+            self.section,
+            &[
+                (Section::Identity, icon::USER_CIRCLE, tr("Identity")),
+                (Section::Profiles, icon::IDENTIFICATION_CARD, tr("Profiles")),
+                (Section::Remotes, icon::CLOUD, tr("Remotes")),
+            ],
+            |ui, page| match page {
                 Section::Identity => self.identity_section(ui, cx),
                 Section::Profiles => self.profiles_section(ui, cx),
                 Section::Remotes => self.remotes_section(ui, cx),
-            }
-        });
+            },
+        );
     }
 
     fn repository_changed(&mut self, snapshot: &Snapshot) {

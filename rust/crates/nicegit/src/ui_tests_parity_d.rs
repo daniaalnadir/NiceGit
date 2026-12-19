@@ -207,8 +207,8 @@ fn rename_a_remote_and_change_its_fetch_address_in_settings() {
     loaded(&mut harness);
 
     repository_menu(&mut harness, &folder_name(path), "Repository settings");
-    wait(&mut harness, "the settings window", |h| shows(h, "  Remotes"));
-    harness.get_by_label_contains("  Remotes").click();
+    wait(&mut harness, "the settings window", |h| h.query_by_role_and_label(Role::Button, "Remotes").is_some());
+    harness.get_by_role_and_label(Role::Button, "Remotes").click();
     wait(&mut harness, "the origin card", |h| h.query_by_label(&format!("{}  Edit", icon::PENCIL_SIMPLE)).is_some());
     settle(&mut harness);
     harness.get_by_label(&format!("{}  Edit", icon::PENCIL_SIMPLE)).click();
@@ -243,8 +243,8 @@ fn set_and_clear_a_remote_push_url_in_settings() {
     loaded(&mut harness);
 
     repository_menu(&mut harness, &folder_name(path), "Repository settings");
-    wait(&mut harness, "the settings window", |h| shows(h, "  Remotes"));
-    harness.get_by_label_contains("  Remotes").click();
+    wait(&mut harness, "the settings window", |h| h.query_by_role_and_label(Role::Button, "Remotes").is_some());
+    harness.get_by_role_and_label(Role::Button, "Remotes").click();
     wait(&mut harness, "the origin card", |h| h.query_by_label(&format!("{}  Edit", icon::PENCIL_SIMPLE)).is_some());
     settle(&mut harness);
     harness.get_by_label(&format!("{}  Edit", icon::PENCIL_SIMPLE)).click();

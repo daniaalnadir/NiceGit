@@ -407,6 +407,10 @@ pub struct Settings {
     pub external_editor: String,
     pub file_view: FileView,
     pub show_repositories: bool,
+    pub hide_guidance: bool,
+    pub pin_repositories: bool,
+    pub handovers: BTreeMap<String, crate::ui::desk::Handover>,
+    pub assistant_model: String,
     /// Whether the toolbar's Fetch and Pull button fetches or pulls.
     pub sync_action: SyncAction,
     /// How Pull brings the upstream's commits in: fast-forward only, merge, or rebase.
@@ -599,6 +603,10 @@ impl Default for Settings {
             external_editor: String::new(),
             file_view: FileView::Path,
             show_repositories: true,
+            hide_guidance: false,
+            pin_repositories: false,
+            handovers: BTreeMap::new(),
+            assistant_model: String::new(),
             sync_action: SyncAction::Fetch,
             pull_setting: PullSetting::FollowGit,
             history_columns: Default::default(),

@@ -129,3 +129,21 @@ fn tool_windows_opened_from_a_file_or_commit_have_full_width_title_bars() {
     harness.run_steps(8);
     assert_full_title_bars(&harness, "Workspaces", expected);
 }
+
+#[test]
+fn shortcut_navigation_brings_the_last_group_into_a_short_window() {
+    use egui::accesskit::Role;
+    let repo = repository();
+    let mut h = open(repo.path());
+    loaded(&mut h);
+    h.set_size(egui::vec2(900., 640.));
+    h.state_mut().show_shortcuts = true;
+    h.run_steps(8);
+    h.get_by_role_and_label(Role::Button, "Committing").click();
+    h.run_steps(10);
+    let last = h.get_by_label("Save in the built-in editor").rect();
+    assert!(h.ctx.content_rect().contains_rect(last), "{last:?}");
+    h.get_by_role_and_label(Role::Button, "Anywhere").click();
+    h.run_steps(10);
+    assert!(h.ctx.content_rect().contains_rect(h.get_by_label("F8").rect()));
+}

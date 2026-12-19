@@ -212,9 +212,10 @@ impl NiceGitApp {
             ui.horizontal(|ui| {
                 // With the repositories column hidden, its toggle sits here, top left, where the column's
                 // own Hide button was, so open tabs and recent repositories are one click away.
-                if !self.settings.show_repositories {
+                if !self.desk_panels(ui.ctx().content_rect().width()).0 {
                     if widgets::framed_icon_button(ui, icon::SIDEBAR_SIMPLE, tr("Show repositories"), true).clicked() {
                         self.settings.show_repositories = true;
+                        self.settings.pin_repositories = true;
                         self.settings.forget_missing_recent();
                     }
                 } else {
@@ -976,6 +977,10 @@ impl NiceGitApp {
     }
 
     pub fn branch_menu(&mut self, ui: &mut Ui, branch: &Branch, snapshot: &Snapshot, can_switch: bool) {
+        if ui.button(tr("Ask AI")).clicked() {
+            self.ask_about(format!("{} {}", branch.full_ref(), branch.tip));
+            ui.close();
+        }
         let idle = self.idle();
         // Why an item is greyed out: a running action, then an unfinished merge or similar, then
         // the item's own reason.

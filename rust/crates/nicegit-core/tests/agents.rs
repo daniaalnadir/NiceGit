@@ -198,3 +198,17 @@ fn agent_progress_counts_commits_files_and_lines_from_the_merge_base() {
     assert_eq!(moved.insertions, 3);
     assert_eq!(moved.deletions, 1);
 }
+
+#[test]
+fn handover_and_release_context_stop_at_the_requested_commit() {
+    let (repo, base) = repo_with_commit();
+    let path = repo.path();
+    git(path, &["tag", "v1.0"]);
+    let next = commit_in(path, "b.txt", b"two\n", "Second change");
+    commit_in(path, "c.txt", b"three\n", "Later work");
+    for start in ["", &base] {
+        let text = client().review_context(&next, Some(start), path).unwrap();
+        assert!(text.contains("Second change") && text.contains("b.txt"));
+        assert!(!text.contains("Later work") && !text.contains("First"));
+    }
+}

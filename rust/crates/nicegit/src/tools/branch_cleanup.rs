@@ -253,7 +253,7 @@ impl ToolWindow for BranchCleanupWindow {
                     .map(|candidate| candidate.name.clone())
                     .collect();
                 ui.horizontal(|ui| {
-                    widgets::section(ui, &tr_fmt!("{count} to review", count = candidates.len()));
+                    crate::ui::section_heading(ui, &tr_fmt!("{count} to review", count = candidates.len()));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ui.add_enabled(!merged.is_empty(), egui::Button::new(tr("Select merged"))).clicked() {
                             self.selected = merged.iter().cloned().collect();

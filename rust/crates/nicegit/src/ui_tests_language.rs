@@ -15,13 +15,13 @@ fn settings_shows_the_text_of_the_chosen_language() {
     loaded(&mut harness);
     harness.state_mut().show_settings = true;
     settle(&mut harness);
-    assert!(has_label(&harness, "GENERAL"), "English is the default in tests");
+    assert!(has_label(&harness, "General"), "English is the default in tests");
 
     let ctx = harness.ctx.clone();
     harness.state_mut().set_language(&ctx, Language::German);
     settle(&mut harness);
-    assert!(has_label(&harness, "ALLGEMEIN"), "the German heading for General is shown");
-    assert!(!has_label(&harness, "GENERAL"), "no English heading remains in German");
+    assert!(has_label(&harness, "Allgemein"), "the German heading for General is shown");
+    assert!(!has_label(&harness, "General"), "no English heading remains in German");
     assert!(has_label(&harness, "Sprache"), "the Language row is labelled in German");
 
     harness.state_mut().set_language(&ctx, Language::Japanese);
@@ -31,5 +31,5 @@ fn settings_shows_the_text_of_the_chosen_language() {
 
     harness.state_mut().set_language(&ctx, Language::English);
     settle(&mut harness);
-    assert!(has_label(&harness, "GENERAL"), "English returns after switching back");
+    assert!(has_label(&harness, "General"), "English returns after switching back");
 }

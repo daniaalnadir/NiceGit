@@ -13,7 +13,6 @@ use nicegit_core::runner::{replace_profile_identities, ProfileIdentity};
 use crate::app::NiceGitApp;
 use crate::i18n::{tr, tr_count, tr_fmt};
 use crate::settings::Profile;
-use crate::theme;
 use crate::tools::widgets;
 
 /// The Profiles window's form, for a new profile or for changing one.
@@ -325,13 +324,16 @@ impl NiceGitApp {
         let mut delete: Option<String> = None;
         let mut save = false;
         let mut new = false;
-        egui::Window::new(tr("Profiles")).open(&mut open).collapsible(false)
+        egui::Window::new(tr("Profiles")).frame(super::windows::frame(ctx)).open(&mut open).collapsible(false)
             .resizable(false)
-            .default_width(420.0)
+            .default_width(616.0)
+            .max_height((ctx.content_rect().height() - 100.0).max(240.0))
+            .vscroll(!self.settings.profiles.is_empty() || self.profile_form.open)
             .pivot(egui::Align2::CENTER_CENTER)
             .default_pos(ctx.content_rect().center())
             .show(ctx, |ui| {
-            let c = theme::of(ui);
+            super::reading_style(ui);
+            let c = super::reading_colors(ui);
             ui.label(
                 RichText::new(tr(
                     "Each profile has its own open tabs and the name and email its commits are made with. Your repositories' own settings don't change.",

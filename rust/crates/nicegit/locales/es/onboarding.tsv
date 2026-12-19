@@ -17,11 +17,9 @@ Each dot is a commit, newest at the top. The lines show where branches split off
 Branches and more	Ramas y más
 Your branches, remotes, tags and stashes are listed here. Double-click a branch to switch to it.	Aquí aparecen tus ramas, remotos, etiquetas y stashes. Haz doble clic en una rama para cambiar a ella.
 Stage a change	Preparar un cambio
-I've changed hello.txt for you. Click it to see the change, then press Stage, or Stage all.	He cambiado hello.txt por ti. Haz clic para ver el cambio y luego pulsa Preparar, o Preparar todo.
 Commit it	Confírmalo
 Write a short message saying what you changed, then press Commit.	Escribe un mensaje breve que describa tu cambio y luego pulsa Confirmar.
 Share your work	Comparte tu trabajo
-Pull brings in other people's commits, Push sends yours, and Branch starts a new line of work. Undo takes back most actions.	Traer trae las confirmaciones de otras personas, Enviar envía las tuyas, y Rama empieza una nueva línea de trabajo. Deshacer revierte la mayoría de las acciones.
 Press Shift-Cmd-P to search every command.	Pulsa Mayús-Cmd-P para buscar entre todos los comandos.
 Press Shift-Ctrl-P to search every command.	Pulsa Mayús-Ctrl-P para buscar entre todos los comandos.
 Find anything	Encuentra cualquier cosa

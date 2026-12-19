@@ -155,7 +155,7 @@ impl ToolWindow for InsightsWindow {
     }
 
     fn default_size(&self) -> egui::Vec2 {
-        egui::vec2(780.0, 640.0)
+        egui::vec2(952.0, 640.0)
     }
 
     fn repository_changed(&mut self, _snapshot: &Snapshot) {
@@ -182,7 +182,7 @@ impl ToolWindow for InsightsWindow {
         // Before the first read ends, the window shows its layout with placeholders, so the
         // figures arriving fill it in rather than making it jump.
         if self.result.is_none() && !self.cancelled {
-            egui::ScrollArea::vertical().id_salt("insights").auto_shrink([false, false]).show(ui, placeholder);
+            crate::ui::windows::sections(ui, sections(), placeholder);
             return;
         }
         if self.cancelled && self.result.is_none() {
@@ -218,9 +218,9 @@ impl ToolWindow for InsightsWindow {
                     widgets::empty_state(ui, icon::CHART_BAR, tr("No commits in this period."));
                     return;
                 }
-                egui::ScrollArea::vertical().id_salt("insights").auto_shrink([false, false]).show(ui, |ui| {
+                crate::ui::windows::sections(ui, sections(), |ui, anchors| {
                     ui.multiply_opacity(opacity);
-                    show(ui, cx, insights, grow);
+                    show(ui, cx, insights, grow, anchors);
                 });
             }
         }
@@ -230,25 +230,31 @@ impl ToolWindow for InsightsWindow {
 /// How long a new result takes to fade in, in seconds.
 const REVEAL_SECONDS: f32 = 0.35;
 
+fn sections() -> [(&'static str, &'static str); 4] {
+    [
+        (icon::CHART_BAR, tr("Overview")),
+        (icon::USERS, tr("Authors")),
+        (icon::GIT_DIFF, tr("Most changed files")),
+        (icon::FOLDER, tr("Folders")),
+    ]
+}
+
 /// The window's layout before the first read ends: the summary cards, the chart's frame and the
 /// tables' headings, with muted placeholders where the figures will go.
-fn placeholder(ui: &mut Ui) {
+fn placeholder(ui: &mut Ui, anchors: &mut crate::ui::windows::Anchors<4>) {
+    anchors.mark(ui, 0);
     let c = theme::of(ui);
-    ui.horizontal_wrapped(|ui| {
-        for caption in [tr("Commits"), tr("Authors"), tr("Active days"), tr("First to last commit")] {
-            stat(ui, caption, "–".into());
-        }
-    });
+    summary_row(ui, std::array::from_fn(|_| "–".to_owned()));
     ui.add_space(14.0);
-    widgets::section(ui, tr("Commits over time"));
+    crate::ui::section_heading(ui, tr("Commits over time"));
     ui.add_space(4.0);
     let width = ui.available_width().max(120.0);
     let (rect, _) = ui.allocate_exact_size(Vec2::new(width, CHART_HEIGHT + 22.0), Sense::hover());
     let plot = Rect::from_min_size(rect.min, Vec2::new(width, CHART_HEIGHT));
     ui.painter().line_segment([plot.left_bottom(), plot.right_bottom()], Stroke::new(1.0, c.border));
-    for section in [tr("Authors"), tr("Most changed files"), tr("Folders")] {
-        ui.add_space(14.0);
-        widgets::section(ui, section);
+    for (index, section) in [tr("Authors"), tr("Most changed files"), tr("Folders")].into_iter().enumerate() {
+        anchors.mark(ui, index + 1);
+        crate::ui::section_heading(ui, section);
         ui.add_space(4.0);
         for row in 0..3 {
             let (line, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 20.0), Sense::hover());
@@ -261,7 +267,8 @@ fn placeholder(ui: &mut Ui) {
 
 /// Everything the window shows for a finished read. `grow`, from 0 to 1, is how far the chart's
 /// bars have grown in.
-fn show(ui: &mut Ui, cx: &mut Ctx, insights: &Insights, grow: f32) {
+fn show(ui: &mut Ui, cx: &mut Ctx, insights: &Insights, grow: f32, anchors: &mut crate::ui::windows::Anchors<4>) {
+    anchors.mark(ui, 0);
     if insights.truncated {
         widgets::callout(ui, tr("Showing the newest 20,000 commits."), false);
         ui.add_space(6.0);
@@ -269,11 +276,11 @@ fn show(ui: &mut Ui, cx: &mut Ctx, insights: &Insights, grow: f32) {
     summary(ui, insights);
     ui.add_space(14.0);
     chart(ui, insights, grow);
-    ui.add_space(14.0);
+    anchors.mark(ui, 1);
     authors(ui, &insights.authors);
-    ui.add_space(14.0);
+    anchors.mark(ui, 2);
     files(ui, cx, &insights.files);
-    ui.add_space(14.0);
+    anchors.mark(ui, 3);
     folders(ui, &insights.folders);
 }
 
@@ -282,32 +289,52 @@ fn summary(ui: &mut Ui, insights: &Insights) {
         (Some(first), Some(last)) => tr_fmt!("{first} – {last}", first = date_text(first), last = date_text(last)),
         _ => tr("None").to_string(),
     };
-    ui.horizontal_wrapped(|ui| {
-        stat(ui, tr("Commits"), insights.commits.to_string());
-        stat(ui, tr("Authors"), insights.authors.len().to_string());
-        stat(ui, tr("Active days"), insights.active_days.to_string());
-        stat(ui, tr("First to last commit"), span);
-    });
+    summary_row(ui, [insights.commits.to_string(), insights.authors.len().to_string(), insights.active_days.to_string(), span]);
 }
 
-/// A small card with a caption above its value.
-fn stat(ui: &mut Ui, caption: &str, value: String) {
-    let c = theme::of(ui);
-    egui::Frame::new().fill(c.card_bg).stroke(Stroke::new(1.0, c.border)).corner_radius(6.0).inner_margin(Margin::symmetric(10, 6)).show(
-        ui,
-        |ui| {
-            ui.set_min_width(110.0);
-            ui.label(RichText::new(caption).small().color(c.muted));
-            ui.label(RichText::new(value).font(theme::strong(15.0)));
-        },
-    );
+/// Keep the reading and loaded states aligned. Give dates the widest column.
+fn summary_row(ui: &mut Ui, values: [String; 4]) {
+    let c = crate::ui::reading_colors(ui);
+    let labels = [tr("Commits"), tr("Authors"), tr("Active days"), tr("First to last commit")];
+    let gap = ui.spacing().item_spacing.x;
+    let wide = ui.available_width() >= 540.;
+    let usable = ui.available_width() - gap * if wide { 3. } else { 1. };
+    for row in 0..if wide { 1 } else { 2 } {
+        ui.horizontal_top(|ui| {
+            let per_row = if wide { 4 } else { 2 };
+            for col in 0..per_row {
+                let i = row * per_row + col;
+                let width = if !wide {
+                    usable * 0.5
+                } else if i == 3 {
+                    usable * 0.40
+                } else {
+                    usable * 0.20
+                };
+                egui::Frame::new()
+                    .fill(c.card_bg)
+                    .stroke(Stroke::new(1., c.border))
+                    .corner_radius(6.)
+                    .inner_margin(Margin::symmetric(9, 6))
+                    .show(ui, |ui| {
+                        ui.vertical(|ui| {
+                            ui.set_width((width - 20.).max(70.));
+                            ui.spacing_mut().item_spacing.y = 2.;
+                            ui.add(egui::Label::new(RichText::new(labels[i]).small().color(c.muted)).truncate()).on_hover_text(labels[i]);
+                            ui.add(egui::Label::new(RichText::new(&values[i]).font(theme::strong(15.))).truncate())
+                                .on_hover_text(&values[i]);
+                        });
+                    });
+            }
+        });
+    }
 }
 
 /// Commits over time as bars, one per bucket, which shrink to fit the width. `grow` scales the
 /// bars' heights while they grow in.
 fn chart(ui: &mut Ui, insights: &Insights, grow: f32) {
     let c = theme::of(ui);
-    widgets::section(ui, tr("Commits over time"));
+    crate::ui::section_heading(ui, tr("Commits over time"));
     ui.add_space(4.0);
     let width = ui.available_width().max(120.0);
     let (rect, response) = ui.allocate_exact_size(Vec2::new(width, CHART_HEIGHT + 22.0), Sense::hover());
@@ -362,7 +389,7 @@ fn bucket_text(bucket: &Bucket, granularity: Granularity) -> String {
 
 fn authors(ui: &mut Ui, authors: &[AuthorStat]) {
     let c = theme::of(ui);
-    widgets::section(ui, tr("Authors"));
+    crate::ui::section_heading(ui, tr("Authors"));
     ui.add_space(4.0);
     let max = authors.iter().map(|author| author.commits).max().unwrap_or(0).max(1);
     let available = ui.available_width();
@@ -408,7 +435,7 @@ fn authors(ui: &mut Ui, authors: &[AuthorStat]) {
 
 fn files(ui: &mut Ui, cx: &mut Ctx, files: &[FileStat]) {
     let c = theme::of(ui);
-    widgets::section(ui, tr("Most changed files"));
+    crate::ui::section_heading(ui, tr("Most changed files"));
     ui.add_space(4.0);
     if files.is_empty() {
         ui.label(RichText::new(tr("No files changed in this period.")).small().color(c.muted));
@@ -440,7 +467,7 @@ fn files(ui: &mut Ui, cx: &mut Ctx, files: &[FileStat]) {
 
 fn folders(ui: &mut Ui, folders: &[FolderStat]) {
     let c = theme::of(ui);
-    widgets::section(ui, tr("Folders"));
+    crate::ui::section_heading(ui, tr("Folders"));
     ui.add_space(4.0);
     let max = folders.iter().map(|folder| folder.commits).max().unwrap_or(0).max(1);
     // The name takes what the bar column and the gap before it leave.

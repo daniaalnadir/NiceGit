@@ -15,7 +15,6 @@ use crate::app::NiceGitApp;
 use crate::forge_tokens;
 use crate::i18n::{tr, tr_fmt};
 use crate::theme;
-use crate::tools::widgets;
 
 /// The key of the Bitbucket entry in the drafts, and the Azure DevOps one.
 const BITBUCKET: &str = "bitbucket";
@@ -109,7 +108,7 @@ impl NiceGitApp {
     /// The Bitbucket section: the username and app password for bitbucket.org, with Save and Remove.
     fn bitbucket_section(&mut self, ui: &mut egui::Ui) {
         let c = theme::of(ui);
-        widgets::section(ui, tr("Bitbucket"));
+        super::section_heading(ui, tr("Bitbucket"));
         ui.label(
             RichText::new(tr("Remotes on bitbucket.org get pull requests and issues. Public repositories can be read without credentials; creating a pull request needs your username and an app password or API token."))
                 .small()
@@ -167,7 +166,7 @@ impl NiceGitApp {
     /// row for each organization already saved, with Remove.
     fn azure_section(&mut self, ui: &mut egui::Ui) {
         let c = theme::of(ui);
-        widgets::section(ui, tr("Azure DevOps"));
+        super::section_heading(ui, tr("Azure DevOps"));
         ui.label(
             RichText::new(tr("Azure DevOps lists nothing without a personal access token for the organization. Creating a pull request needs one with code read and write access."))
                 .small()

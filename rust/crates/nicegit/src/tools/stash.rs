@@ -205,7 +205,7 @@ impl StashWindow {
 
     fn save_section(&mut self, ui: &mut Ui, cx: &mut Ctx, files: &[StashFile]) {
         let c = theme::of(ui);
-        widgets::section(ui, tr("Save"));
+        crate::ui::section_heading(ui, tr("Save"));
         ui.add_space(4.0);
         let hint = tr_fmt!("WIP on {branch}", branch = cx.snapshot.current_branch);
         let field = widgets::text_field(ui, &mut self.message, &hint);
@@ -449,7 +449,7 @@ impl ToolWindow for StashWindow {
     }
 
     fn default_size(&self) -> egui::Vec2 {
-        egui::vec2(780.0, 720.0)
+        egui::vec2(952.0, 720.0)
     }
 
     fn repository_changed(&mut self, snapshot: &Snapshot) {
@@ -490,19 +490,24 @@ impl ToolWindow for StashWindow {
         ui.label(RichText::new(tr("Set changes aside to switch work or clean up, and restore them later.")).small().color(c.muted));
         ui.add_space(8.0);
 
-        self.save_section(ui, cx, &files);
-        ui.add_space(8.0);
-        ui.separator();
-        ui.add_space(6.0);
+        crate::ui::windows::sections(
+            ui,
+            [(icon::FLOPPY_DISK, tr("Save")), (icon::ARCHIVE, tr("Saved stashes")), (icon::GIT_DIFF, tr("Diff"))],
+            |ui, anchors| {
+                anchors.mark(ui, 0);
+                self.save_section(ui, cx, &files);
+                anchors.mark(ui, 1);
 
-        widgets::section(ui, tr("Saved stashes"));
-        ui.add_space(4.0);
-        self.stash_list(ui, cx);
-        ui.add_space(6.0);
-        self.confirmation(ui, cx);
-        ui.separator();
-        ui.add_space(6.0);
-        self.preview(ui);
+                crate::ui::section_heading(ui, tr("Saved stashes"));
+                ui.add_space(4.0);
+                self.stash_list(ui, cx);
+                ui.add_space(6.0);
+                self.confirmation(ui, cx);
+                anchors.mark(ui, 2);
+                crate::ui::section_heading(ui, tr("Diff"));
+                ui.allocate_ui(egui::vec2(ui.available_width(), 300.), |ui| self.preview(ui));
+            },
+        );
     }
 }
 

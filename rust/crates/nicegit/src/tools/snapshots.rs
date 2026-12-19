@@ -342,65 +342,69 @@ impl SnapshotsWindow {
             Confirm::Delete => tr("Delete snapshot"),
         };
         egui::Window::new(title)
+            .frame(crate::ui::windows::frame(ui.ctx()))
             .id(ui.scope_id().with("snapshot_confirm"))
             .collapsible(false)
             .resizable(false)
-            .default_width(420.0)
+            .default_width(500.)
             .open(&mut open)
-            .show(ui.ctx(), |ui| match &confirm {
-                Confirm::Restore(paths) => {
-                    ui.label(tr_count(
-                        "This file in your working tree is replaced with its saved version.",
-                        "These {count} files in your working tree are replaced with their saved versions.",
-                        paths.len(),
-                    ));
-                    ui.label(RichText::new(tr("Your current versions are saved as a snapshot first, so this can be undone.")).small());
-                    ui.add_space(6.0);
-                    egui::ScrollArea::vertical().id_salt("snapshot_restore_paths").max_height(160.0).show(ui, |ui| {
-                        for path in paths {
-                            ui.label(RichText::new(path).monospace());
-                        }
-                    });
-                    ui.add_space(8.0);
-                    ui.horizontal(|ui| {
-                        if ui.button(tr("Cancel")).clicked() {
-                            close = true;
-                        }
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if widgets::primary_button(ui, tr("Restore"), idle).clicked() {
-                                let Some(listed) = self.selected_listing().cloned() else { return };
-                                let paths = paths.clone();
-                                let count = paths.len();
-                                self.awaiting_action = true;
-                                cx.act(tr("Restore snapshot files"), move |client, directory| {
-                                    restore_from_snapshot(client, &listed.info, &paths, directory)
-                                        .map(|()| Some(tr_count("Restored {count} file.", "Restored {count} files.", count)))
-                                });
-                                close = true;
+            .show(ui.ctx(), |ui| {
+                crate::ui::reading_style(ui);
+                match &confirm {
+                    Confirm::Restore(paths) => {
+                        ui.label(tr_count(
+                            "This file in your working tree is replaced with its saved version.",
+                            "These {count} files in your working tree are replaced with their saved versions.",
+                            paths.len(),
+                        ));
+                        ui.label(RichText::new(tr("Your current versions are saved as a snapshot first, so this can be undone.")).small());
+                        ui.add_space(6.0);
+                        egui::ScrollArea::vertical().id_salt("snapshot_restore_paths").max_height(160.0).show(ui, |ui| {
+                            for path in paths {
+                                ui.label(RichText::new(path).monospace());
                             }
                         });
-                    });
-                }
-                Confirm::Delete => {
-                    ui.label(tr("The snapshot is removed from this repository. Its files cannot be restored from it afterwards."));
-                    ui.add_space(8.0);
-                    ui.horizontal(|ui| {
-                        if ui.button(tr("Cancel")).clicked() {
-                            close = true;
-                        }
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if widgets::danger_button(ui, tr("Delete snapshot"), idle).clicked() {
-                                if let Some(listed) = self.selected_listing().cloned() {
+                        ui.add_space(8.0);
+                        ui.horizontal(|ui| {
+                            if ui.button(tr("Cancel")).clicked() {
+                                close = true;
+                            }
+                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                if widgets::primary_button(ui, tr("Restore"), idle).clicked() {
+                                    let Some(listed) = self.selected_listing().cloned() else { return };
+                                    let paths = paths.clone();
+                                    let count = paths.len();
                                     self.awaiting_action = true;
-                                    cx.act(tr("Delete snapshot"), move |client, directory| {
-                                        delete_snapshot(client, directory, &listed.info)
-                                            .map(|()| Some(tr("Deleted the snapshot.").to_string()))
+                                    cx.act(tr("Restore snapshot files"), move |client, directory| {
+                                        restore_from_snapshot(client, &listed.info, &paths, directory)
+                                            .map(|()| Some(tr_count("Restored {count} file.", "Restored {count} files.", count)))
                                     });
+                                    close = true;
                                 }
+                            });
+                        });
+                    }
+                    Confirm::Delete => {
+                        ui.label(tr("The snapshot is removed from this repository. Its files cannot be restored from it afterwards."));
+                        ui.add_space(8.0);
+                        ui.horizontal(|ui| {
+                            if ui.button(tr("Cancel")).clicked() {
                                 close = true;
                             }
+                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                if widgets::danger_button(ui, tr("Delete snapshot"), idle).clicked() {
+                                    if let Some(listed) = self.selected_listing().cloned() {
+                                        self.awaiting_action = true;
+                                        cx.act(tr("Delete snapshot"), move |client, directory| {
+                                            delete_snapshot(client, directory, &listed.info)
+                                                .map(|()| Some(tr("Deleted the snapshot.").to_string()))
+                                        });
+                                    }
+                                    close = true;
+                                }
+                            });
                         });
-                    });
+                    }
                 }
             });
         if !open || close {

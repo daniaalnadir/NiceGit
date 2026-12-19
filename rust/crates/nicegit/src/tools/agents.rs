@@ -1,6 +1,7 @@
 //! The Agents window: starts a coding agent on a task in a new linked worktree, then follows the
 //! worktrees that agents made, with their live status and what they have added so far.
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -10,7 +11,6 @@ use nicegit_core::agents::{branch_name_for_task, AgentKind, AgentProgress, Agent
 use nicegit_core::{Branch, GitError, Snapshot, Worktree, WorktreeSummary};
 
 use crate::i18n::{tr, tr_count, tr_fmt};
-use crate::theme;
 use crate::tools::branch_compare::BranchCompareWindow;
 use crate::tools::worktrees::{folder_for, time_ago, WorktreesWindow};
 use crate::tools::{query, widgets, Ctx, Task, ToolWindow};
@@ -33,6 +33,7 @@ struct PendingLaunch {
     /// Frames since Start was pressed. The action is only looked for from the second frame, since
     /// the app marks it busy after this frame is drawn.
     frames: u32,
+    succeeded: std::sync::Arc<std::sync::atomic::AtomicBool>,
 }
 
 /// The progress of one agent worktree, read in the background. `base` names what the progress is
@@ -73,9 +74,17 @@ pub struct AgentsWindow {
     progress: Option<Task<nicegit_core::Result<Vec<ProgressEntry>>>>,
     progress_list: Vec<ProgressEntry>,
     progress_wanted: bool,
+    staged_patch: Option<Task<nicegit_core::Result<String>>>,
+    copy_staged: bool,
+    paths: BTreeMap<String, BTreeSet<String>>,
+    overlaps: BTreeSet<String>,
 }
 
 impl AgentsWindow {
+    pub fn with_prompt(task: String) -> Self {
+        let branch = branch_name_for_task(&task);
+        Self { task, branch, ..Self::new() }
+    }
     pub fn new() -> Self {
         Self {
             agent: AgentKind::default(),
@@ -94,15 +103,21 @@ impl AgentsWindow {
             progress: None,
             progress_list: Vec::new(),
             progress_wanted: true,
+            staged_patch: None,
+            copy_staged: false,
+            paths: Default::default(),
+            overlaps: Default::default(),
         }
     }
 
     /// Reads the worktree summaries and the agents' progress when they are wanted and no read is
     /// running, and keeps the last good results. Never blocks.
     fn poll(&mut self, ctx: &egui::Context, cx: &Ctx) {
+        let mut changed = false;
         if let Some(task) = self.summaries.as_mut() {
             if let Some(result) = task.get().cloned() {
                 self.summaries = None;
+                changed = true;
                 match result {
                     Ok(list) => {
                         self.summaries_list = list;
@@ -120,6 +135,7 @@ impl AgentsWindow {
         if let Some(task) = self.progress.as_mut() {
             if let Some(result) = task.get().cloned() {
                 self.progress = None;
+                changed = true;
                 // The read reports each worktree's failure itself, so a failed read keeps the last list.
                 if let Ok(list) = result {
                     self.progress_list = list;
@@ -131,6 +147,7 @@ impl AgentsWindow {
             let jobs = progress_jobs(cx.snapshot);
             if jobs.is_empty() {
                 self.progress_list.clear();
+                changed = true;
             } else {
                 self.progress = Some(query(ctx, cx.repo, move |client, dir| {
                     Ok(jobs
@@ -142,6 +159,28 @@ impl AgentsWindow {
                         })
                         .collect())
                 }));
+            }
+        }
+        if changed {
+            self.paths.clear();
+            for w in cx.snapshot.worktrees.iter().filter(|w| w.agent().is_some()) {
+                let files = self.paths.entry(w.path.clone()).or_default();
+                if let Some(Ok(progress)) = self.progress_list.iter().find(|p| p.path == w.path).map(|p| &p.result) {
+                    files.extend(progress.paths.iter().cloned());
+                }
+                if let Some(summary) = self.summaries_list.iter().find(|s| s.path == w.path && s.error.is_none()) {
+                    for entry in nicegit_core::parsers::parse_status_with_checkout(&summary.status_fingerprint).entries {
+                        files.insert(entry.path);
+                        files.extend(entry.original_path);
+                    }
+                }
+            }
+            let mut seen = BTreeSet::new();
+            self.overlaps.clear();
+            for file in self.paths.values().flatten() {
+                if !seen.insert(file) {
+                    self.overlaps.insert(file.clone());
+                }
             }
         }
     }
@@ -156,6 +195,9 @@ impl AgentsWindow {
             return;
         }
         let Some(pending) = self.pending_launch.take() else { return };
+        if !pending.succeeded.load(std::sync::atomic::Ordering::Acquire) {
+            return;
+        }
         // A copy of the reference, so the worktree found below does not borrow `cx`.
         let snapshot: &Snapshot = cx.snapshot;
         let found = snapshot
@@ -169,6 +211,8 @@ impl AgentsWindow {
             // The task is cleared only if the person has not typed a new one meanwhile.
             if self.task.trim_end() == pending.task_text {
                 self.task.clear();
+                self.staged_patch = None;
+                self.copy_staged = false;
                 self.branch_edited = false;
                 self.branch = branch_name_for_task(&self.task);
             }
@@ -176,7 +220,7 @@ impl AgentsWindow {
     }
 
     fn start_section(&mut self, ui: &mut Ui, cx: &mut Ctx) {
-        let c = theme::of(ui);
+        let c = crate::ui::reading_colors(ui);
         let snapshot: &Snapshot = cx.snapshot;
         if !self.parent_prefilled {
             // Prefilled once, so a parent the person clears stays cleared.
@@ -191,7 +235,7 @@ impl AgentsWindow {
             self.start = default_start(snapshot);
         }
 
-        widgets::section(ui, tr("Start an agent"));
+        crate::ui::section_heading(ui, tr("Start an agent"));
         ui.label(
             RichText::new(tr(
                 "Give a coding agent a task. NiceGit makes a new worktree on its own branch, opens it, and starts the agent in the terminal there.",
@@ -258,6 +302,32 @@ impl AgentsWindow {
         }
         ui.add_space(8.0);
 
+        if snapshot.staged_count() > 0 || self.staged_patch.is_some() {
+            if ui.button(tr("Preview staged patch")).clicked() {
+                self.copy_staged = false;
+                self.staged_patch = Some(query(ui.ctx(), cx.repo, |client, dir| client.working_changes_patch(true, None, false, dir)));
+            }
+            if let Some(read) = self.staged_patch.as_mut() {
+                match read.get() {
+                    None => {
+                        ui.spinner();
+                    }
+                    Some(Err(e)) => {
+                        ui.colored_label(c.warning, e.to_string());
+                    }
+                    Some(Ok(patch)) => {
+                        if patch.len() > 100_000 || patch.contains("GIT binary patch") || patch.contains('�') {
+                            ui.label(tr("Only small text patches can be copied."));
+                        } else {
+                            egui::ScrollArea::both().id_salt("preview staged").max_height(120.).show(ui, |ui| {
+                                ui.monospace(patch);
+                            });
+                            ui.checkbox(&mut self.copy_staged, tr("Copy these staged changes into the new worktree"));
+                        }
+                    }
+                }
+            }
+        }
         let blocker = self.blocker(cx, destination.as_deref());
         ui.horizontal(|ui| {
             let enabled = cx.idle && blocker.is_none();
@@ -309,6 +379,9 @@ impl AgentsWindow {
 
     /// Why Start is not available, as the reason to show; None when it is available.
     fn blocker(&self, cx: &Ctx, destination: Option<&Path>) -> Option<&'static str> {
+        if self.task.trim_start().starts_with('-') || self.task.contains('\0') || self.task.len() > 28000 {
+            return Some(tr("Start with a sentence and keep the task under 28 KB."));
+        }
         if self.task.trim().is_empty() {
             return Some(tr("Describe the task first."));
         }
@@ -346,7 +419,15 @@ impl AgentsWindow {
         let branch = self.branch.trim().to_string();
         let agent_name = self.agent.name();
         let action_destination = destination.clone();
-        self.pending_launch = Some(PendingLaunch { destination, agent: self.agent, task_text: task.task.clone(), frames: 0 });
+        let succeeded = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let patch = if self.copy_staged {
+            let Some(Ok(patch)) = self.staged_patch.as_mut().and_then(|read| read.get()) else { return };
+            Some(patch.clone())
+        } else {
+            None
+        };
+        self.pending_launch =
+            Some(PendingLaunch { destination, agent: self.agent, task_text: task.task.clone(), frames: 0, succeeded: succeeded.clone() });
         cx.act(tr("Start agent"), move |client, dir| {
             if !task.base_branch.is_empty() {
                 let current =
@@ -355,7 +436,17 @@ impl AgentsWindow {
                     return Err(GitError::failed("agent", tr("The branch moved after it was shown. Review it again.")));
                 }
             }
+            if let Some(expected) = &patch {
+                if client.working_changes_patch(true, None, false, dir)? != *expected {
+                    return Err(GitError::failed("agent", tr("Staged changes moved. Preview them again.")));
+                }
+            }
             client.create_agent_worktree(&task, &branch, &task.base_commit, &action_destination, dir)?;
+            if let Some(patch) = patch {
+                client.require_checkout(&branch, Some(&task.base_commit), "agent", &action_destination)?;
+                client.apply_patch(patch.as_bytes(), &action_destination)?;
+            }
+            succeeded.store(true, std::sync::atomic::Ordering::Release);
             Ok(Some(tr_fmt!("Started {agent} in {folder}.", agent = agent_name, folder = action_destination.display())))
         });
     }
@@ -363,7 +454,7 @@ impl AgentsWindow {
     fn worktree_section(&mut self, ui: &mut Ui, cx: &mut Ctx) {
         let snapshot: &Snapshot = cx.snapshot;
         ui.horizontal(|ui| {
-            widgets::section(ui, tr("Agent worktrees"));
+            crate::ui::section_heading(ui, tr("Agent worktrees"));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if widgets::icon_button(ui, icon::ARROW_CLOCKWISE, tr("Refresh"), true).clicked() {
                     self.summaries_wanted = true;
@@ -393,7 +484,7 @@ impl AgentsWindow {
 
     /// One agent worktree: who ran it, its task, its changes and progress, and what to do next.
     fn agent_card(&self, ui: &mut Ui, cx: &mut Ctx, worktree: &Worktree) {
-        let c = theme::of(ui);
+        let c = crate::ui::reading_colors(ui);
         let snapshot: &Snapshot = cx.snapshot;
         let idle = cx.idle;
         let summary = self.summaries_list.iter().find(|summary| summary.path == worktree.path);
@@ -477,6 +568,36 @@ impl AgentsWindow {
                     },
                 );
 
+                if let Some(check) = crate::ui::branch_checks::check_for(cx.checks.as_deref(), branch_tip) {
+                    let label = format!("PR #{} · {}", check.request.number, check.dot.label);
+                    if let crate::git_ext::Forge::GitHub(repository) = check.forge {
+                        if ui.link(label).on_hover_text(check.dot.hover).clicked() {
+                            cx.open(Box::new(
+                                crate::tools::pull_request_detail::PullRequestDetailWindow::new(repository.clone(), check.request.number)
+                                    .on_checks(),
+                            ));
+                        }
+                    } else {
+                        ui.label(label).on_hover_text(check.dot.hover);
+                    }
+                }
+                if let Some(files) = self.paths.get(&worktree.path).filter(|p| !p.is_empty()) {
+                    let common = files.iter().filter(|p| self.overlaps.contains(*p)).count();
+                    if common > 0 {
+                        ui.colored_label(c.warning, format!("{} · {common}", tr("Also edited by another agent")));
+                    }
+                    ui.push_id(&worktree.path, |ui| {
+                        ui.collapsing(format!("{} ({})", tr("Changed files"), files.len()), |ui| {
+                            for p in files {
+                                if self.overlaps.contains(p) {
+                                    ui.colored_label(c.warning, p);
+                                } else {
+                                    ui.label(p);
+                                }
+                            }
+                        });
+                    });
+                }
                 ui.add_space(6.0);
                 ui.horizontal_wrapped(|ui| {
                     let open = idle && live && worktree.path != snapshot.root_path;
@@ -491,6 +612,15 @@ impl AgentsWindow {
                                 branch.tip.clone(),
                                 snapshot.current_branch.clone(),
                             )));
+                        }
+                    }
+                    if let (Some(task), Some(branch)) = (&worktree.agent_task, branch_tip) {
+                        if ui.add_enabled(review && idle, egui::Button::new(tr("AI review"))).clicked() {
+                            cx.requests.push(super::Request::ReviewAgent {
+                                task: task.task.clone(),
+                                base: task.base_commit.clone(),
+                                head: branch.tip.clone(),
+                            });
                         }
                     }
                     let merge_target = branch_tip.filter(|branch| branch.name != snapshot.current_branch);
@@ -540,7 +670,7 @@ impl ToolWindow for AgentsWindow {
     }
 
     fn default_size(&self) -> egui::Vec2 {
-        egui::vec2(780.0, 720.0)
+        egui::vec2(952.0, 720.0)
     }
 
     fn ui(&mut self, ui: &mut Ui, cx: &mut Ctx) {
@@ -550,10 +680,10 @@ impl ToolWindow for AgentsWindow {
             widgets::loading(ui, tr("An action is running. Controls return when it finishes."));
             ui.add_space(6.0);
         }
-        egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-            ui.set_width(ui.available_width());
+        crate::ui::windows::sections(ui, [(icon::ROBOT, tr("Start an agent")), (icon::FOLDERS, tr("Agent worktrees"))], |ui, anchors| {
+            anchors.mark(ui, 0);
             self.start_section(ui, cx);
-            ui.add_space(14.0);
+            anchors.mark(ui, 1);
             self.worktree_section(ui, cx);
         });
     }

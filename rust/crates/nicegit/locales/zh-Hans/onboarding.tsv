@@ -17,11 +17,9 @@ Each dot is a commit, newest at the top. The lines show where branches split off
 Branches and more	分支等更多内容
 Your branches, remotes, tags and stashes are listed here. Double-click a branch to switch to it.	这里列出你的分支、远程、标签和暂存。双击分支即可切换到它。
 Stage a change	暂存一个更改
-I've changed hello.txt for you. Click it to see the change, then press Stage, or Stage all.	我已经为你修改了 hello.txt。点击它查看更改，然后按“暂存”或“全部暂存”。
 Commit it	提交它
 Write a short message saying what you changed, then press Commit.	写一条简短的说明你做了什么的信息，然后按“提交”。
 Share your work	分享你的工作
-Pull brings in other people's commits, Push sends yours, and Branch starts a new line of work. Undo takes back most actions.	拉取会获取别人的提交，推送会发送你的提交，分支会开始一条新的工作线。撤销可以撤回大多数操作。
 Press Shift-Cmd-P to search every command.	按 Shift-Cmd-P 搜索所有命令。
 Press Shift-Ctrl-P to search every command.	按 Shift-Ctrl-P 搜索所有命令。
 Find anything	查找任何内容

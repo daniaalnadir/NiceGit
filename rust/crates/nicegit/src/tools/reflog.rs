@@ -307,12 +307,14 @@ impl ReflogWindow {
         let mut close = false;
         let title = tr_fmt!("Create branch at {hash}", hash = short_hash);
         egui::Window::new(title)
+            .frame(crate::ui::windows::frame(ui.ctx()))
             .id(ui.scope_id().with("create_branch"))
             .collapsible(false)
             .resizable(false)
-            .default_width(360.0)
+            .default_width(456.)
             .open(&mut open)
             .show(ui.ctx(), |ui| {
+                crate::ui::reading_style(ui);
                 ui.label(RichText::new(tr("The branch keeps this commit and its history. Your current checkout does not change.")).small());
                 ui.add_space(6.0);
                 widgets::text_field(ui, &mut self.branch_name, tr("Branch name"))

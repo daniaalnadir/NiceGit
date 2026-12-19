@@ -80,7 +80,7 @@ impl ToolWindow for GitSettingsWindow {
     }
 
     fn default_size(&self) -> egui::Vec2 {
-        egui::vec2(720.0, 580.0)
+        egui::vec2(952.0, 580.0)
     }
 
     fn repository_changed(&mut self, _snapshot: &Snapshot) {
@@ -126,143 +126,149 @@ impl ToolWindow for GitSettingsWindow {
         ui.add_space(6.0);
 
         let body_height = (ui.available_height() - 150.0).max(140.0);
-        egui::ScrollArea::vertical().id_salt("git_settings_body").max_height(body_height).auto_shrink([false, false]).show(ui, |ui| {
-            let entries = match &shown {
-                None => {
-                    widgets::loading(ui, tr("Reading the settings…"));
-                    return;
+        let body = egui::vec2(ui.available_width(), body_height);
+        let pages = [(icon::FOLDER, tr("Repository")), (icon::GEAR, tr("Global settings, read only"))];
+        ui.allocate_ui(body, |ui| {
+            crate::ui::windows::sections(ui, pages, |ui, anchors| {
+                anchors.mark(ui, 0);
+                crate::ui::section_heading(ui, tr("Repository"));
+                let entries = match &shown {
+                    None => {
+                        widgets::loading(ui, tr("Reading the settings…"));
+                        return;
+                    }
+                    Some(Err(error)) => {
+                        widgets::error(ui, &error.to_string());
+                        return;
+                    }
+                    Some(Ok(entries)) => entries,
+                };
+                if entries.is_empty() {
+                    ui.label(RichText::new(tr("No settings are saved in this repository yet. Add one below.")).small().color(c.muted));
                 }
-                Some(Err(error)) => {
-                    widgets::error(ui, &error.to_string());
-                    return;
+                let needle = self.filter.trim().to_lowercase();
+                let matching: Vec<&ConfigEntry> = entries
+                    .iter()
+                    .filter(|entry| {
+                        needle.is_empty()
+                            || entry.key.to_lowercase().contains(&needle)
+                            || entry.values.iter().any(|value| value.to_lowercase().contains(&needle))
+                    })
+                    .collect();
+                if !entries.is_empty() && matching.is_empty() {
+                    ui.label(RichText::new(tr("No setting matches the filter.")).small().color(c.muted));
                 }
-                Some(Ok(entries)) => entries,
-            };
-            if entries.is_empty() {
-                ui.label(RichText::new(tr("No settings are saved in this repository yet. Add one below.")).small().color(c.muted));
-            }
-            let needle = self.filter.trim().to_lowercase();
-            let matching: Vec<&ConfigEntry> = entries
-                .iter()
-                .filter(|entry| {
-                    needle.is_empty()
-                        || entry.key.to_lowercase().contains(&needle)
-                        || entry.values.iter().any(|value| value.to_lowercase().contains(&needle))
-                })
-                .collect();
-            if !entries.is_empty() && matching.is_empty() {
-                ui.label(RichText::new(tr("No setting matches the filter.")).small().color(c.muted));
-            }
 
-            for entry in matching {
-                let editing_this = self.editing.as_ref().is_some_and(|editing| editing.key == entry.key);
-                let removing_this = self.removing.as_ref().is_some_and(|removing| removing.key == entry.key);
-                egui::Frame::new().fill(c.subtle_bg).corner_radius(6.0).inner_margin(Margin::symmetric(10, 6)).show(ui, |ui| {
-                    ui.horizontal(|ui| {
-                        ui.add(egui::Label::new(RichText::new(&entry.key).monospace()).truncate());
-                        if !entry.is_multi_valued() && !editing_this && !removing_this {
-                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                let remove = ui.add_enabled(idle, egui::Button::new(tr("Remove")));
-                                remove.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tr_fmt!("Remove {key}", key = entry.key)));
-                                if remove.clicked() {
-                                    self.editing = None;
-                                    self.removing = Some(Removing { key: entry.key.clone(), expected: entry.values.clone() });
-                                }
-                                let edit = ui.add_enabled(idle, egui::Button::new(tr("Edit")));
-                                edit.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tr_fmt!("Edit {key}", key = entry.key)));
-                                if edit.clicked() {
-                                    self.removing = None;
-                                    self.editing = Some(Editing {
-                                        key: entry.key.clone(),
-                                        expected: entry.values.clone(),
-                                        value: entry.values.first().cloned().unwrap_or_default(),
-                                    });
-                                }
-                            });
-                        }
-                    });
-
-                    if editing_this {
-                        let mut cancel = false;
-                        if let Some(editing) = self.editing.as_mut() {
-                            ui.add(egui::TextEdit::multiline(&mut editing.value).desired_rows(2).desired_width(f32::INFINITY))
-                                .widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, tr("Setting value")));
-                            ui.horizontal(|ui| {
-                                if widgets::primary_button(ui, tr("Save"), idle).clicked() {
-                                    change = Some(Change::Set {
-                                        key: editing.key.clone(),
-                                        expected: editing.expected.clone(),
-                                        value: editing.value.clone(),
-                                    });
-                                }
-                                cancel = ui.button(tr("Cancel")).clicked();
-                            });
-                        }
-                        if cancel {
-                            self.editing = None;
-                        }
-                    } else if removing_this {
-                        ui.label(tr_fmt!(
-                            "Remove {key}? Git deletes this setting from this repository. Other settings stay as they are.",
-                            key = entry.key
-                        ));
+                for entry in matching {
+                    let editing_this = self.editing.as_ref().is_some_and(|editing| editing.key == entry.key);
+                    let removing_this = self.removing.as_ref().is_some_and(|removing| removing.key == entry.key);
+                    egui::Frame::new().fill(c.subtle_bg).corner_radius(6.0).inner_margin(Margin::symmetric(10, 6)).show(ui, |ui| {
                         ui.horizontal(|ui| {
-                            if widgets::danger_button(ui, tr("Remove"), idle).clicked() {
-                                // The values from when Remove was chosen, not the row's current ones.
-                                let expected = self.removing.as_ref().map(|removing| removing.expected.clone()).unwrap_or_default();
-                                change = Some(Change::Unset { key: entry.key.clone(), expected });
-                            }
-                            if ui.button(tr("Cancel")).clicked() {
-                                self.removing = None;
+                            ui.add(egui::Label::new(RichText::new(&entry.key).monospace()).truncate());
+                            if !entry.is_multi_valued() && !editing_this && !removing_this {
+                                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                    let remove = ui.add_enabled(idle, egui::Button::new(tr("Remove")));
+                                    remove.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tr_fmt!("Remove {key}", key = entry.key)));
+                                    if remove.clicked() {
+                                        self.editing = None;
+                                        self.removing = Some(Removing { key: entry.key.clone(), expected: entry.values.clone() });
+                                    }
+                                    let edit = ui.add_enabled(idle, egui::Button::new(tr("Edit")));
+                                    edit.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tr_fmt!("Edit {key}", key = entry.key)));
+                                    if edit.clicked() {
+                                        self.removing = None;
+                                        self.editing = Some(Editing {
+                                            key: entry.key.clone(),
+                                            expected: entry.values.clone(),
+                                            value: entry.values.first().cloned().unwrap_or_default(),
+                                        });
+                                    }
+                                });
                             }
                         });
-                    } else if entry.is_multi_valued() {
-                        ui.label(RichText::new(tr("Has several values; edit in a terminal")).small().color(c.muted));
-                        for value in &entry.values {
-                            ui.add(egui::Label::new(RichText::new(one_line(value)).monospace()).truncate());
-                        }
-                    } else {
-                        let value = entry.values.first().map(|value| one_line(value)).unwrap_or_default();
-                        ui.add(egui::Label::new(RichText::new(value).monospace()).truncate());
-                    }
-                });
-                ui.add_space(3.0);
-            }
 
-            ui.add_space(10.0);
-            egui::CollapsingHeader::new(tr("Global settings, read only")).id_salt("git_settings_globals").default_open(false).show(ui, |ui| {
-                ui.label(
-                    RichText::new(tr("From your global Git configuration, which applies to every repository. Change these in a terminal with git config --global."))
-                        .small()
-                        .color(c.muted),
-                );
-                ui.add_space(4.0);
-                match &self.shown_globals {
-                    None => widgets::loading(ui, tr("Reading global settings…")),
-                    Some(values) => {
-                        for (key, result) in values {
+                        if editing_this {
+                            let mut cancel = false;
+                            if let Some(editing) = self.editing.as_mut() {
+                                ui.add(egui::TextEdit::multiline(&mut editing.value).desired_rows(2).desired_width(f32::INFINITY))
+                                    .widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, tr("Setting value")));
+                                ui.horizontal(|ui| {
+                                    if widgets::primary_button(ui, tr("Save"), idle).clicked() {
+                                        change = Some(Change::Set {
+                                            key: editing.key.clone(),
+                                            expected: editing.expected.clone(),
+                                            value: editing.value.clone(),
+                                        });
+                                    }
+                                    cancel = ui.button(tr("Cancel")).clicked();
+                                });
+                            }
+                            if cancel {
+                                self.editing = None;
+                            }
+                        } else if removing_this {
+                            ui.label(tr_fmt!(
+                                "Remove {key}? Git deletes this setting from this repository. Other settings stay as they are.",
+                                key = entry.key
+                            ));
                             ui.horizontal(|ui| {
-                                ui.add(egui::Label::new(RichText::new(*key).monospace()).truncate());
-                                match result {
-                                    Ok(Some(value)) => {
-                                        ui.add(egui::Label::new(RichText::new(one_line(value)).monospace()).truncate());
-                                    }
-                                    Ok(None) => {
-                                        ui.label(RichText::new(tr("Not set")).small().color(c.muted));
-                                    }
-                                    Err(error) => {
-                                        ui.label(RichText::new(error.to_string()).small().color(c.conflict));
-                                    }
+                                if widgets::danger_button(ui, tr("Remove"), idle).clicked() {
+                                    // The values from when Remove was chosen, not the row's current ones.
+                                    let expected = self.removing.as_ref().map(|removing| removing.expected.clone()).unwrap_or_default();
+                                    change = Some(Change::Unset { key: entry.key.clone(), expected });
+                                }
+                                if ui.button(tr("Cancel")).clicked() {
+                                    self.removing = None;
                                 }
                             });
+                        } else if entry.is_multi_valued() {
+                            ui.label(RichText::new(tr("Has several values; edit in a terminal")).small().color(c.muted));
+                            for value in &entry.values {
+                                ui.add(egui::Label::new(RichText::new(one_line(value)).monospace()).truncate());
+                            }
+                        } else {
+                            let value = entry.values.first().map(|value| one_line(value)).unwrap_or_default();
+                            ui.add(egui::Label::new(RichText::new(value).monospace()).truncate());
+                        }
+                    });
+                    ui.add_space(3.0);
+                }
+
+                anchors.mark(ui, 1);
+                let globals = egui::CollapsingHeader::new(tr("Global settings, read only")).id_salt("git_settings_globals").open(anchors.requested(1).then_some(true));
+                globals.show(ui, |ui| {
+                    ui.label(
+                        RichText::new(tr("From your global Git configuration, which applies to every repository. Change these in a terminal with git config --global."))
+                            .small()
+                            .color(c.muted),
+                    );
+                    ui.add_space(4.0);
+                    match &self.shown_globals {
+                        None => widgets::loading(ui, tr("Reading global settings…")),
+                        Some(values) => {
+                            for (key, result) in values {
+                                ui.horizontal(|ui| {
+                                    ui.add(egui::Label::new(RichText::new(*key).monospace()).truncate());
+                                    match result {
+                                        Ok(Some(value)) => {
+                                            ui.add(egui::Label::new(RichText::new(one_line(value)).monospace()).truncate());
+                                        }
+                                        Ok(None) => {
+                                            ui.label(RichText::new(tr("Not set")).small().color(c.muted));
+                                        }
+                                        Err(error) => {
+                                            ui.label(RichText::new(error.to_string()).small().color(c.conflict));
+                                        }
+                                    }
+                                });
+                            }
                         }
                     }
-                }
+                });
             });
         });
-
         ui.separator();
-        widgets::section(ui, tr("Add a setting"));
+        crate::ui::section_heading(ui, tr("Add a setting"));
         ui.add_space(4.0);
         let loaded = matches!(shown, Some(Ok(_)));
         ui.horizontal(|ui| {

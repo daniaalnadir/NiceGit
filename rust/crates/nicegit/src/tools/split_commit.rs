@@ -197,7 +197,7 @@ impl ToolWindow for SplitWindow {
     }
 
     fn default_size(&self) -> egui::Vec2 {
-        egui::vec2(640.0, 700.0)
+        egui::vec2(952.0, 700.0)
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, cx: &mut Ctx) {
@@ -262,24 +262,56 @@ impl ToolWindow for SplitWindow {
             ui.add_space(8.0);
         }
 
-        widgets::section(ui, tr("Changes in the first commit"));
-        ui.add_space(2.0);
-        if loaded.files.is_empty() {
-            ui.label(RichText::new(tr("This commit has no changes to split.")).small().color(c.muted));
-        }
-        egui::ScrollArea::vertical().id_salt("split_files").max_height(200.0).auto_shrink([false, false]).show(ui, |ui| {
-            for (index, file) in loaded.files.iter().enumerate() {
-                file_row(ui, cx, index, file, &mut loaded.picks[index], &mut self.expanded);
-            }
-        });
+        let body = egui::vec2(ui.available_width(), (ui.available_height() - 65.).max(140.));
+        ui.allocate_ui(body, |ui| {
+            crate::ui::windows::sections(
+                ui,
+                [(icon::GIT_DIFF, tr("Changes")), (icon::GIT_COMMIT, tr("First commit")), (icon::GIT_COMMIT, tr("Second commit"))],
+                |ui, anchors| {
+                    anchors.mark(ui, 0);
+                    crate::ui::section_heading(ui, tr("Changes in the first commit"));
+                    ui.add_space(2.0);
+                    if loaded.files.is_empty() {
+                        ui.label(RichText::new(tr("This commit has no changes to split.")).small().color(c.muted));
+                    }
+                    egui::ScrollArea::vertical().id_salt("split_files").max_height(200.0).auto_shrink([false, false]).show(ui, |ui| {
+                        for (index, file) in loaded.files.iter().enumerate() {
+                            file_row(ui, cx, index, file, &mut loaded.picks[index], &mut self.expanded);
+                        }
+                    });
 
+                    anchors.mark(ui, 1);
+                    // Each box has a name for assistive tools, since its text is the commit message rather than a label.
+                    crate::ui::section_heading(ui, tr("First commit"));
+                    let first = ui.add(
+                        egui::TextEdit::multiline(&mut self.first)
+                            .desired_rows(2)
+                            .desired_width(f32::INFINITY)
+                            .id_salt("split_first_message"),
+                    );
+                    first.widget_info(|| {
+                        egui::WidgetInfo::labeled(egui::accesskit::Role::MultilineTextInput, true, tr("First commit message"))
+                    });
+                    anchors.mark(ui, 2);
+                    crate::ui::section_heading(ui, tr("Second commit"));
+                    let second = ui.add(
+                        egui::TextEdit::multiline(&mut self.second)
+                            .desired_rows(4)
+                            .desired_width(f32::INFINITY)
+                            .id_salt("split_second_message"),
+                    );
+                    second.widget_info(|| {
+                        egui::WidgetInfo::labeled(egui::accesskit::Role::MultilineTextInput, true, tr("Second commit message"))
+                    });
+                },
+            );
+        });
         let (first_count, total): (usize, usize) = loaded
             .files
             .iter()
             .zip(&loaded.picks)
             .fold((0, 0), |(checked, total), (file, pick)| (checked + checked_changes(file, pick), total + changes_in(file)));
         let second_count = total - first_count;
-        ui.add_space(6.0);
         ui.label(
             RichText::new(tr_fmt!(
                 "{first} in the first commit, {second} in the second.",
@@ -289,19 +321,6 @@ impl ToolWindow for SplitWindow {
             .small()
             .color(c.muted),
         );
-
-        ui.add_space(8.0);
-        // Each box has a name for assistive tools, since its text is the commit message rather than a label.
-        widgets::section(ui, tr("First commit"));
-        let first =
-            ui.add(egui::TextEdit::multiline(&mut self.first).desired_rows(2).desired_width(f32::INFINITY).id_salt("split_first_message"));
-        first.widget_info(|| egui::WidgetInfo::labeled(egui::accesskit::Role::MultilineTextInput, true, tr("First commit message")));
-        ui.add_space(6.0);
-        widgets::section(ui, tr("Second commit"));
-        let second = ui
-            .add(egui::TextEdit::multiline(&mut self.second).desired_rows(4).desired_width(f32::INFINITY).id_salt("split_second_message"));
-        second.widget_info(|| egui::WidgetInfo::labeled(egui::accesskit::Role::MultilineTextInput, true, tr("Second commit message")));
-
         let reason = if !cx.idle {
             Some(tr("Wait for the current Git action to finish"))
         } else if self.head.is_none() {

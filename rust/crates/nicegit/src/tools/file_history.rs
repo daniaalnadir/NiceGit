@@ -272,9 +272,13 @@ fn confirm_restore(ui: &mut Ui, cx: &mut Ctx, restore: &mut Option<PendingRestor
     let Some(pending) = restore.as_ref() else { return };
     let idle = cx.idle;
     let mut decision = None;
-    let response = egui::Modal::new(Id::unique(("file-history-restore", pending.path.as_str()))).show(ui.ctx(), |ui| {
-        ui.set_width(440.0);
-        let title = if pending.removes_file { tr_fmt!("Delete {path}?", path = pending.path) } else { tr_fmt!("Restore {path}?", path = pending.path) };
+    let response = crate::ui::windows::modal(ui.ctx(), Id::unique(("file-history-restore", pending.path.as_str())), |ui| {
+        ui.set_width(512.0_f32.min(ui.ctx().content_rect().width() - 64.));
+        let title = if pending.removes_file {
+            tr_fmt!("Delete {path}?", path = pending.path)
+        } else {
+            tr_fmt!("Restore {path}?", path = pending.path)
+        };
         ui.label(RichText::new(title).strong().size(16.0));
         ui.add_space(6.0);
         let message = if pending.removes_file {

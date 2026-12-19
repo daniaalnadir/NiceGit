@@ -17,11 +17,9 @@ Each dot is a commit, newest at the top. The lines show where branches split off
 Branches and more	Branches et plus
 Your branches, remotes, tags and stashes are listed here. Double-click a branch to switch to it.	Vos branches, dépôts distants, étiquettes et remises sont listés ici. Double-cliquez sur une branche pour y basculer.
 Stage a change	Indexer une modification
-I've changed hello.txt for you. Click it to see the change, then press Stage, or Stage all.	J'ai modifié hello.txt pour vous. Cliquez dessus pour voir la modification, puis appuyez sur Indexer, ou Tout indexer.
 Commit it	Committez-la
 Write a short message saying what you changed, then press Commit.	Écrivez un court message décrivant votre modification, puis appuyez sur Commit.
 Share your work	Partagez votre travail
-Pull brings in other people's commits, Push sends yours, and Branch starts a new line of work. Undo takes back most actions.	Tirer récupère les commits des autres, Pousser envoie les vôtres, et Branche démarre une nouvelle ligne de travail. Annuler revient sur la plupart des actions.
 Press Shift-Cmd-P to search every command.	Appuyez sur Maj-Cmd-P pour chercher dans toutes les commandes.
 Press Shift-Ctrl-P to search every command.	Appuyez sur Maj-Ctrl-P pour chercher dans toutes les commandes.
 Find anything	Trouvez tout

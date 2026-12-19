@@ -60,8 +60,8 @@ fn insights_show_the_authors_and_the_most_changed_file_then_open_its_history() {
     assert!(harness.get_all_by_label("3 commits").count() >= 1, "Ann Lee's three commits are counted");
     assert!(harness.get_all_by_label("1 commit").count() >= 1, "Bob Stone's one commit is counted");
     assert!(shows(&harness, "src/lib.rs"), "the most changed file is listed in full");
-    assert!(shows(&harness, "COMMITS OVER TIME"), "the chart is shown");
-    assert!(shows(&harness, "FOLDERS"), "the folders are shown");
+    assert!(shows(&harness, "Commits over time"), "the chart is shown");
+    assert!(shows(&harness, "Folders"), "the folders are shown");
     for period in ["30 days", "90 days", "1 year", "All time", "This branch", "All branches"] {
         assert!(harness.query_by_label(period).is_some(), "{period} is offered");
     }
@@ -76,8 +76,8 @@ fn insights_show_the_authors_and_the_most_changed_file_then_open_its_history() {
 
     harness.get_by_label("All time").click();
     harness.run_steps(3);
-    wait(&mut harness, "the history for all time", |h| shows(h, "MOST CHANGED FILES") && shows(h, "Ann Lee"));
-    wait(&mut harness, "the history for all time", |h| shows(h, "MOST CHANGED FILES") && shows(h, "Ann Lee"));
+    wait(&mut harness, "the history for all time", |h| shows(h, "Most changed files") && shows(h, "Ann Lee"));
+    wait(&mut harness, "the history for all time", |h| shows(h, "Most changed files") && shows(h, "Ann Lee"));
     assert!(shows(&harness, "Bob Stone"), "the authors are still listed after switching to all time");
     assert!(shows(&harness, "src/lib.rs"), "the file is still listed after switching to all time");
     assert!(harness.state().tools.iter().any(|tool| tool.title() == "Insights"), "the Insights window stays open");

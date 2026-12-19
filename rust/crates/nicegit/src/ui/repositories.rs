@@ -17,6 +17,7 @@ impl NiceGitApp {
             ui.horizontal(|ui| {
                 if widgets::framed_icon_button(ui, icon::SIDEBAR_SIMPLE, tr("Hide repositories"), true).clicked() {
                     self.settings.show_repositories = false;
+                    self.settings.pin_repositories = false;
                 }
                 ui.label(RichText::new(tr("Repositories")).strong().size(15.0));
             });

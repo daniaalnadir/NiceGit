@@ -1,0 +1,61 @@
+Also edited by another agent	También editado por otro agente
+Ask AI	Preguntar a la IA
+Ask locally	Consultar localmente
+Context	Contexto
+Continue here	Continuar aquí
+Focus	Enfoque
+Goal, decisions, test results and next steps	Objetivo, decisiones, pruebas y próximos pasos
+Guide	Guía
+HEAD changed. Review the saved notes and refresh the context.	HEAD cambió. Revisa las notas y actualiza el contexto.
+Handover	Traspaso
+Include open diff	Incluir diff abierto
+Include selected lines	Incluir líneas elegidas
+Local model	Modelo local
+New agent…	Nuevo agente…
+New worktrees start from a commit. Uncommitted files stay here.	Los worktrees parten de un commit. Los cambios sin confirmar quedan aquí.
+Overview	Resumen
+Partly staged	Preparado en parte
+Recent commits	Commits recientes
+Recovery	Recuperación
+Refresh context	Actualizar contexto
+Review the text below. Remove private data before sharing.	Revisa el texto y elimina los datos privados antes de compartir.
+Save notes locally	Guardar notas localmente
+Saved	Guardado
+Shorten the context before sending.	Acorta el contexto antes de enviar.
+Show guidance	Mostrar ayuda
+Stage chooses what goes into your next commit. Press Stage beside hello.txt.	Preparar elige qué incluir en el próximo commit. Pulsa Preparar junto a hello.txt.
+Start with a sentence and keep the task under 28 KB.	Empieza con una frase y usa menos de 28 KB.
+Starts a new agent session in this worktree. The agent may edit files.	Inicia un agente aquí. Puede editar archivos.
+Try Push to copy your commit to the practice remote on this computer. To practise Undo instead, use it before pushing.	Push copia el commit al remoto de práctica de este equipo. Prueba Deshacer antes de enviarlo.
+What should the agent do?	¿Qué debe hacer el agente?
+Save checkpoint	Guardar punto de control
+Checkpoint saved.	Punto guardado.
+No new changes to save.	No hay cambios nuevos.
+Choose which edits go into your next local commit.	Elige cambios para tu próximo commit local.
+Send your local commits to the remote branch.	Envía tus commits a la rama remota.
+Set changes aside and bring them back later.	Guarda cambios para recuperarlos luego.
+Replay commits on another base. Commit IDs change.	Reaplica commits sobre otra base. Los ID cambian.
+Copy a commit onto the current branch.	Copia un commit a la rama actual.
+Move the branch back. A hard reset also replaces tracked files.	Retrocede la rama. Un reset duro reemplaza archivos rastreados.
+Resolve conflicts before committing.	Resuelve conflictos antes del commit.
+Review staged files before committing.	Revisa los archivos preparados.
+Review incoming commits before pulling.	Revisa los commits antes de hacer pull.
+Committed locally. Push to share.	Commit local. Haz push para compartir.
+Connect a remote to share this branch.	Conecta un remoto para compartir.
+Publish this branch to share it.	Publica la rama para compartirla.
+Explain	Explicar
+Tests	Pruebas
+Split commits	Dividir commits
+Pull request	Solicitud de cambios
+Release notes	Notas de versión
+Git plan	Plan Git
+Preview staged patch	Ver parche preparado
+Only small text patches can be copied.	Solo se copian parches de texto pequeños.
+Copy these staged changes into the new worktree	Copiar estos cambios al nuevo worktree
+Staged changes moved. Preview them again.	El índice cambió. Revisa de nuevo.
+Since handover	Desde el traspaso
+Agent changes	Cambios del agente
+CI results are for a different commit.	Los resultados de CI son de otro commit.
+Copy answer	Copiar respuesta
+AI review	Revisión con IA
+Include staged diff	Incluir diff preparado

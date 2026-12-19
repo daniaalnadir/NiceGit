@@ -1218,6 +1218,10 @@ impl NiceGitApp {
         let on_branch = snapshot.is_on_branch();
         let clean = snapshot.status.is_empty() && snapshot.operation.is_none();
         let is_head = snapshot.head_hash.as_deref() == Some(commit.hash.as_str());
+        if ui.button(tr("Ask AI")).clicked() {
+            self.ask_about(format!("{} {}", commit.hash, commit.subject));
+            ui.close();
+        }
         ui.set_min_width(260.0);
         for branch in snapshot.branches.iter().filter(|b| b.tip == commit.hash && !b.is_current && !b.is_detached()) {
             if ui
