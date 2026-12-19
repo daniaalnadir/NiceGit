@@ -7,11 +7,12 @@ use std::sync::mpsc::{channel, Receiver, TryRecvError};
 
 use nicegit_core::diff::{DiffContext, DiffRequest};
 use nicegit_core::external::ExternalTools;
-use nicegit_core::{GitClient, Snapshot};
+use nicegit_core::{Branch, GitClient, Snapshot};
 
 use crate::worker::ActionResult;
 
 pub mod absorb;
+pub mod agents;
 pub mod apply_patch;
 pub mod archive;
 pub mod bisect;
@@ -105,6 +106,13 @@ pub enum Request {
     OpenMergeTool(String),
     /// Switch to the repository the pull request is in, then open its Check out dialog.
     CheckOut(CheckOutRequest),
+    /// Open the worktree and start a coding agent in a new terminal tab there.
+    LaunchAgent { worktree: PathBuf, program: String, args: Vec<String> },
+    /// Ask to merge a branch into the checked-out one, with the usual preview and confirmation.
+    Merge(Branch),
+    /// Open Create pull request for a local branch.
+    #[allow(clippy::enum_variant_names)]
+    CreatePullRequest(String),
 }
 
 /// What a tool sees of the app each frame.
@@ -163,6 +171,22 @@ impl<'a> Ctx<'a> {
     /// shows that repository first, and the dialog refuses to run if its checkout has moved.
     pub fn check_out_pull_request(&mut self, request: CheckOutRequest) {
         self.requests.push(Request::CheckOut(request));
+    }
+
+    /// Opens the worktree at `worktree` and starts `program` with `args` in a new terminal tab
+    /// there. The app refuses while an action runs or the editor has unsaved text.
+    pub fn launch_agent(&mut self, worktree: PathBuf, program: String, args: Vec<String>) {
+        self.requests.push(Request::LaunchAgent { worktree, program, args });
+    }
+
+    /// Asks to merge `branch` into the checked-out branch, with the usual preview and confirmation.
+    pub fn request_merge(&mut self, branch: Branch) {
+        self.requests.push(Request::Merge(branch));
+    }
+
+    /// Opens Create pull request for the local branch named `name`.
+    pub fn create_pull_request(&mut self, name: impl Into<String>) {
+        self.requests.push(Request::CreatePullRequest(name.into()));
     }
 
     /// The diff options the app settings ask for: whitespace and context.

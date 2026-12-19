@@ -806,6 +806,8 @@ impl GitClient {
                 }
             }
         }
+        let mut worktrees = parse_worktrees(&outputs[4]);
+        crate::agents::attach_agent_records(&mut worktrees);
         let mut snapshot = Snapshot {
             root_path: root.to_string_lossy().into_owned(),
             name: root.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default(),
@@ -817,7 +819,7 @@ impl GitClient {
             remotes: parse_remotes(&outputs[3]),
             remote_fetch_addresses: parse_remote_addresses(&outputs[3], "fetch"),
             remote_push_addresses: parse_remote_addresses(&outputs[3], "push"),
-            worktrees: parse_worktrees(&outputs[4]),
+            worktrees,
             stashes: parse_stashes(&outputs[8]),
             head_hash,
             ..Snapshot::default()

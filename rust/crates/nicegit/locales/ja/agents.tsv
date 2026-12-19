@@ -1,0 +1,36 @@
+A branch with that name already exists.	その名前のブランチは既にあります。
+Agent	エージェント
+Agent worktrees	エージェントのワークツリー
+Agents	エージェント
+Agents…	エージェント…
+Choose a commit to start from.	開始するコミットを選んでください。
+Choose a parent folder.	親フォルダーを選んでください。
+Could not start the agent in a terminal.	ターミナルでエージェントを起動できませんでした。
+Could not start the agent: PowerShell is needed.	エージェントを起動できませんでした: PowerShell が必要です。
+Create pull request…	プルリクエストを作成…
+Describe the task first.	先にタスクを書いてください。
+Describe the task, as you would to a colleague	同僚に頼むように、タスクを書いてください
+Discard…	破棄…
+Give a coding agent a task. NiceGit makes a new worktree on its own branch, opens it, and starts the agent in the terminal there.	コーディングエージェントにタスクを渡します。NiceGit は専用のブランチで新しいワークツリーを作成し、それを開いて、そこでターミナルからエージェントを起動します。
+HEAD (detached)	HEAD (デタッチ)
+Merge into {branch}…	{branch} にマージ…
+Name the branch.	ブランチ名を入力してください。
+No agent worktrees yet. Start one above, or open a repository where Claude Code, Codex or Cursor made worktrees.	エージェントのワークツリーはまだありません。上で開始するか、Claude Code、Codex、Cursor がワークツリーを作成したリポジトリを開いてください。
+No uncommitted changes	未コミットの変更はありません
+Publish {branch} to a GitHub or GitLab remote first, then create its pull request.	{branch} を GitHub または GitLab のリモートに公開してから、プルリクエストを作成してください。
+Reading its progress	進捗を読み取り中
+Remove this worktree and its folder, after review. Its uncommitted files are saved as a snapshot first.	確認したうえで、このワークツリーとそのフォルダーを削除します。未コミットのファイルは先にスナップショットとして保存されます。
+Review changes	変更を確認
+Runs `{program}` in the built-in terminal. It must be installed and on your PATH.	内蔵ターミナルで `{program}` を実行します。インストール済みで PATH に含まれている必要があります。
+Save or close the file you are editing before starting an agent.	エージェントを開始する前に、編集中のファイルを保存するか閉じてください。
+Start a coding agent in a new worktree, and review its work	新しいワークツリーでコーディングエージェントを開始し、その作業を確認します
+Start agent	エージェントを開始
+Start an agent	エージェントを開始
+Start an agent…	エージェントを開始…
+Started {agent} in {folder}.	{folder} で {agent} を開始しました。
+Started {time}	開始: {time}
+Task	タスク
+That folder already exists.	そのフォルダーは既に存在します。
+The branch moved after it was shown. Review it again.	表示後にブランチが移動しました。もう一度確認してください。
+detached	デタッチ
+since {base}	{base} からの変化

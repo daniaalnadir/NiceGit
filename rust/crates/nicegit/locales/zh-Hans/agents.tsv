@@ -1,0 +1,36 @@
+A branch with that name already exists.	已存在同名分支。
+Agent	智能体
+Agent worktrees	智能体工作树
+Agents	智能体
+Agents…	智能体…
+Choose a commit to start from.	请选择起始提交。
+Choose a parent folder.	请选择父文件夹。
+Could not start the agent in a terminal.	无法在终端中启动智能体。
+Could not start the agent: PowerShell is needed.	无法启动智能体：需要 PowerShell。
+Create pull request…	创建拉取请求…
+Describe the task first.	请先描述任务。
+Describe the task, as you would to a colleague	像对同事那样描述任务
+Discard…	放弃…
+Give a coding agent a task. NiceGit makes a new worktree on its own branch, opens it, and starts the agent in the terminal there.	把任务交给编程智能体。NiceGit 会在独立分支上新建工作树，打开它，并在终端中于该处启动智能体。
+HEAD (detached)	HEAD（分离）
+Merge into {branch}…	合并到 {branch}…
+Name the branch.	请为分支命名。
+No agent worktrees yet. Start one above, or open a repository where Claude Code, Codex or Cursor made worktrees.	还没有智能体工作树。可在上方启动一个，或打开 Claude Code、Codex 或 Cursor 创建过工作树的仓库。
+No uncommitted changes	没有未提交的更改
+Publish {branch} to a GitHub or GitLab remote first, then create its pull request.	请先把 {branch} 发布到 GitHub 或 GitLab 远程仓库，再创建其拉取请求。
+Reading its progress	正在读取其进度
+Remove this worktree and its folder, after review. Its uncommitted files are saved as a snapshot first.	审阅后移除此工作树及其文件夹。其未提交的文件会先保存为快照。
+Review changes	查看更改
+Runs `{program}` in the built-in terminal. It must be installed and on your PATH.	在内置终端中运行 `{program}`。它必须已安装并位于 PATH 中。
+Save or close the file you are editing before starting an agent.	启动智能体前，请保存或关闭正在编辑的文件。
+Start a coding agent in a new worktree, and review its work	在新工作树中启动编程智能体，并查看其工作
+Start agent	启动智能体
+Start an agent	启动智能体
+Start an agent…	启动智能体…
+Started {agent} in {folder}.	已在 {folder} 中启动 {agent}。
+Started {time}	启动于 {time}
+Task	任务
+That folder already exists.	该文件夹已存在。
+The branch moved after it was shown. Review it again.	分支在显示后已移动。请重新查看。
+detached	分离
+since {base}	自 {base} 以来
