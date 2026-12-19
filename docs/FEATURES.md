@@ -55,6 +55,16 @@ See [Contributing](../CONTRIBUTING.md), [Security](../SECURITY.md), and
 - Browse linked worktree folders and branches, and open another checkout from the sidebar.
 - Open a worktree, show it in the file manager, or copy its path from the worktree context menu.
 - Create a linked worktree for an existing local branch from its context menu, on a new branch from any branch or commit ("New worktree from here…", "Create worktree here…"), or at a detached commit.
+- Start a coding agent from Agents (Repository menu, command palette, or the Worktrees window):
+  describe a task, choose Claude Code (`claude`), Codex (`codex`) or Cursor (`cursor-agent`), and
+  the branch or commit to start from. NiceGit creates a worktree on a new `agent/…` branch named
+  after the task, opens it, and runs the agent in a new tab of the built-in terminal, through a
+  login shell so your PATH applies; the task reaches the agent exactly as typed. When the agent
+  exits, the tab keeps a shell. The task is saved in the worktree's own Git folder, so it is
+  removed with the worktree. The window lists every agent worktree, newest first, with its task,
+  uncommitted files, and the commits, files and lines it has added since its starting branch,
+  and offers Open, Review changes, Merge into the current branch, Create pull request, and
+  Discard, which removes the worktree after saving its uncommitted files as a snapshot.
 - See every worktree's state at a glance: the sidebar shows each worktree's changed-file count, a lock, and a robot for worktrees made by coding agents (Claude Code, Codex, Cursor); the Worktrees window adds the HEAD commit, staged, changed, untracked and conflicted counts, and ahead/behind. The status refreshes in the background every few seconds.
 - Switch worktrees from the toolbar's Worktree picker or the command palette ("Open worktree …"). Branches checked out in another worktree carry a folder mark on the graph, and a detached worktree's commit is labelled with its folder.
 - Lock a worktree (with a reason) and unlock it, move it to another folder, and repair its links, from the Worktrees window or the sidebar.

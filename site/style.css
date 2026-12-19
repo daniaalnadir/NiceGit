@@ -227,6 +227,7 @@ nav .nav-download:hover { background: #0a1f13; }
 
 /* Features: full-width courses, one variety each. */
 .course { padding: 104px 0; background: var(--face); }
+.course.blossom { background: #fde1ec; }
 .course.mint { background: #d8f6ea; }
 .course.lavender { background: #e7defd; }
 .course.peach { background: #ffe3cf; }

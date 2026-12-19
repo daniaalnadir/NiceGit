@@ -138,12 +138,23 @@ pub struct TerminalSession {
 impl TerminalSession {
     /// Starts the user's shell as a login shell in `cwd`.
     pub fn new(ctx: &egui::Context, cwd: &Path) -> io::Result<Self> {
+        Self::spawn(ctx, cwd, &shell_candidates())
+    }
+
+    /// Starts `program` with `args` in `cwd`, as a login shell runs it. When the program exits, a
+    /// login shell continues in the same tab. See `program_candidates`.
+    pub fn with_program(ctx: &egui::Context, cwd: &Path, program: &str, args: &[String]) -> io::Result<Self> {
+        Self::spawn(ctx, cwd, &program_candidates(program, args))
+    }
+
+    /// Starts a session from the first candidate that starts on a pseudo-terminal.
+    fn spawn(ctx: &egui::Context, cwd: &Path, candidates: &[(String, Vec<String>)]) -> io::Result<Self> {
         let shared = Arc::new(Shared::default());
         let listener = Listener { ctx: ctx.clone(), shared: Arc::clone(&shared) };
         let size = WindowSize { num_cols: 80, num_lines: 24, cell_width: 8, cell_height: 16 };
         *lock(&shared.size) = Some(size);
 
-        let pty = spawn_pty(cwd, size)?;
+        let pty = spawn_pty(cwd, size, candidates)?;
         let term = Arc::new(FairMutex::new(Term::new(Config::default(), &grid_size(size), listener.clone())));
         // Drains the shell's output after it exits, so its last lines stay visible.
         let event_loop = EventLoop::new(Arc::clone(&term), listener, pty, true, false)?;
@@ -806,18 +817,18 @@ fn paint(ui: &egui::Ui, rect: Rect, metrics: &Metrics, palette: &Palette, focuse
 }
 
 /// Starts a shell on a new pseudo-terminal, trying each candidate in turn.
-fn spawn_pty(cwd: &Path, size: WindowSize) -> io::Result<tty::Pty> {
+fn spawn_pty(cwd: &Path, size: WindowSize, candidates: &[(String, Vec<String>)]) -> io::Result<tty::Pty> {
     let mut env = HashMap::from([("TERM".to_string(), "xterm-256color".to_string()), ("COLORTERM".to_string(), "truecolor".to_string())]);
     // In a profile's repository, Git commands typed here use the profile's settings too.
     if let Some(identity) = nicegit_core::runner::profile_identity_for(cwd) {
         env.extend(identity.shell_environment());
     }
     let mut error = None;
-    for (program, args) in shell_candidates() {
+    for (program, args) in candidates {
         // `..Default::default()` is only needed on Windows, where `Options` has `escape_args`.
         #[allow(clippy::needless_update)]
         let options = tty::Options {
-            shell: Some(Shell::new(program, args)),
+            shell: Some(Shell::new(program.clone(), args.clone())),
             working_directory: Some(cwd.to_path_buf()),
             drain_on_exit: true,
             env: env.clone(),
@@ -829,6 +840,68 @@ fn spawn_pty(cwd: &Path, size: WindowSize) -> io::Result<tty::Pty> {
         }
     }
     Err(error.unwrap_or_else(|| io::Error::other("no shell could be started")))
+}
+
+/// The programs to try for an agent, with their arguments. On Unix the agent runs inside a login
+/// shell, which the shell then replaces with a login shell when the agent exits. On Windows only
+/// PowerShell is tried: the caller falls back to a plain shell when it cannot start.
+#[cfg(unix)]
+fn program_candidates(program: &str, args: &[String]) -> Vec<(String, Vec<String>)> {
+    shell_candidates()
+        .into_iter()
+        .filter(|(shell, _)| is_posix_shell(shell))
+        .map(|(shell, _)| (shell.clone(), program_shell_args(&shell, program, args)))
+        .collect()
+}
+
+/// Whether `shell` reads `"$@"` and `$0` as a POSIX shell does. Shells such as fish do not, so the
+/// agent then starts through the system's fallback shell, which `shell_candidates` always lists.
+#[cfg(unix)]
+fn is_posix_shell(shell: &str) -> bool {
+    let name = Path::new(shell).file_name().and_then(|name| name.to_str()).unwrap_or("");
+    matches!(name, "sh" | "bash" | "zsh" | "dash" | "ksh" | "mksh" | "yash")
+}
+
+#[cfg(windows)]
+fn program_candidates(program: &str, args: &[String]) -> Vec<(String, Vec<String>)> {
+    vec![(
+        "powershell.exe".to_string(),
+        vec!["-NoLogo".to_string(), "-NoExit".to_string(), "-Command".to_string(), powershell_script(program, args)],
+    )]
+}
+
+/// The arguments of a login shell that runs `program` with `args` and then becomes a login shell.
+/// With `-c`, the word after the command string is `$0` and the rest are `$@`, so the program and
+/// its arguments reach it unchanged, with no shell quoting of the task text.
+#[cfg(unix)]
+fn program_shell_args(shell: &str, program: &str, args: &[String]) -> Vec<String> {
+    let mut out = vec!["-l".to_string(), "-c".to_string(), r#""$@"; exec "$0" -l"#.to_string(), shell.to_string(), program.to_string()];
+    out.extend(args.iter().cloned());
+    out
+}
+
+/// A PowerShell command that runs `program` with `args`, each as one single-quoted word. Every
+/// single quote is doubled, including the curly quotes PowerShell also reads as single quotes, and
+/// line breaks become spaces, since a line break would end the command.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn powershell_script(program: &str, args: &[String]) -> String {
+    let mut script = String::from("&");
+    for word in std::iter::once(program).chain(args.iter().map(String::as_str)) {
+        script.push_str(" '");
+        for character in word.chars() {
+            match character {
+                // PowerShell ends a single-quoted string at any of these, and doubling escapes each.
+                '\'' | '\u{2018}' | '\u{2019}' | '\u{201A}' | '\u{201B}' => {
+                    script.push(character);
+                    script.push(character);
+                }
+                '\r' | '\n' => script.push(' '),
+                other => script.push(other),
+            }
+        }
+        script.push('\'');
+    }
+    script
 }
 
 /// The shells to try, with their arguments.
@@ -876,6 +949,28 @@ fn group_for<'a>(groups: &'a mut Vec<Group>, cwd: &Path) -> &'a mut Group {
         }
     };
     &mut groups[index]
+}
+
+/// Starts `program` with `args` in a new tab of the shells for `cwd`, and makes it the active tab.
+/// When the agent cannot start, a plain shell is opened instead and the group says why.
+pub fn start_program_tab(ctx: &egui::Context, cwd: &Path, program: &str, args: &[String]) {
+    let mut registry = registry();
+    let group = group_for(&mut registry, cwd);
+    match TerminalSession::with_program(ctx, cwd, program, args) {
+        Ok(session) => {
+            group.tabs.push(session);
+            group.active = group.tabs.len() - 1;
+            group.error = None;
+        }
+        Err(_) => {
+            add_tab(group, ctx);
+            #[cfg(windows)]
+            let message = tr("Could not start the agent: PowerShell is needed.");
+            #[cfg(not(windows))]
+            let message = tr("Could not start the agent in a terminal.");
+            group.error = Some(message.to_string());
+        }
+    }
 }
 
 fn add_tab(group: &mut Group, ctx: &egui::Context) {
@@ -1144,5 +1239,46 @@ mod tests {
         assert!(group.tabs[0].screen_text().contains("attached-42"));
         drop(registry);
         drop(window);
+    }
+}
+
+#[cfg(test)]
+mod program_tests {
+    use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    fn agent_arguments_pass_through_a_login_shell_unquoted() {
+        let args = vec!["Fix the \"search\" box's $HOME\nnow".to_string(), "--flag".to_string()];
+        let argv = program_shell_args("/bin/zsh", "claude", &args);
+        assert_eq!(
+            argv,
+            vec![
+                "-l".to_string(),
+                "-c".to_string(),
+                r#""$@"; exec "$0" -l"#.to_string(),
+                "/bin/zsh".to_string(),
+                "claude".to_string(),
+                "Fix the \"search\" box's $HOME\nnow".to_string(),
+                "--flag".to_string(),
+            ]
+        );
+    }
+
+    #[test]
+    fn powershell_words_double_quotes_and_drop_line_breaks() {
+        assert_eq!(powershell_script("claude", &["it's".to_string()]), "& 'claude' 'it''s'");
+        assert_eq!(powershell_script("codex", &["one\r\ntwo\nthree".to_string()]), "& 'codex' 'one  two three'");
+        assert_eq!(powershell_script("cursor-agent", &[]), "& 'cursor-agent'");
+        assert_eq!(powershell_script("claude", &["don\u{2019}t".to_string()]), "& 'claude' 'don\u{2019}\u{2019}t'");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn agents_start_only_through_posix_shells() {
+        assert!(is_posix_shell("/bin/zsh"));
+        assert!(is_posix_shell("/opt/homebrew/bin/bash"));
+        assert!(!is_posix_shell("/opt/homebrew/bin/fish"));
+        assert!(!is_posix_shell("/usr/bin/nu"));
     }
 }

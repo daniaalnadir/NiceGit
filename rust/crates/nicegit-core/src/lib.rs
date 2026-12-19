@@ -4,6 +4,7 @@
 //! exactly like the user's own Git, including their configuration, hooks, and credentials.
 
 pub mod absorb;
+pub mod agents;
 pub mod ai_message;
 pub mod azure_devops;
 pub mod bisect;

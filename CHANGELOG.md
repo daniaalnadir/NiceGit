@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Agents (Repository menu, the command palette, or the Worktrees window) starts Claude Code,
+  Codex or Cursor on a task in a new worktree on its own branch, opens it, and runs the agent in
+  the built-in terminal. The window lists every agent's worktree with its task, uncommitted
+  files, and the commits and lines it has added, and opens it, reviews its changes, merges it,
+  creates its pull request, or discards it.
 - Worktree cards keep their height while each worktree's status is read, so their buttons no
   longer jump as it arrives.
 - Security hardening: programs in the terminal can no longer replace the clipboard through OSC 52,

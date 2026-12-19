@@ -1067,6 +1067,17 @@ fn website_screenshots() {
     run_until(&mut harness, 2, |_| false);
     save(&mut harness, &folder, "site-insights-peach");
 
+    // Agents: a task ready to hand to Claude Code, and the two agents' worktrees with their progress.
+    let mut harness = open(ColorTheme::Blossom, Appearance::Light);
+    harness.state_mut().open_tool(Box::new(crate::tools::agents::AgentsWindow::new()));
+    run_until(&mut harness, 10, |h| shows_text(h, "Agent worktrees"));
+    crate::ui_tests::type_into(&mut harness, "Task", "Add a 7-day forecast screen, with a test for the week's highs and lows");
+    // A home folder in place of the demo's temporary path.
+    crate::ui_tests::replace_text(&mut harness, "Parent folder", "/Users/ada/Projects/Weather.worktrees");
+    run_until(&mut harness, 10, |h| shows_text(h, "since main"));
+    run_until(&mut harness, 2, |_| false);
+    save(&mut harness, &folder, "site-agents-blossom");
+
     // Lavender, dark: the same history after dark.
     let mut harness = open(ColorTheme::Lavender, Appearance::Dark);
     save(&mut harness, &folder, "site-history-lavender-dark");
