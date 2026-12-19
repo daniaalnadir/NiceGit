@@ -8,7 +8,6 @@ use egui::{Key, KeyboardShortcut, Modifiers, RichText};
 use egui_phosphor::regular as icon;
 
 use crate::app::NiceGitApp;
-use crate::theme;
 use crate::tools::{self, Task};
 use crate::ui::changes;
 use crate::ui::palette::score;
@@ -141,9 +140,9 @@ impl NiceGitApp {
         let alt = if cfg!(target_os = "macos") { "Option" } else { "Alt" };
         let mut chosen: Option<(String, Open)> = None;
         let mut close = false;
-        let modal = egui::Modal::new(egui::Id::unique("go_to_file")).show(ctx, |ui| {
-            let c = theme::of(ui);
-            ui.set_width(580.0);
+        let modal = crate::ui::windows::modal(ctx, egui::Id::unique("go_to_file"), |ui| {
+            let c = crate::ui::reading_colors(ui);
+            ui.set_width(660.0_f32.min(ui.ctx().content_rect().width() - 64.));
             ui.horizontal(|ui| {
                 ui.label(RichText::new(icon::FILE_MAGNIFYING_GLASS).size(18.0).color(c.muted));
                 let field = ui.add(

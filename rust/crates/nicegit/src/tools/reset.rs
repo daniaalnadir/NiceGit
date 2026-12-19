@@ -117,7 +117,7 @@ impl ToolWindow for ResetWindow {
         );
         ui.add_space(10.0);
 
-        widgets::section(ui, tr("Mode"));
+        crate::ui::section_heading(ui, tr("Mode"));
         ui.add_space(2.0);
         for option in [ResetMode::Soft, ResetMode::Mixed, ResetMode::Hard] {
             mode_card(ui, &mut self.mode, option);

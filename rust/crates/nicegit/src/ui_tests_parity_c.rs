@@ -75,6 +75,8 @@ fn a_commit_draft_and_the_side_by_side_choice_survive_a_relaunch() {
         harness.key_press_modifiers(Modifiers::COMMAND, Key::Comma);
         wait(&mut harness, "the Settings window", |h| h.query_by_role_and_label(Role::CheckBox, "Show diffs side by side").is_some());
         settle(&mut harness);
+        harness.get_by_role_and_label(Role::Button, "Diffs").click();
+        harness.run_steps(8);
         harness.get_by_role_and_label(Role::CheckBox, "Show diffs side by side").click();
         harness.step();
         assert!(harness.state().settings.split_diff, "the choice is on before quitting");

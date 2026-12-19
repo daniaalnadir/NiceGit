@@ -1,4 +1,5 @@
 use egui::RichText;
+use egui_phosphor::regular as icon;
 
 use crate::app::NiceGitApp;
 use crate::i18n::{tr, tr_fmt};
@@ -33,6 +34,11 @@ fn tops_id() -> egui::Id {
 /// Marks where part `index` of Settings starts: scrolls there when the list asked for it, and
 /// notes where it is so the list can show which part is in view.
 fn settings_anchor(ui: &mut egui::Ui, index: usize) {
+    if index > 0 {
+        ui.add_space(5.);
+        ui.separator();
+        ui.add_space(5.);
+    }
     let marker = egui::Rect::from_min_size(ui.cursor().min, egui::vec2(1.0, 1.0));
     if ui.data(|data| data.get_temp::<usize>(jump_id())) == Some(index) {
         ui.scroll_to_rect(marker, Some(egui::Align::TOP));
@@ -47,15 +53,13 @@ fn settings_anchor(ui: &mut egui::Ui, index: usize) {
 
 /// The list of Settings' parts: a click scrolls to one, and the part in view is highlighted.
 /// The width of the list of sections on the left of Settings.
-const NAV_WIDTH: f32 = 132.0;
+pub(super) const NAV_WIDTH: f32 = 182.0;
 /// The size of a theme tile, and the gap between tiles.
 const TILE_SIZE: egui::Vec2 = egui::vec2(88.0, 80.0);
 const TILE_GAP: f32 = 8.0;
-/// The width of Settings' contents: the list, the rule beside it with the gaps either side
-/// (`item_spacing.x` is 8), and the row of theme tiles. The scroll bar floats over the contents,
-/// so it needs no room of its own.
-const SETTINGS_WIDTH: f32 =
-    NAV_WIDTH + 8.0 + 9.0 + 8.0 + TILE_SIZE.x * theme::ColorTheme::ALL.len() as f32 + TILE_GAP * (theme::ColorTheme::ALL.len() - 1) as f32;
+/// Allow breathing room around the navigation rule, theme tiles and scroll bar.
+pub(super) const SETTINGS_WIDTH: f32 =
+    NAV_WIDTH + 74.0 + TILE_SIZE.x * theme::ColorTheme::ALL.len() as f32 + TILE_GAP * (theme::ColorTheme::ALL.len() - 1) as f32;
 
 fn settings_nav(ui: &mut egui::Ui, viewport: egui::Rect) {
     let tops: Vec<f32> = ui.data(|data| data.get_temp(tops_id())).unwrap_or_default();
@@ -64,12 +68,12 @@ fn settings_nav(ui: &mut egui::Ui, viewport: egui::Rect) {
     let current = tops.iter().rposition(|&top| top <= line).unwrap_or(0);
     ui.vertical(|ui| {
         ui.set_width(NAV_WIDTH);
-        ui.spacing_mut().item_spacing.y = 2.0;
+        ui.spacing_mut().item_spacing.y = 4.0;
         ui.add_space(2.0);
+        let icons = [icon::GEAR_SIX, icon::PALETTE, icon::GIT_DIFF, icon::GIT_COMMIT, icon::FOLDER, icon::PLUG, icon::LAYOUT, icon::EYE];
         for (index, page) in settings_pages().into_iter().enumerate() {
             let selected = index == current;
-            let button = egui::Button::selectable(selected, page).min_size(egui::vec2(NAV_WIDTH, 26.0));
-            if ui.add(button).clicked() {
+            if super::section_button(ui, icons[index], page, selected, NAV_WIDTH).clicked() {
                 ui.data_mut(|data| data.insert_temp(jump_id(), index));
             }
         }
@@ -137,9 +141,12 @@ impl NiceGitApp {
         let max_height = (area.height() - 130.0).max(200.0);
         let window_id = egui::Id::unique("settings window");
         // A window's width includes its frame's margins and stroke.
-        let outer_width = SETTINGS_WIDTH + egui::Frame::window(&ctx.global_style()).total_margin().sum().x;
+        let frame = super::windows::frame(ctx);
+        let outer_width = (SETTINGS_WIDTH + frame.total_margin().sum().x).min(area.width() - 16.);
+
         egui::Window::new(tr("Settings"))
             .id(window_id)
+            .frame(frame)
             .open(&mut open)
             .collapsible(false)
             .resizable(false)
@@ -153,9 +160,10 @@ impl NiceGitApp {
             .default_pos(area.center())
             .constrain_to(area)
             .show(ctx, |ui| {
+              super::reading_style(ui);
               let viewport = ui.data(|data| data.get_temp::<egui::Rect>(egui::Id::unique("settings viewport"))).unwrap_or(egui::Rect::NOTHING);
               ui.horizontal_top(|ui| {
-              settings_nav(ui, viewport);
+              egui::ScrollArea::vertical().id_salt("settings navigation").max_width(NAV_WIDTH).max_height(max_height).show(ui,|ui|settings_nav(ui, viewport));
               // A rule beside the settings, drawn once their height is known. egui's separator
               // would take the row's whole height, which grows with the window every frame.
               let (rule, _) = ui.allocate_exact_size(egui::vec2(9.0, 0.0), egui::Sense::hover());
@@ -163,9 +171,11 @@ impl NiceGitApp {
                // The row around the list and the settings lays out left to right; the settings
                // themselves stack.
                ui.vertical(|ui| {
-                let c = theme::of(ui);
+                ui.set_width((ui.available_width()-15.).max(280.));
+                ui.spacing_mut().item_spacing.y=6.;
+                let c = super::reading_colors(ui);
                 settings_anchor(ui, 0);
-                widgets::section(ui, tr("General"));
+                super::section_heading(ui, tr("General"));
                 ui.horizontal(|ui| {
                     ui.label(tr("Language"));
                     let current = self.settings.language;
@@ -198,7 +208,7 @@ impl NiceGitApp {
                 );
                 ui.add_space(10.0);
                 settings_anchor(ui, 1);
-                widgets::section(ui, tr("Appearance"));
+                super::section_heading(ui, tr("Appearance"));
                 ui.horizontal(|ui| {
                     for (value, label) in [(Appearance::System, tr("System")), (Appearance::Light, tr("Light")), (Appearance::Dark, tr("Dark"))] {
                         ui.selectable_value(&mut self.settings.appearance, value, label);
@@ -210,8 +220,8 @@ impl NiceGitApp {
                 ui.add_space(2.0);
                 // With a separate dark theme, this row is the light one, so it previews in light.
                 let preview_dark = if separate { false } else { ui.visuals().dark_mode };
-                // One row of tiles also sets the window's width, which the footer's links need.
-                ui.horizontal(|ui| {
+                // Wrap tiles when zoom or the available width leaves less room.
+                ui.horizontal_wrapped(|ui| {
                     ui.spacing_mut().item_spacing = egui::vec2(TILE_GAP, 10.0);
                     for choice in theme::ColorTheme::ALL {
                         if theme_tile(ui, choice, self.settings.color_theme == choice, preview_dark).clicked() {
@@ -224,7 +234,7 @@ impl NiceGitApp {
                 if self.settings.use_dark_theme {
                     ui.label(RichText::new(tr("Dark mode theme")).small().color(c.muted));
                     ui.add_space(2.0);
-                    ui.horizontal(|ui| {
+                    ui.horizontal_wrapped(|ui| {
                         ui.spacing_mut().item_spacing = egui::vec2(TILE_GAP, 10.0);
                         for choice in theme::ColorTheme::ALL {
                             if theme_tile(ui, choice, self.settings.dark_color_theme == choice, true).clicked() {
@@ -234,7 +244,7 @@ impl NiceGitApp {
                     });
                 }
                 ui.add_space(10.0);
-                widgets::section(ui, tr("Graph colours"));
+                super::section_heading(ui, tr("Graph colours"));
                 for palette in [GraphPalette::Standard, GraphPalette::ColorBlindSafe, GraphPalette::Muted, GraphPalette::Pastel] {
                     ui.horizontal(|ui| {
                         // A fixed-width label column keeps every row's swatches at the same x.
@@ -257,7 +267,7 @@ impl NiceGitApp {
                 }
                 ui.add_space(10.0);
                 settings_anchor(ui, 2);
-                widgets::section(ui, tr("Diffs"));
+                super::section_heading(ui, tr("Diffs"));
                 reload_diff |=
                     crate::tools::widgets::checkbox(ui, true, &mut self.settings.ignore_whitespace, tr("Hide whitespace-only changes"))
                         .changed();
@@ -293,7 +303,7 @@ impl NiceGitApp {
                 );
                 ui.add_space(10.0);
                 settings_anchor(ui, 3);
-                widgets::section(ui, tr("Committing"));
+                super::section_heading(ui, tr("Committing"));
                 ui.horizontal(|ui| {
                     ui.label("Conventional Commits");
                     for choice in crate::conventional::ConventionalCommits::ALL {
@@ -308,7 +318,7 @@ impl NiceGitApp {
                 self.claude_section(ui);
                 ui.add_space(10.0);
                 settings_anchor(ui, 4);
-                widgets::section(ui, tr("Repository"));
+                super::section_heading(ui, tr("Repository"));
                 crate::tools::widgets::checkbox(
                     ui,
                     true,
@@ -361,7 +371,7 @@ impl NiceGitApp {
                 .response
                 .on_hover_text(tr("The Clone dialog fills in its destination from this folder. The first clone's parent folder is remembered when none is set."));
                 ui.add_space(10.0);
-                widgets::section(ui, tr("Snapshots"));
+                super::section_heading(ui, tr("Snapshots"));
                 crate::tools::widgets::checkbox(ui, true, &mut self.settings.snapshots_enabled, tr("Save snapshots of my working files"));
                 ui.add_space(4.0);
                 ui.horizontal(|ui| {
@@ -382,15 +392,15 @@ impl NiceGitApp {
                         .color(c.muted),
                 );
                 ui.add_space(10.0);
-                widgets::section(ui, tr("Custom actions"));
+                super::section_heading(ui, tr("Custom actions"));
                 self.custom_actions_section(ui);
                 ui.add_space(10.0);
                 settings_anchor(ui, 5);
-                widgets::section(ui, "GitHub");
+                super::section_heading(ui, "GitHub");
                 ui.checkbox(&mut self.settings.show_branch_checks, tr("Show pull request checks on branches"))
                     .on_hover_text(tr("A dot on a branch's label and in the sidebar shows whether its open pull or merge request's checks passed, failed, or are pending. Turning this off also stops reading them."));
                 ui.add_space(10.0);
-                widgets::section(ui, "GitHub Enterprise");
+                super::section_heading(ui, "GitHub Enterprise");
                 let mut draft = ui
                     .ctx()
                     .data(|data| data.get_temp::<String>(draft_id))
@@ -419,7 +429,7 @@ impl NiceGitApp {
                 }
                 ui.ctx().data_mut(|data| data.insert_temp(draft_id, draft));
                 ui.add_space(10.0);
-                widgets::section(ui, "GitLab");
+                super::section_heading(ui, "GitLab");
                 // As the GitHub Enterprise text, a draft kept while the window is open.
                 let gitlab_draft_id = egui::Id::unique("gitlab_hosts_draft");
                 let mut gitlab_draft = ui
@@ -452,7 +462,7 @@ impl NiceGitApp {
                 self.issue_links_section(ui);
                 ui.add_space(10.0);
                 settings_anchor(ui, 6);
-                widgets::section(ui, tr("Layout"));
+                super::section_heading(ui, tr("Layout"));
                 ui.horizontal(|ui| {
                     ui.label(tr("Interface size"));
                     let zoom = ctx.zoom_factor();
@@ -483,7 +493,7 @@ impl NiceGitApp {
                 }
                 ui.add_space(10.0);
                 settings_anchor(ui, 7);
-                widgets::section(ui, tr("Accessibility"));
+                super::section_heading(ui, tr("Accessibility"));
                 let mut larger = self.settings.larger_text;
                 let larger_box = widgets::checkbox(ui, true, &mut larger, tr("Larger text"))
                     .on_hover_text(tr("Draws the interface a quarter larger again, on top of the interface size"));
@@ -507,7 +517,7 @@ impl NiceGitApp {
               });
                 // The version and shortcuts stay below the scrolling settings, always in view.
                 ui.separator();
-                let c = theme::of(ui);
+                let c = super::reading_colors(ui);
                 ui.horizontal(|ui| {
                     ui.label(RichText::new(format!("NiceGit {}", env!("CARGO_PKG_VERSION"))).small().color(c.muted));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -543,8 +553,8 @@ impl NiceGitApp {
     /// The Issue links section: whether `#123` links to the host, and the custom rules with their
     /// inline form. A rule is saved only when it checks out; the problem is shown otherwise.
     fn issue_links_section(&mut self, ui: &mut egui::Ui) {
-        let c = theme::of(ui);
-        widgets::section(ui, tr("Issue links"));
+        let c = super::reading_colors(ui);
+        super::section_heading(ui, tr("Issue links"));
         crate::tools::widgets::checkbox(ui, true, &mut self.settings.link_host_issues, tr("Link #123 to the repository's host"));
         ui.label(
             RichText::new(

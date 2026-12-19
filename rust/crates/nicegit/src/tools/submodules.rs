@@ -180,7 +180,7 @@ impl SubmodulesWindow {
     fn add_form(&mut self, ui: &mut Ui, cx: &mut Ctx) {
         let c = theme::of(ui);
         let idle = cx.idle;
-        widgets::section(ui, tr("Add a submodule"));
+        crate::ui::section_heading(ui, tr("Add a submodule"));
         ui.label(
             RichText::new(tr(
                 "Clones the repository at this URL into the path, then stages the new .gitmodules entry and gitlink for commit.",
@@ -256,20 +256,15 @@ impl ToolWindow for SubmodulesWindow {
         let loading = self.list.is_some();
         let listed = !self.submodules.is_empty();
 
-        ui.horizontal(|ui| {
-            ui.label(
-                RichText::new(tr(
-                    "Submodules are repositories nested in this one. Each is checked out at the commit this repository records.",
-                ))
+        ui.label(
+            RichText::new(tr("Submodules are repositories nested in this one. Each is checked out at the commit this repository records."))
                 .color(c.muted),
-            );
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.button(format!("{}  {}", icon::ARROWS_CLOCKWISE, tr("Refresh"))).clicked() {
-                    self.stale = true;
-                }
-            });
-        });
+        );
         ui.horizontal_wrapped(|ui| {
+            if ui.button(format!("{}  {}", icon::ARROWS_CLOCKWISE, tr("Refresh"))).clicked() {
+                self.stale = true;
+            }
+
             if ui.add_enabled(idle && listed, egui::Button::new(format!("{}  {}", icon::ARROWS_CLOCKWISE, tr("Update all")))).clicked() {
                 cx.act(tr("Update all submodules"), |client, dir| {
                     client.update_submodules(dir)?;

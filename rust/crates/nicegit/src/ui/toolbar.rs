@@ -624,6 +624,7 @@ impl NiceGitApp {
                 if ui.button(format!("{}  {}", icon::SIDEBAR_SIMPLE, tr("Show all in the sidebar"))).clicked() {
                     ui.close();
                     self.settings.show_repositories = true;
+                    self.settings.pin_repositories = true;
                     self.settings.recent_repositories_open = true;
                     self.settings.forget_missing_recent();
                 }

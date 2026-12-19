@@ -312,6 +312,7 @@ pub struct CommitTree {
 
 /// One open repository tab.
 pub struct Repo {
+    pub desk: crate::ui::desk::Desk,
     pub path: PathBuf,
     /// Shared so the Changes panel can hold it while drawing, without copying the whole snapshot.
     pub snapshot: Option<Arc<Snapshot>>,
@@ -578,6 +579,7 @@ impl Repo {
             path,
             snapshot: None,
             change_lists: None,
+            desk: Default::default(),
             error: None,
             rows: Vec::new(),
             lanes: 1,
@@ -3313,23 +3315,28 @@ impl NiceGitApp {
         let mut requests = Vec::new();
         let mut closed = Vec::new();
         let mut blocked_close = false;
+        let checks = self.shown_requests();
         for (index, tool) in self.tools.iter_mut().enumerate() {
             let mut open = true;
             // Windows stay within the app window, so their buttons are never off-screen.
             let screen = ctx.content_rect();
-            // Three widths keep windows consistent: forms, lists, and wide diff views.
+            // Forms, lists, sectioned tools and wide comparisons have consistent widths.
             let wanted = tool.default_size();
-            let width = if wanted.x <= 600.0 {
-                540.0
-            } else if wanted.x <= 840.0 {
-                720.0
+            let key = tool.id();
+            let width = if wanted.x <= 600. {
+                620.
+            } else if wanted.x <= 840. {
+                832.
+            } else if wanted.x <= 960. {
+                952.
             } else {
-                980.0
+                1060.
             };
-            let size = egui::vec2(width, wanted.y).min(screen.size() - egui::vec2(40.0, 60.0));
-            let window_id = egui::Id::unique(("tool", tool.id()));
+            let size = egui::vec2(width, wanted.y + 68.).min(screen.size() - egui::vec2(40.0, 60.0));
+            let window_id = egui::Id::unique(("tool", key));
             let title = tool.title();
             egui::Window::new(title.as_str())
+                .frame(crate::ui::windows::frame(ctx))
                 .id(window_id)
                 .pivot(egui::Align2::CENTER_CENTER)
                 .default_pos(screen.center())
@@ -3340,7 +3347,9 @@ impl NiceGitApp {
                 .resizable(true)
                 .open(&mut open)
                 .show(ctx, |ui| {
+                    crate::ui::reading_style(ui);
                     let mut cx = Ctx::new(&path, &snapshot, idle, &mut requests);
+                    cx.checks = checks.clone();
                     cx.ignore_whitespace = request.ignore_whitespace;
                     cx.image_diff_mode = image_mode;
                     cx.diff_context = request.context;
@@ -3389,6 +3398,7 @@ impl NiceGitApp {
                 self.open_in_merge_tool(&path, &context);
             }
             Request::CheckOut(request) => self.check_out_from_launchpad(request),
+            Request::ReviewAgent { task, base, head } => self.review_agent(task, base, head),
             Request::LaunchAgent { worktree, program, args } => {
                 let context = self.worker.context.clone();
                 self.launch_agent(&context, worktree, &program, &args);

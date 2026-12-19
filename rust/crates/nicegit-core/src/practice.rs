@@ -48,6 +48,10 @@ impl GitClient {
         write_file(&directory.join("notes.md"), "Things to try\n")?;
         self.commit_all(&directory, "Add notes")?;
 
+        // Keep the practice remote inside this disposable repository, outside the working tree.
+        self.run(&["init", "--bare", "-q", "-b", "main", ".git/practice.git"], &directory)?;
+        self.run(&["remote", "add", "practice", ".git/practice.git"], &directory)?;
+        self.run(&["push", "-u", "practice", "refs/heads/main:refs/heads/main"], &directory)?;
         append_file(&directory.join("hello.txt"), "Your first change.\n")?;
         Ok(directory)
     }

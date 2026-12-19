@@ -704,3 +704,41 @@ button to end a session, with confirmation; an exited shell can be restarted.
 
 NiceGit is released under the MIT License.
 Dependencies retain their own licenses; see [Third-Party Notices](../THIRD_PARTY_NOTICES.md).
+
+## Workspace and review
+
+- Overview adapts to window width. Graph gives branches and commit subjects more space. Changes
+  brings the working files back alongside history. Focus (F8) expands the current graph or diff
+  without clearing its selection. Press F8 again to return to the previous layout.
+- Guide explains common commands and lets you hide the hints or practise in a separate repository.
+  The practice remote lives inside that repository on your computer. Push there to see how a
+  remote branch catches up. Try Undo before pushing to see what happens to the staged changes.
+- Recovery brings together Undo, Undo discard, Snapshots and Recover lost work. A checkpoint uses
+  the existing working-file snapshot mechanism. Its normal size and retention limits apply.
+
+## Preparing a task for an agent
+
+1. Choose Ask AI from the workspace, command palette, or the menu for a changed file, branch or
+   commit. Choose a starting prompt or type your own. Prompts for splitting commits, Git plans
+   and conflict resolution ask for proposals. NiceGit does not execute generated commands.
+2. Inspect the context. File names and status are included initially. You can append selected
+   diff lines, a staged diff, recent commits or the commits since a reachable release tag.
+   An agent review includes the original task and a bounded comparison between its starting
+   commit and branch tip. Add uncommitted edits separately. The GitHub checks import verifies
+   that the pull request head matches the selected checkout's commit.
+3. Save handover notes explicitly. They are stored as plain text in local settings per checkout
+   and branch. Clear the notes and save again to remove them. After HEAD moves, refresh the
+   context and use Since handover to compare against the saved commit before replacing the notes.
+4. Remove sensitive text. Use Copy for a manual handoff or Ask locally with an installed local
+   Ollama model. NiceGit posts to 127.0.0.1:11434. Check the model and server configuration
+   before using private code. An external agent can access files and run commands independently
+   of what you include in the prompt. Its task is passed as a process argument and a new task
+   is saved in the worktree's Git administration folder.
+5. New agent opens the Agents form. Choose the starting branch and agent, then review the task
+   before starting it. Preview staged patch can copy the displayed small text patch into a
+   new worktree as unstaged edits. Later working-file edits stay in the source. If applying
+   the patch fails, inspect the new worktree before retrying. The agent will not start.
+   Continue here launches a fresh session in the current agent worktree using the selected CLI.
+6. The Agents view reports file overlap across worktrees, including committed changes. An
+   overlap is a reason to compare the changes, not proof of a merge conflict. GitHub check
+   links open the request details. Use the normal diff and merge preview before integrating.

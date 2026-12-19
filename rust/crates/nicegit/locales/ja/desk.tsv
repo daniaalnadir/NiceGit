@@ -1,0 +1,61 @@
+Also edited by another agent	他のエージェントも編集
+Ask AI	AI に質問
+Ask locally	ローカルで質問
+Context	コンテキスト
+Continue here	ここで続ける
+Focus	集中
+Goal, decisions, test results and next steps	目標、決定事項、テスト結果、次の手順
+Guide	ガイド
+HEAD changed. Review the saved notes and refresh the context.	HEAD が変わりました。メモを確認して更新してください。
+Handover	引き継ぎ
+Include open diff	開いた差分を含める
+Include selected lines	選択行を含める
+Local model	ローカルモデル
+New agent…	新しいエージェント…
+New worktrees start from a commit. Uncommitted files stay here.	新しい作業ツリーはコミットから始まり、未コミットの変更はここに残ります。
+Overview	概要
+Partly staged	一部ステージ済み
+Recent commits	最近のコミット
+Recovery	復旧
+Refresh context	コンテキストを更新
+Review the text below. Remove private data before sharing.	共有前に内容を確認し、個人情報を削除してください。
+Save notes locally	メモをローカルに保存
+Saved	保存済み
+Shorten the context before sending.	送信前に内容を短くしてください。
+Show guidance	ヒントを表示
+Stage chooses what goes into your next commit. Press Stage beside hello.txt.	次のコミットに含める変更を選びます。hello.txt の横でステージしてください。
+Start with a sentence and keep the task under 28 KB.	文章で始め、28 KB 未満にしてください。
+Starts a new agent session in this worktree. The agent may edit files.	この作業ツリーでファイルを編集できるエージェントを開始します。
+Try Push to copy your commit to the practice remote on this computer. To practise Undo instead, use it before pushing.	プッシュするとこの PC の練習用リモートにコピーされます。元に戻す操作はプッシュ前に試してください。
+What should the agent do?	依頼する内容
+Save checkpoint	チェックポイントを保存
+Checkpoint saved.	保存しました。
+No new changes to save.	新しい変更はありません。
+Choose which edits go into your next local commit.	次のローカルコミットに含める変更を選択します。
+Send your local commits to the remote branch.	コミットをリモートブランチに送ります。
+Set changes aside and bring them back later.	変更を一時退避します。
+Replay commits on another base. Commit IDs change.	別の基点にコミットを再適用します。ID が変わります。
+Copy a commit onto the current branch.	現在のブランチにコミットをコピーします。
+Move the branch back. A hard reset also replaces tracked files.	ブランチを戻します。ハードリセットでは追跡ファイルも置き換えます。
+Resolve conflicts before committing.	コミット前に競合を解消してください。
+Review staged files before committing.	ステージしたファイルを確認してください。
+Review incoming commits before pulling.	プル前に受信コミットを確認してください。
+Committed locally. Push to share.	ローカルにコミット済み。プッシュで共有。
+Connect a remote to share this branch.	共有するにはリモートを接続します。
+Publish this branch to share it.	ブランチを公開して共有します。
+Explain	説明
+Tests	テスト
+Split commits	コミットを分割
+Pull request	プルリクエスト
+Release notes	リリースノート
+Git plan	Git プラン
+Preview staged patch	ステージ済みパッチを確認
+Only small text patches can be copied.	小さいテキストパッチのみコピーできます。
+Copy these staged changes into the new worktree	新しい作業ツリーにステージ済みの変更をコピー
+Staged changes moved. Preview them again.	ステージ内容が変わりました。再確認してください。
+Since handover	引き継ぎ以降
+Agent changes	エージェントの変更
+CI results are for a different commit.	CI の結果は別のコミットのものです。
+Copy answer	回答をコピー
+AI review	AI レビュー
+Include staged diff	ステージ済み差分を含める

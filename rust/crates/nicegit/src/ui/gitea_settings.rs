@@ -13,7 +13,6 @@ use crate::app::NiceGitApp;
 use crate::forge_tokens;
 use crate::i18n::{tr, tr_fmt};
 use crate::theme;
-use crate::tools::widgets;
 
 /// A token as it is being typed for one host, and why the last save or removal failed.
 #[derive(Clone, Debug, Default)]
@@ -68,7 +67,7 @@ impl NiceGitApp {
     /// each host that can be used.
     pub fn gitea_section(&mut self, ui: &mut egui::Ui) {
         let c = theme::of(ui);
-        widgets::section(ui, tr("Gitea and Forgejo"));
+        super::section_heading(ui, tr("Gitea and Forgejo"));
         ui.label(
             RichText::new(tr("Remotes on these hosts get pull requests, issues, and Open on links. Public repositories can be read without a token; creating a pull request needs one."))
                 .small()

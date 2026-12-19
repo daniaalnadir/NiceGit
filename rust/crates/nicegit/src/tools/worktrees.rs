@@ -219,7 +219,7 @@ impl WorktreesWindow {
             }
         }
 
-        widgets::section(ui, tr("Worktrees"));
+        crate::ui::section_heading(ui, tr("Worktrees"));
         if let Some(error) = &self.summaries_error {
             widgets::callout(ui, &tr_fmt!("Could not read the worktrees: {error}", error = error), true);
             ui.add_space(6.0);
@@ -348,7 +348,7 @@ impl WorktreesWindow {
             }
         }
 
-        widgets::section(ui, tr("Create a worktree"));
+        crate::ui::section_heading(ui, tr("Create a worktree"));
         ui.label(
             RichText::new(tr("Check a local branch out in its own folder, so you can work on it without switching this checkout."))
                 .color(c.muted),
@@ -614,7 +614,7 @@ impl ToolWindow for WorktreesWindow {
     }
 
     fn default_size(&self) -> egui::Vec2 {
-        egui::vec2(680.0, 600.0)
+        egui::vec2(952.0, 600.0)
     }
 
     fn ui(&mut self, ui: &mut Ui, cx: &mut Ctx) {
@@ -631,10 +631,10 @@ impl ToolWindow for WorktreesWindow {
         }
         ui.add_space(6.0);
         self.top_row(ui, cx);
-        egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-            ui.set_width(ui.available_width());
+        crate::ui::windows::sections(ui, [(icon::FOLDERS, tr("Worktrees")), (icon::PLUS, tr("Create a worktree"))], |ui, anchors| {
+            anchors.mark(ui, 0);
             self.worktree_list(ui, cx);
-            ui.add_space(14.0);
+            anchors.mark(ui, 1);
             self.create_section(ui, cx);
         });
     }

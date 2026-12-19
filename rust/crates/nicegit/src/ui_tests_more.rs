@@ -947,9 +947,13 @@ fn settings_change_the_theme_and_diff_options() {
     harness.key_press_modifiers(Modifiers::COMMAND, Key::Comma);
     wait(&mut harness, "the Settings window", |h| h.query_by_role_and_label(Role::CheckBox, "Hide whitespace-only changes").is_some());
     settle(&mut harness);
+    harness.get_by_role_and_label(Role::Button, "Diffs").click();
+    harness.run_steps(8);
     harness.get_by_role_and_label(Role::CheckBox, "Hide whitespace-only changes").click();
     harness.get_by_role_and_label(Role::CheckBox, "Show diffs side by side").click();
     harness.step();
+    harness.get_by_role_and_label(Role::Button, "Appearance").click();
+    harness.run_steps(8);
     harness.get_by_label("Light").click();
     harness.run_steps(3);
     let settings = &harness.state().settings;
@@ -1007,9 +1011,9 @@ fn add_a_remote_in_repository_settings() {
     loaded(&mut harness);
 
     repository_menu(&mut harness, &folder_name(path), "Repository settings");
-    let remotes = format!("{}  Remotes", icon::CLOUD);
-    wait(&mut harness, "the Remotes tab", |h| h.query_by_label(&remotes).is_some());
-    harness.get_by_label(&remotes).click();
+    let remotes = "Remotes";
+    wait(&mut harness, "the Remotes tab", |h| h.query_by_role_and_label(Role::Button, remotes).is_some());
+    harness.get_by_role_and_label(Role::Button, remotes).click();
     wait(&mut harness, "the remote form", |h| h.query_by_role_and_label(Role::TextInput, "Remote name").is_some());
     settle(&mut harness);
     type_into(&mut harness, "Remote name", "upstream");
@@ -2583,7 +2587,7 @@ fn the_interface_size_changes_from_settings_or_the_keyboard_and_is_remembered() 
     settle(&mut harness);
     // The interface size is at the end of Settings, which scrolls in a window of this height.
     harness.run_steps(4);
-    let over = harness.get_by_label("APPEARANCE").rect().center();
+    let over = harness.get_by_role_and_label(Role::Label, "Appearance").rect().center();
     for _ in 0..10 {
         harness.hover_at(over);
         harness.event(egui::Event::MouseWheel {

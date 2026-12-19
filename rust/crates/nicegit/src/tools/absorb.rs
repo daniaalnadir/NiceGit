@@ -157,7 +157,7 @@ impl ToolWindow for AbsorbWindow {
             return;
         };
 
-        widgets::section(ui, "Absorb into");
+        crate::ui::section_heading(ui, "Absorb into");
         ui.add_space(2.0);
         if plan.targets.is_empty() {
             ui.label(RichText::new("No staged change can go into an earlier commit.").small().color(c.muted));
@@ -199,7 +199,7 @@ impl ToolWindow for AbsorbWindow {
 
         if !plan.unassigned.is_empty() {
             ui.add_space(8.0);
-            widgets::section(ui, "Can't absorb");
+            crate::ui::section_heading(ui, "Can't absorb");
             ui.add_space(2.0);
             egui::ScrollArea::vertical().id_salt("absorb_unassigned").max_height(160.0).auto_shrink([false, false]).show(ui, |ui| {
                 for (hunk, reason) in &plan.unassigned {

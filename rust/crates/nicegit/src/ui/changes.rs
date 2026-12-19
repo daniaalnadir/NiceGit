@@ -218,6 +218,32 @@ impl NiceGitApp {
                 });
             });
         }
+        if snapshot.status.is_empty() && !show_filter && snapshot.operation.is_none() && self.onboarding.is_none() {
+            ui.vertical_centered(|ui| {
+                let room = ui.available_height();
+                ui.add_space(((room - 154.) * 0.38).max(0.));
+                if room > 155. {
+                    self.sprig_picture(ui, crate::ui::onboarding::Pose::Cheer, 68.);
+                }
+                ui.label(RichText::new(tr("All clean")).size(16.).strong());
+                ui.label(RichText::new(tr("Nothing to commit. Files you change show up here.")).color(c.muted));
+                if let Some(upstream) = &snapshot.upstream {
+                    if let (Some(ahead), Some(behind)) = (snapshot.ahead, snapshot.behind) {
+                        ui.add(egui::Label::new(format!("{upstream}  ↑ {ahead}  ↓ {behind}")).truncate());
+                        if ahead > 0 && behind == 0 && snapshot.is_on_branch() && widgets::primary_button(ui, tr("Push"), idle).clicked() {
+                            self.push();
+                        }
+                    }
+                } else if snapshot.is_on_branch()
+                    && snapshot.head_hash.is_some()
+                    && !snapshot.remotes.is_empty()
+                    && widgets::primary_button(ui, tr("Publish"), idle).clicked()
+                {
+                    self.push();
+                }
+            });
+            return;
+        }
         // The two sections share the room equally, each listing its files in a scroll area of its
         // own, so a long unstaged list never pushes the staged files out of sight. A narrow panel drops "files" from the titles so their
         // counts stay visible; if even that does not fit, the title is truncated rather than running
@@ -553,7 +579,11 @@ impl NiceGitApp {
             .label(RichText::new(glyph).color(color))
             .on_hover_text(kind_title(entry.kind))
             .widget_info(|| egui::WidgetInfo::labeled(egui::Role::Image, true, kind_title(entry.kind)));
-        let text = row_text(entry, label);
+        let mut text = row_text(entry, label);
+        if entry.is_staged() && entry.is_unstaged() && entry.kind != StatusKind::Conflicted {
+            text.push_str(" · ");
+            text.push_str(tr("Partly staged"));
+        }
         let mut stage_clicked = false;
         let mut discard_clicked = false;
         let mut resolve_clicked = false;
@@ -561,7 +591,16 @@ impl NiceGitApp {
         let count =
             counts.and_then(|counts| if staged { counts.staged.get(&entry.path) } else { counts.unstaged.get(&entry.path) }).copied();
         let large = counts.and_then(|counts| counts.large.get(&entry.path)).copied();
-        let buttons = if staged { 1.0 } else { 2.0 };
+        let teach = !staged
+            && (self.onboarding.is_some()
+                || (!self.settings.hide_guidance && child.available_width() >= 340.0 && snapshot.status.len() == 1));
+        let buttons = if staged {
+            1.0
+        } else if teach {
+            3.5
+        } else {
+            2.0
+        };
         let reused = entry.kind == StatusKind::Conflicted && snapshot.reused_resolutions.contains(&entry.path);
         let counts_width =
             if count.is_some() { 64.0 } else { 0.0 } + if large.is_some() { 64.0 } else { 0.0 } + if reused { 130.0 } else { 0.0 };
@@ -584,7 +623,17 @@ impl NiceGitApp {
                             .on_hover_text(tr("Git reused a resolution you recorded earlier. Check it, then mark the file resolved."));
                     }
                 } else {
-                    stage_clicked = widgets::icon_button(ui, icon::PLUS_CIRCLE, tr("Stage"), idle).clicked();
+                    let control = if teach {
+                        outlined(ui, tr("Stage"), theme::of(ui).accent, idle)
+                    } else {
+                        widgets::icon_button(ui, icon::PLUS_CIRCLE, tr("Stage"), idle)
+                    };
+                    if self.onboarding.is_some() {
+                        // Keep the filename and the Stage target visible together, leaving Discard outside.
+                        self.tour_targets.changes =
+                            Some(egui::Rect::from_min_max(rect.min, egui::pos2(control.rect.right() + 4., rect.bottom())));
+                    }
+                    stage_clicked = control.clicked();
                 }
             }
             if let Some(count) = count {
@@ -697,6 +746,10 @@ impl NiceGitApp {
 
     fn change_menu(&mut self, ui: &mut Ui, entry: &StatusEntry, staged: bool, idle: bool, snapshot: &Snapshot) {
         ui.set_min_width(230.0);
+        if ui.button(tr("Ask AI")).clicked() {
+            self.ask_about(format!("{:?} {:?}", entry.kind, entry.path));
+            ui.close();
+        }
         let repo_path = self.repo().map(|r| r.path.clone()).unwrap_or_default();
         let external = self.active_external_tools();
         if entry.kind == StatusKind::Conflicted && ui.button(format!("{}  {}", icon::GIT_DIFF, tr("Resolve conflict…"))).clicked() {
@@ -1114,6 +1167,8 @@ impl NiceGitApp {
         let conflicts = snapshot.status.iter().filter(|e| e.kind == nicegit_core::StatusKind::Conflicted).count();
         let text: String = if conflicts > 0 {
             tr_count("Resolve {count} conflict to commit", "Resolve {count} conflicts to commit", conflicts)
+        } else if staged == 0 && !repo.amend && !self.settings.hide_guidance {
+            tr("Stage files to commit").into()
         } else if repo.draft.summary.trim().is_empty() {
             tr("Write a summary to commit").into()
         } else if repo.draft_is_untouched_template() {
@@ -1143,7 +1198,8 @@ impl NiceGitApp {
         match self.repos[self.active].identity.clone() {
             Some((name, email)) if !name.is_empty() && !email.is_empty() => {
                 ui.with_layout(egui::Layout::top_down_justified(egui::Align::Center), |ui| {
-                    ui.label(RichText::new(tr_fmt!("Committing as {name} <{email}>", name = name, email = email)).small().color(c.muted));
+                    let identity = tr_fmt!("Committing as {name} <{email}>", name = name, email = email);
+                    ui.add(egui::Label::new(RichText::new(&identity).small().color(c.muted)).truncate()).on_hover_text(identity);
                 });
             }
             Some(_) => {

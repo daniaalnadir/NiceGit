@@ -190,6 +190,7 @@ pub(crate) fn attach_agent_records(worktrees: &mut [Worktree]) {
 /// How far an agent's branch has moved since it started.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct AgentProgress {
+    pub paths: Vec<String>,
     /// Commits on the agent's branch that the base does not have.
     pub commits: usize,
     /// Files changed between the merge base and the agent's branch.
@@ -248,9 +249,10 @@ fn parse_numstat_z(output: &str) -> Result<AgentProgress> {
     let mut progress = AgentProgress::default();
     for record in output.split('\0').filter(|record| !record.is_empty()) {
         let mut fields = record.splitn(3, '\t');
-        let (Some(added), Some(deleted), Some(_path)) = (fields.next(), fields.next(), fields.next()) else {
+        let (Some(added), Some(deleted), Some(path)) = (fields.next(), fields.next(), fields.next()) else {
             return Err(GitError::failed("agent progress", "Git printed a diff line that could not be read."));
         };
+        progress.paths.push(path.to_owned());
         progress.files += 1;
         if let (Ok(added), Ok(deleted)) = (added.parse::<usize>(), deleted.parse::<usize>()) {
             progress.insertions += added;
@@ -277,9 +279,121 @@ fn push_json_string(out: &mut String, text: &str) {
     out.push('"');
 }
 
+/// Direct loopback only. No redirects, user curl configuration, proxies or temporary prompt files.
+pub fn ask_local(model: &str, prompt: &str) -> std::result::Result<String, String> {
+    if model.is_empty()
+        || model.to_ascii_lowercase().contains("cloud")
+        || !model.bytes().all(|b| b.is_ascii_alphanumeric() || b"_.-:/".contains(&b))
+    {
+        return Err("Choose an installed local Ollama model.".into());
+    }
+    let mut body = String::from("{\"stream\":false,\"model\":");
+    push_json_string(&mut body, model);
+    body.push_str(",\"prompt\":");
+    push_json_string(&mut body, prompt);
+    body.push('}');
+    local_request(&body, "http://127.0.0.1:11434/api/generate")
+}
+
+fn local_request(body: &str, endpoint: &str) -> std::result::Result<String, String> {
+    use std::io::Write;
+    use std::process::{Command, Stdio};
+    let mut child = Command::new("curl")
+        .current_dir(std::env::temp_dir())
+        .args([
+            "-q",
+            "--noproxy",
+            "*",
+            "--connect-timeout",
+            "3",
+            "--max-time",
+            "120",
+            "--max-filesize",
+            "1048576",
+            "-fsS",
+            "-H",
+            "Content-Type: application/json",
+            "--data-binary",
+            "@-",
+            endpoint,
+        ])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| e.to_string())?;
+    let input = child.stdin.take().unwrap().write_all(body.as_bytes());
+    let response = child.wait_with_output().map_err(|e| e.to_string())?;
+    input.map_err(|e| e.to_string())?;
+    if !response.status.success() {
+        return Err(String::from_utf8_lossy(&response.stderr).into_owned());
+    }
+    let answer = parse_json(&String::from_utf8_lossy(&response.stdout))?;
+    answer.get("response").and_then(|s| s.as_str()).map(str::to_owned).ok_or_else(|| "No response from Ollama.".to_string())
+}
+
+impl GitClient {
+    /// Read an immutable comparison for the editable handover preview. An empty base
+    /// requests the latest reachable release tag, None requests recent commits only.
+    pub fn review_context(&self, head: &str, base: Option<&str>, dir: &Path) -> Result<String> {
+        let head = self.resolve_commit(head, dir)?;
+        let mut result = String::new();
+        let revision = if let Some(base) = base {
+            let start = if base.is_empty() {
+                let tag = self.run_trimmed(&["describe", "--tags", "--abbrev=0", &head], dir)?;
+                self.resolve_commit(&format!("refs/tags/{tag}"), dir)?
+            } else {
+                self.resolve_commit(base, dir)?
+            };
+            result.push_str(&self.run(&["diff", "--no-ext-diff", "--no-textconv", "--stat=100,60,40", &start, &head], dir)?);
+            if !base.is_empty() {
+                let diff = self.run(&["diff", "--no-ext-diff", "--no-textconv", "--no-color", "-U2", &start, &head, "--"], dir)?;
+                let (patch, shortened) = crate::ai_message::prepare_diff(&diff, 10500);
+                result.push_str(&patch);
+                if shortened {
+                    result.push_str("\n…\n");
+                }
+            }
+            format!("{start}..{head}")
+        } else {
+            head
+        };
+        result.push_str(&self.run(&["log", "-40", "--format=%h %s", "--no-decorate", &revision, "--"], dir)?);
+        if result.len() > 14000 {
+            result.truncate(result.floor_char_boundary(14000));
+            result.push_str("\n…");
+        }
+        Ok(result)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn local_generation_uses_a_json_post_and_reads_the_answer() {
+        use std::io::{Read, Write};
+        let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let endpoint = format!("http://{}/api/generate", server.local_addr().unwrap());
+        let reply = std::thread::spawn(move || {
+            let (mut stream, _) = server.accept().unwrap();
+            stream.set_read_timeout(Some(std::time::Duration::from_secs(5))).unwrap();
+            let mut request = Vec::new();
+            let mut block = [0u8; 1024];
+            while !request.ends_with(b"{}") {
+                let n = stream.read(&mut block).unwrap();
+                assert_ne!(n, 0);
+                request.extend_from_slice(&block[..n]);
+            }
+            assert!(request.starts_with(b"POST /api/generate "));
+            let answer = r#"{"response":"Review complete","done":true}"#;
+            write!(stream, "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}", answer.len(), answer).unwrap();
+        });
+        assert_eq!(local_request("{}", &endpoint).unwrap(), "Review complete");
+        reply.join().unwrap();
+        assert!(ask_local("example:cloud", "test").is_err());
+    }
 
     fn sample(task: &str) -> AgentTask {
         AgentTask {
@@ -360,7 +474,16 @@ mod tests {
     fn numstat_totals_count_binary_files_as_files_only() {
         let output = "2\t1\ta.txt\0-\t-\tlogo.png\u{0}5\t0\tdir/b c.txt\0";
         let progress = parse_numstat_z(output).expect("parse");
-        assert_eq!(progress, AgentProgress { commits: 0, files: 3, insertions: 7, deletions: 1 });
+        assert_eq!(
+            progress,
+            AgentProgress {
+                paths: vec!["a.txt".into(), "logo.png".into(), "dir/b c.txt".into()],
+                commits: 0,
+                files: 3,
+                insertions: 7,
+                deletions: 1
+            }
+        );
         assert_eq!(parse_numstat_z("").expect("empty"), AgentProgress::default());
     }
 

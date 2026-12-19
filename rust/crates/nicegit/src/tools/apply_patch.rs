@@ -260,7 +260,7 @@ impl ToolWindow for ApplyPatchWindow {
     }
 
     fn default_size(&self) -> egui::Vec2 {
-        egui::vec2(640.0, 700.0)
+        egui::vec2(952.0, 700.0)
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, cx: &mut Ctx) {
@@ -269,96 +269,106 @@ impl ToolWindow for ApplyPatchWindow {
             self.open_path(&path, ui.ctx(), cx);
         }
         self.collect();
+        let body = egui::vec2(ui.available_width(), (ui.available_height() - 58.).max(130.));
+        ui.allocate_ui(body, |ui| {
+            crate::ui::windows::sections(
+                ui,
+                [(icon::FILE, "Patch"), (icon::EYE, crate::i18n::tr("Changed files")), (icon::CHECK, crate::i18n::tr("Options"))],
+                |ui, anchors| {
+                    anchors.mark(ui, 0);
 
-        ui.add_space(4.0);
-        ui.label(
-            RichText::new(format!(
-                "{}  Applies to {}. Preview a patch to see what it changes first.",
-                icon::FILE_PLUS,
-                cx.snapshot.current_branch
-            ))
-            .small()
-            .color(c.muted),
-        );
-        ui.add_space(8.0);
+                    ui.add_space(4.0);
+                    ui.label(
+                        RichText::new(format!(
+                            "{}  Applies to {}. Preview a patch to see what it changes first.",
+                            icon::FILE_PLUS,
+                            cx.snapshot.current_branch
+                        ))
+                        .small()
+                        .color(c.muted),
+                    );
+                    ui.add_space(8.0);
 
-        ui.horizontal(|ui| {
-            if ui.button("Choose file…").clicked() {
-                if let Some(path) = crate::file_dialog::pick_file("Apply a patch", "Patch", &["patch", "diff", "mbox"]) {
-                    self.open_path(&path, ui.ctx(), cx);
-                }
-            }
-            let name = self.file.as_ref().map(|(name, _)| name.clone()).unwrap_or_else(|| "No file chosen".into());
-            ui.label(RichText::new(name).color(c.muted));
+                    ui.horizontal(|ui| {
+                        if ui.button("Choose file…").clicked() {
+                            if let Some(path) = crate::file_dialog::pick_file("Apply a patch", "Patch", &["patch", "diff", "mbox"]) {
+                                self.open_path(&path, ui.ctx(), cx);
+                            }
+                        }
+                        let name = self.file.as_ref().map(|(name, _)| name.clone()).unwrap_or_else(|| "No file chosen".into());
+                        ui.label(RichText::new(name).color(c.muted));
+                    });
+                    if let Some(error) = &self.load_error {
+                        widgets::error(ui, error);
+                    }
+
+                    ui.add_space(8.0);
+                    crate::ui::section_heading(ui, "Or paste a patch");
+                    ui.add_space(2.0);
+                    let edited = egui::ScrollArea::vertical()
+                        .id_salt("apply_patch_text_scroll")
+                        .max_height(140.0)
+                        .show(ui, |ui| {
+                            let edit = ui.add(
+                                egui::TextEdit::multiline(&mut self.pasted)
+                                    .font(egui::TextStyle::Monospace)
+                                    .desired_rows(6)
+                                    .desired_width(f32::INFINITY)
+                                    .id_salt("apply_patch_text"),
+                            );
+                            edit.widget_info(|| egui::WidgetInfo::labeled(egui::accesskit::Role::MultilineTextInput, true, "Patch text"));
+                            edit.changed()
+                        })
+                        .inner;
+                    if edited {
+                        // Typed or pasted text replaces the file that was chosen.
+                        self.file = None;
+                        self.changed();
+                    }
+
+                    ui.add_space(6.0);
+                    let previewing = self.running.is_some();
+                    ui.horizontal(|ui| {
+                        let can_preview = self.has_contents() && !previewing;
+                        if ui.add_enabled(can_preview, egui::Button::new("Preview")).clicked() {
+                            self.start_preview(ui.ctx(), cx);
+                        }
+                        if previewing {
+                            ui.spinner();
+                            ui.label(RichText::new("Reading the patch").small().color(c.muted));
+                        }
+                    });
+
+                    anchors.mark(ui, 1);
+                    crate::ui::section_heading(ui, "Preview");
+                    ui.add_space(2.0);
+                    let shown = self.current().cloned();
+                    match shown.as_ref().map(|shown| &shown.result) {
+                        None if previewing => {}
+                        None => {
+                            ui.label(RichText::new("Preview the patch to see the files it changes.").small().color(c.muted));
+                        }
+                        Some(Err(error)) => widgets::error(ui, &message_of(error)),
+                        Some(Ok(preview)) => self.preview_view(ui, preview),
+                    }
+
+                    anchors.mark(ui, 2);
+                    crate::ui::section_heading(ui, "Apply");
+                    ui.add_space(2.0);
+                    let mailbox =
+                        matches!(shown.as_ref().map(|shown| &shown.result), Some(Ok(preview)) if preview.kind == PatchKind::Mailbox);
+                    ui.radio_value(&mut self.mode, ApplyMode::WorkingTree, "Apply as unstaged changes");
+                    ui.radio_value(&mut self.mode, ApplyMode::Index, "Apply and stage");
+                    if mailbox || self.mode == ApplyMode::Commits {
+                        ui.radio_value(&mut self.mode, ApplyMode::Commits, "Create the commits");
+                    }
+                    let three_way_possible =
+                        matches!(shown.as_ref().map(|shown| &shown.result), Some(Ok(preview)) if preview.three_way_possible);
+                    widgets::checkbox(ui, three_way_possible, &mut self.three_way, "Use a three-way merge if needed");
+                },
+            );
         });
-        if let Some(error) = &self.load_error {
-            widgets::error(ui, error);
-        }
-
-        ui.add_space(8.0);
-        widgets::section(ui, "Or paste a patch");
-        ui.add_space(2.0);
-        let edited = egui::ScrollArea::vertical()
-            .id_salt("apply_patch_text_scroll")
-            .max_height(220.0)
-            .show(ui, |ui| {
-                let edit = ui.add(
-                    egui::TextEdit::multiline(&mut self.pasted)
-                        .font(egui::TextStyle::Monospace)
-                        .desired_rows(10)
-                        .desired_width(f32::INFINITY)
-                        .id_salt("apply_patch_text"),
-                );
-                edit.widget_info(|| egui::WidgetInfo::labeled(egui::accesskit::Role::MultilineTextInput, true, "Patch text"));
-                edit.changed()
-            })
-            .inner;
-        if edited {
-            // Typed or pasted text replaces the file that was chosen.
-            self.file = None;
-            self.changed();
-        }
-
-        ui.add_space(6.0);
-        let previewing = self.running.is_some();
-        ui.horizontal(|ui| {
-            let can_preview = self.has_contents() && !previewing;
-            if ui.add_enabled(can_preview, egui::Button::new("Preview")).clicked() {
-                self.start_preview(ui.ctx(), cx);
-            }
-            if previewing {
-                ui.spinner();
-                ui.label(RichText::new("Reading the patch").small().color(c.muted));
-            }
-        });
-
-        ui.add_space(8.0);
-        widgets::section(ui, "Preview");
-        ui.add_space(2.0);
-        let shown = self.current().cloned();
-        match shown.as_ref().map(|shown| &shown.result) {
-            None if previewing => {}
-            None => {
-                ui.label(RichText::new("Preview the patch to see the files it changes.").small().color(c.muted));
-            }
-            Some(Err(error)) => widgets::error(ui, &message_of(error)),
-            Some(Ok(preview)) => self.preview_view(ui, preview),
-        }
-
-        ui.add_space(8.0);
-        widgets::section(ui, "Apply");
-        ui.add_space(2.0);
-        let mailbox = matches!(shown.as_ref().map(|shown| &shown.result), Some(Ok(preview)) if preview.kind == PatchKind::Mailbox);
-        ui.radio_value(&mut self.mode, ApplyMode::WorkingTree, "Apply as unstaged changes");
-        ui.radio_value(&mut self.mode, ApplyMode::Index, "Apply and stage");
-        if mailbox || self.mode == ApplyMode::Commits {
-            ui.radio_value(&mut self.mode, ApplyMode::Commits, "Create the commits");
-        }
-        let three_way_possible = matches!(shown.as_ref().map(|shown| &shown.result), Some(Ok(preview)) if preview.three_way_possible);
-        widgets::checkbox(ui, three_way_possible, &mut self.three_way, "Use a three-way merge if needed");
-
         let reason = self.apply_blocker(cx);
-        ui.add_space(12.0);
         ui.separator();
         ui.add_space(8.0);
         let mut confirmed = false;
@@ -381,7 +391,7 @@ impl ToolWindow for ApplyPatchWindow {
         });
 
         if confirmed {
-            self.apply(shown, cx);
+            self.apply(self.current().cloned(), cx);
         }
     }
 

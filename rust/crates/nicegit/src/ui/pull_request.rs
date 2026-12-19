@@ -426,8 +426,8 @@ impl PullRequestDialog {
         let create_label = tr_fmt!("Create {noun}", noun = noun);
         let creating_text = tr_fmt!("Creating the {noun} on {forge}", noun = noun, forge = self.target.repository.kind().name());
         let mut action = Action::None;
-        let modal = egui::Modal::new(egui::Id::unique("pull-request")).show(ctx, |ui| {
-            ui.set_width(480.0);
+        let modal = crate::ui::windows::modal(ctx, egui::Id::unique("pull-request"), |ui| {
+            ui.set_width(568.0_f32.min(ui.ctx().content_rect().width() - 64.));
             let c = theme::of(ui);
             let base_text = self.base.trim();
             let shown_base = if base_text.is_empty() { "…" } else { base_text };

@@ -852,9 +852,9 @@ impl NiceGitApp {
         if let Some(snapshot) = self.snapshot() {
             snapshot_commits = snapshot.commits.iter().map(|c| (c.hash.clone(), c.subject.clone())).collect();
         }
-        let modal = egui::Modal::new(egui::Id::unique("dialog")).show(ctx, |ui| {
-            ui.set_width(440.0);
-            let c = theme::of(ui);
+        let modal = crate::ui::windows::modal(ctx, egui::Id::unique("dialog"), |ui| {
+            ui.set_width(512.0_f32.min(ui.ctx().content_rect().width() - 64.));
+            let c = crate::ui::reading_colors(ui);
             match &mut dialog {
                 Dialog::Confirm { title, message, button, pending } => {
                     ui.horizontal(|ui| {
@@ -968,7 +968,9 @@ impl NiceGitApp {
                     // Saving under a saved workspace's name asks first, so the note says what happens.
                     if matches!(kind, InputKind::SaveWorkspace { .. }) && self.settings.workspaces.iter().any(|w| w.name == value.trim()) {
                         ui.add_space(4.0);
-                        ui.label(RichText::new(tr("A workspace with this name exists. You will be asked to replace it.")).small().color(c.muted));
+                        ui.label(
+                            RichText::new(tr("A workspace with this name exists. You will be asked to replace it.")).small().color(c.muted),
+                        );
                     }
                     if matches!(kind, InputKind::BranchFromStash { .. }) {
                         ui.add_space(4.0);
@@ -993,9 +995,8 @@ impl NiceGitApp {
                     if matches!(kind, InputKind::SaveStash) {
                         ui.add_space(6.0);
                         let staged_only = self.settings.stash_staged_only;
-                        widgets::checkbox(ui, !staged_only, &mut self.settings.stash_include_untracked, tr("Include untracked files")).on_hover_text(
-                            tr("New files that Git does not track yet are saved in the stash and removed from the folder."),
-                        );
+                        widgets::checkbox(ui, !staged_only, &mut self.settings.stash_include_untracked, tr("Include untracked files"))
+                            .on_hover_text(tr("New files that Git does not track yet are saved in the stash and removed from the folder."));
                         widgets::checkbox(ui, !staged_only, &mut self.settings.stash_keep_index, tr("Keep staged changes")).on_hover_text(tr(
                             "Staged changes stay staged and in your files, and only unstaged changes leave your files. The stash still holds a copy of the staged changes, as Git's --keep-index does.",
                         ));
@@ -1030,8 +1031,9 @@ impl NiceGitApp {
                             ui.add_space(6.0);
                             ui.horizontal(|ui| {
                                 let mut ticked = push.is_some();
-                                widgets::checkbox(ui, true, &mut ticked, tr("Push to"))
-                                    .widget_info(move || egui::WidgetInfo::selected(egui::Role::CheckBox, true, ticked, tr("Push to remote")));
+                                widgets::checkbox(ui, true, &mut ticked, tr("Push to")).widget_info(move || {
+                                    egui::WidgetInfo::selected(egui::Role::CheckBox, true, ticked, tr("Push to remote"))
+                                });
                                 // Ticking the box chooses the default remote; the picker only changes it while ticked.
                                 let mut chosen = push.clone().or_else(|| default_remote.clone()).unwrap_or_default();
                                 if let [only] = remotes.as_slice() {
@@ -1091,7 +1093,10 @@ impl NiceGitApp {
                         if let InputKind::Clone(destination, _) = &*kind {
                             let path = std::path::PathBuf::from(second.trim());
                             if !destination.by_hand && !second.trim().is_empty() && is_taken(&path) {
-                                ui.label(RichText::new(tr_fmt!("{path} already exists; choose another folder.", path = path.display())).color(c.muted));
+                                ui.label(
+                                    RichText::new(tr_fmt!("{path} already exists; choose another folder.", path = path.display()))
+                                        .color(c.muted),
+                                );
                             }
                         }
                     }
@@ -1131,7 +1136,11 @@ impl NiceGitApp {
                     let current = self.snapshot().map(|s| s.current_branch.clone()).unwrap_or_default();
                     ui.heading(tr_fmt!("Integrate {branch}", branch = source.display_name()));
                     ui.add_space(8.0);
-                    ui.label(tr_fmt!("Merge {source} into {current}, or replay {current}'s commits on top of it?", source = source.display_name(), current = current));
+                    ui.label(tr_fmt!(
+                        "Merge {source} into {current}, or replay {current}'s commits on top of it?",
+                        source = source.display_name(),
+                        current = current
+                    ));
                     ui.add_space(16.0);
                     ui.horizontal(|ui| {
                         if widgets::primary_button(ui, &format!("{}  {}", icon::GIT_MERGE, tr("Merge…")), true).clicked() {
@@ -1156,7 +1165,12 @@ impl NiceGitApp {
                         } else {
                             parent_subject.clone()
                         };
-                        let label = tr_fmt!("Parent {number} · {commit} {subject}", number = index + 1, commit = nicegit_core::models::short(hash), subject = subject);
+                        let label = tr_fmt!(
+                            "Parent {number} · {commit} {subject}",
+                            number = index + 1,
+                            commit = nicegit_core::models::short(hash),
+                            subject = subject
+                        );
                         if widgets::radio(ui, *selected == index, label).clicked() {
                             *selected = index;
                         }
@@ -1178,7 +1192,10 @@ impl NiceGitApp {
                 Dialog::EditMessage { message, .. } => {
                     ui.heading(tr("Edit commit message"));
                     ui.add_space(8.0);
-                    ui.label(RichText::new(tr("Only the message changes; staged and unstaged edits are left out. The commit gets a new ID.")).color(c.muted));
+                    ui.label(
+                        RichText::new(tr("Only the message changes; staged and unstaged edits are left out. The commit gets a new ID."))
+                            .color(c.muted),
+                    );
                     if published {
                         widgets::callout(
                             ui,
@@ -1251,12 +1268,10 @@ impl NiceGitApp {
                         ui.label(RichText::new(problem).small().color(c.warning));
                     }
                     ui.add_space(8.0);
-                    widgets::checkbox(ui, true, readme, tr("Add a README")).on_hover_text(tr(
-                        "A README.md with the folder's name as its heading. An existing README is kept as it is.",
-                    ));
-                    widgets::checkbox(ui, true, first_commit, tr("Make a first commit")).on_hover_text(tr(
-                        "Commits the README as “Initial commit”, or an empty commit when there is no README.",
-                    ));
+                    widgets::checkbox(ui, true, readme, tr("Add a README"))
+                        .on_hover_text(tr("A README.md with the folder's name as its heading. An existing README is kept as it is."));
+                    widgets::checkbox(ui, true, first_commit, tr("Make a first commit"))
+                        .on_hover_text(tr("Commits the README as “Initial commit”, or an empty commit when there is no README."));
                     // The dialog's Create waits for the built-in editor's unsaved text, as the
                     // other actions that change the repository do.
                     let editing = self.has_unsaved_editor();
@@ -1266,7 +1281,8 @@ impl NiceGitApp {
                     }
                     ui.add_space(16.0);
                     let enter = ui.input(|i| i.key_pressed(Key::Enter) && !i.modifiers.shift);
-                    let ready = !folder.trim().is_empty() && !branch.trim().is_empty() && problem.is_none() && !editing && self.busy.is_none();
+                    let ready =
+                        !folder.trim().is_empty() && !branch.trim().is_empty() && problem.is_none() && !editing && self.busy.is_none();
                     ui.horizontal(|ui| {
                         if widgets::primary_button(ui, tr("Create"), ready).clicked() || (enter && ready) {
                             run = true;
@@ -1280,7 +1296,8 @@ impl NiceGitApp {
                     ui.heading(tr_fmt!("Check out pull request #{number}", number = number));
                     ui.add_space(8.0);
                     ui.add(egui::Label::new(RichText::new(title.as_str()).strong()).wrap());
-                    let by = if author.is_empty() { tr("by an unknown author").to_string() } else { tr_fmt!("by {author}", author = author) };
+                    let by =
+                        if author.is_empty() { tr("by an unknown author").to_string() } else { tr_fmt!("by {author}", author = author) };
                     ui.label(RichText::new(by).small().color(c.muted));
                     ui.add_space(8.0);
                     ui.label(RichText::new(tr("Local branch")).color(c.muted));
@@ -1345,7 +1362,13 @@ impl NiceGitApp {
                             ui.add_enabled(false, egui::RadioButton::new(false, tr("Default branch (loading…)")));
                         }
                         Some(Ok(start)) => {
-                            if ui.radio(*from_default, tr_fmt!("{remote}/{branch} (the default branch)", remote = remote, branch = start.branch)).clicked() {
+                            if ui
+                                .radio(
+                                    *from_default,
+                                    tr_fmt!("{remote}/{branch} (the default branch)", remote = remote, branch = start.branch),
+                                )
+                                .clicked()
+                            {
                                 *from_default = true;
                             }
                         }

@@ -11,7 +11,6 @@ use egui_phosphor::regular as icon;
 
 use crate::app::NiceGitApp;
 use crate::settings::Workspace;
-use crate::theme;
 use crate::tools::widgets;
 use crate::ui::dialogs::{Dialog, InputKind, Pending};
 
@@ -214,14 +213,18 @@ impl NiceGitApp {
         let mut requests: Vec<Manage> = Vec::new();
         let workspaces = self.settings.workspaces.clone();
         egui::Window::new(tr("Workspaces"))
+            .frame(super::windows::frame(ctx))
             .open(&mut open)
             .collapsible(false)
             .resizable(false)
-            .default_width(460.0)
+            .default_width(616.)
+            .max_height((ctx.content_rect().height() - 100.).max(240.))
+            .vscroll(!workspaces.is_empty())
             .pivot(egui::Align2::CENTER_CENTER)
             .default_pos(ctx.content_rect().center())
             .show(ctx, |ui| {
-                let c = theme::of(ui);
+                super::reading_style(ui);
+                let c = super::reading_colors(ui);
                 if workspaces.is_empty() {
                     ui.label(
                         RichText::new(tr(

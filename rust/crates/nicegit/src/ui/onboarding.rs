@@ -313,7 +313,14 @@ impl NiceGitApp {
 
     /// Creates the practice repository and opens it at the first step of the tour.
     fn start_practice_tour(&mut self, name: &str, email: &str) {
-        let parent = self.practice_parent();
+        let mut parent = self.practice_parent();
+        // Replaying the guide must never replace a practice checkout someone still has open.
+        if self.settings.onboarding_done {
+            parent = parent.join(format!(
+                "NiceGit tour {}",
+                std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_nanos()
+            ));
+        }
         match GitClient::new().create_practice_repository(&parent, name, email) {
             Ok(path) => {
                 self.onboarding = Some(Onboarding::Tour { step: TourStep::History, start_head: None });
@@ -464,22 +471,18 @@ fn bubble_position(screen: Rect, target: Option<Rect>, width: f32, height: f32) 
 /// The text of a tour step: its title and its body.
 fn step_copy(step: TourStep) -> (&'static str, &'static str) {
     match step {
-        TourStep::History => (
-            tr("Your history"),
-            tr("Each dot is a commit, newest at the top. The lines show where branches split off and join back."),
-        ),
+        TourStep::History => {
+            (tr("Your history"), tr("Each dot is a commit, newest at the top. The lines show where branches split off and join back."))
+        }
         TourStep::Sidebar => (
             tr("Branches and more"),
             tr("Your branches, remotes, tags and stashes are listed here. Double-click a branch to switch to it."),
         ),
-        TourStep::Changes => (
-            tr("Stage a change"),
-            tr("I've changed hello.txt for you. Click it to see the change, then press Stage, or Stage all."),
-        ),
+        TourStep::Changes => (tr("Stage a change"), tr("Stage chooses what goes into your next commit. Press Stage beside hello.txt.")),
         TourStep::Commit => (tr("Commit it"), tr("Write a short message saying what you changed, then press Commit.")),
         TourStep::Toolbar => (
             tr("Share your work"),
-            tr("Pull brings in other people's commits, Push sends yours, and Branch starts a new line of work. Undo takes back most actions."),
+            tr("Try Push to copy your commit to the practice remote on this computer. To practise Undo instead, use it before pushing."),
         ),
         TourStep::Palette => {
             let text = if cfg!(target_os = "macos") {

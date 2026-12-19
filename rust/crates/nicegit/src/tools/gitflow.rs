@@ -60,7 +60,7 @@ impl ToolWindow for GitFlowWindow {
     }
 
     fn default_size(&self) -> egui::Vec2 {
-        egui::vec2(540.0, 560.0)
+        egui::vec2(952.0, 560.0)
     }
 
     fn repository_changed(&mut self, _snapshot: &Snapshot) {
@@ -87,8 +87,14 @@ impl ToolWindow for GitFlowWindow {
         match loaded {
             None => widgets::loading(ui, tr("Reading GitFlow settings…")),
             Some(Err(error)) => widgets::error(ui, &error.to_string()),
-            Some(Ok(None)) => self.setup(ui, cx),
-            Some(Ok(Some(configuration))) => self.flow(ui, cx, &configuration),
+            Some(Ok(None)) => {
+                egui::ScrollArea::vertical().show(ui, |ui| self.setup(ui, cx));
+            }
+            Some(Ok(Some(configuration))) => {
+                crate::ui::windows::sections(ui, [(icon::GIT_BRANCH, tr("Start")), (icon::GIT_MERGE, tr("Finish"))], |ui, anchors| {
+                    self.flow(ui, cx, &configuration, anchors)
+                })
+            }
         }
     }
 }
@@ -134,7 +140,8 @@ impl GitFlowWindow {
     }
 
     /// Start and finish sections, for a repository that has GitFlow set up.
-    fn flow(&mut self, ui: &mut Ui, cx: &mut Ctx, configuration: &GitFlowConfiguration) {
+    fn flow(&mut self, ui: &mut Ui, cx: &mut Ctx, configuration: &GitFlowConfiguration, anchors: &mut crate::ui::windows::Anchors<2>) {
+        anchors.mark(ui, 0);
         let c = theme::of(ui);
         ui.horizontal_wrapped(|ui| {
             widgets::pill(ui, &tr_fmt!("Production  {branch}", branch = configuration.main_branch), c.local_branch);
@@ -156,7 +163,7 @@ impl GitFlowWindow {
             }
         }
 
-        widgets::section(ui, tr("Start"));
+        crate::ui::section_heading(ui, tr("Start"));
         ui.add_space(4.0);
         ui.horizontal(|ui| {
             for kind in GitFlowKind::ALL {
@@ -198,10 +205,8 @@ impl GitFlowWindow {
             }
         });
 
-        ui.add_space(12.0);
-        ui.separator();
-        ui.add_space(8.0);
-        widgets::section(ui, tr("Finish"));
+        anchors.mark(ui, 1);
+        crate::ui::section_heading(ui, tr("Finish"));
         ui.add_space(4.0);
         let current = cx.snapshot.current_branch.clone();
         let Some((kind, version)) = configuration.classify(&current) else {

@@ -181,7 +181,7 @@ impl NiceGitApp {
         self.install_found_update();
         let view = self.update_view();
         let (mut close, mut restart, mut retry_check, mut retry_install, mut download) = (false, false, false, false, false);
-        let modal = egui::Modal::new(egui::Id::unique("update-window")).show(ctx, |ui| {
+        let modal = crate::ui::windows::modal(ctx, egui::Id::unique("update-window"), |ui| {
             ui.set_width(400.0);
             let c = theme::of(ui);
             let pose = match view {

@@ -86,6 +86,8 @@ fn a_review_thread_shows_under_its_line_and_a_reply_waits_for_confirmation() {
     assert!(thread_y > line_y, "the thread is drawn under the line it is on");
     assert!(shows(&harness, "carol"), "the thread names its author");
 
+    harness.get_by_label_contains("Reply").scroll_to_me();
+    harness.run_steps(6);
     harness.get_by_label_contains("Reply").click();
     settle(&mut harness);
     harness.get_by_role_and_label(Role::MultilineTextInput, "Reply text").focus();

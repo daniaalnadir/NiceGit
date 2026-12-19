@@ -579,7 +579,10 @@ fn show_inner(ui: &mut Ui, content: &DiffContent, options: &mut DiffOptions, fin
                     // A backing in the diff's own colour, so code beneath a long line never shows
                     // between or through the buttons.
                     let backing = ui.painter().add(egui::Shape::Noop);
-                    let shown = ui.scope_builder(builder, |ui| block_buttons(ui, buttons)).inner;
+                    let end = block.iter().map(|&line| row_of_line(line)).max().unwrap_or(first_row);
+                    let active = ui.rect_contains_pointer(Rect::from_min_max(area.min, pos2(area.max.x, origin.y + tops[end + 1])))
+                        || !block.is_disjoint(&options.selected);
+                    let shown = ui.scope_builder(builder, |ui| block_buttons(ui, buttons, active)).inner;
                     // The line under the buttons: the right side's in a split diff, where an empty
                     // side is shaded.
                     let under = if split {
@@ -724,7 +727,7 @@ struct ShownButtons {
 
 /// Draws a run of changed lines' buttons from the right as framed buttons. Stage and Unstage are
 /// primary, Stash is neutral, and Discard is neutral with destructive text and outline.
-fn block_buttons(ui: &mut Ui, buttons: BlockButtons) -> ShownButtons {
+fn block_buttons(ui: &mut Ui, buttons: BlockButtons, active: bool) -> ShownButtons {
     let c = theme::of(ui);
     let mut action = None;
     let neutral = ui.visuals().widgets.inactive.weak_bg_fill;
@@ -753,10 +756,16 @@ fn block_buttons(ui: &mut Ui, buttons: BlockButtons) -> ShownButtons {
             BlockButtons::Unstage => vec![(BlockAction::Unstage, icon::MINUS, tr("Unstage"), tr("Unstage this change"))],
         };
         for &(choice, glyph, label, tip) in &choices {
-            let text = RichText::new(format!("{glyph} {label}")).size(10.5);
+            let text = RichText::new(if matches!(choice, BlockAction::Stage | BlockAction::Unstage) {
+                format!("{glyph} {label}")
+            } else {
+                glyph.to_string()
+            })
+            .size(11.);
+
             let (text, fill, stroke) = match choice {
-                BlockAction::Stage | BlockAction::Unstage => (text.color(c.accent_text), c.accent, c.accent),
-                BlockAction::Discard => (text.color(c.removed), neutral, c.removed.gamma_multiply(0.6)),
+                BlockAction::Stage | BlockAction::Unstage if active => (text.color(c.accent_text), c.accent, c.accent),
+                BlockAction::Discard if active => (text.color(c.removed), neutral, c.removed.gamma_multiply(0.6)),
                 _ => (text, neutral, c.border),
             };
             let button = egui::Button::new(text).fill(fill).stroke(Stroke::new(1.0, stroke)).corner_radius(5.0);

@@ -68,3 +68,14 @@ fn unmarked_folder_is_kept_and_another_name_is_used() {
     assert_eq!(fs::read_to_string(existing.join("mine.txt")).expect("kept"), "keep me\n");
     assert!(!existing.join(".git").exists());
 }
+
+#[test]
+fn practice_push_updates_only_the_embedded_remote() {
+    let parent = tempfile::tempdir().unwrap();
+    let path = GitClient::new().create_practice_repository(parent.path(), "Student", "student@example.com").unwrap();
+    assert_eq!(git(&path, &["remote", "get-url", "practice"]).trim(), ".git/practice.git");
+    git(&path, &["commit", "-am", "First lesson"]);
+    assert_eq!(git(&path, &["rev-list", "--count", "@{upstream}..HEAD"]).trim(), "1");
+    git(&path, &["push", "practice", "main"]);
+    assert_eq!(git(&path, &["rev-parse", "HEAD"]), git(&path, &["--git-dir=.git/practice.git", "rev-parse", "main"]));
+}

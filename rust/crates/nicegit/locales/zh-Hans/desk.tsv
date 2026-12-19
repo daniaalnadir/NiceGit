@@ -1,0 +1,61 @@
+Also edited by another agent	其他智能体也编辑过
+Ask AI	询问 AI
+Ask locally	在本地询问
+Context	上下文
+Continue here	在此继续
+Focus	专注
+Goal, decisions, test results and next steps	目标、决策、测试结果和后续步骤
+Guide	指南
+HEAD changed. Review the saved notes and refresh the context.	HEAD 已更改。请检查笔记并刷新上下文。
+Handover	交接
+Include open diff	包含当前差异
+Include selected lines	包含选中行
+Local model	本地模型
+New agent…	新建智能体…
+New worktrees start from a commit. Uncommitted files stay here.	新工作树从提交开始，未提交的更改保留在此处。
+Overview	概览
+Partly staged	部分已暂存
+Recent commits	最近的提交
+Recovery	恢复
+Refresh context	刷新上下文
+Review the text below. Remove private data before sharing.	分享前请检查文本并删除私人数据。
+Save notes locally	本地保存笔记
+Saved	已保存
+Shorten the context before sending.	发送前请缩短上下文。
+Show guidance	显示提示
+Stage chooses what goes into your next commit. Press Stage beside hello.txt.	暂存用于选择下次提交的内容。请点击 hello.txt 旁的暂存。
+Start with a sentence and keep the task under 28 KB.	请以句子开头，任务小于 28 KB。
+Starts a new agent session in this worktree. The agent may edit files.	在此工作树启动新智能体会话，智能体可以编辑文件。
+Try Push to copy your commit to the practice remote on this computer. To practise Undo instead, use it before pushing.	推送会复制提交到本机的练习远程仓库。请在推送前尝试撤销。
+What should the agent do?	让智能体做什么？
+Save checkpoint	保存检查点
+Checkpoint saved.	检查点已保存。
+No new changes to save.	没有新更改。
+Choose which edits go into your next local commit.	选择下一次本地提交的更改。
+Send your local commits to the remote branch.	发送本地提交到远程分支。
+Set changes aside and bring them back later.	暂时搁置更改以便稍后恢复。
+Replay commits on another base. Commit IDs change.	在新基础上重放提交，提交 ID 会改变。
+Copy a commit onto the current branch.	复制提交到当前分支。
+Move the branch back. A hard reset also replaces tracked files.	回退分支。硬重置还会替换已跟踪文件。
+Resolve conflicts before committing.	提交前先解决冲突。
+Review staged files before committing.	提交前检查已暂存文件。
+Review incoming commits before pulling.	拉取前检查传入提交。
+Committed locally. Push to share.	已本地提交，推送即可分享。
+Connect a remote to share this branch.	连接远程仓库以分享此分支。
+Publish this branch to share it.	发布此分支以分享。
+Explain	解释
+Tests	测试
+Split commits	拆分提交
+Pull request	拉取请求
+Release notes	发行说明
+Git plan	Git 计划
+Preview staged patch	预览暂存补丁
+Only small text patches can be copied.	只能复制小型文本补丁。
+Copy these staged changes into the new worktree	将暂存更改复制到新工作树
+Staged changes moved. Preview them again.	暂存内容已改变，请再次预览。
+Since handover	交接以来
+Agent changes	智能体更改
+CI results are for a different commit.	CI 结果对应其他提交。
+Copy answer	复制回答
+AI review	AI 审查
+Include staged diff	包含暂存差异

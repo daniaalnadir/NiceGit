@@ -9,7 +9,6 @@ use nicegit_core::Branch;
 
 use crate::app::NiceGitApp;
 use crate::i18n::{tr, tr_fmt};
-use crate::theme;
 use crate::tools;
 
 #[derive(Default)]
@@ -21,6 +20,7 @@ pub struct PaletteState {
 
 #[derive(Clone)]
 enum Run {
+    AskAi,
     PullRequest(String),
     /// Opens a page of the repository on its host, as its full address.
     OpenHosted(String),
@@ -283,6 +283,7 @@ impl NiceGitApp {
             command(tr("Clean up branches"), tr("Delete merged, inactive, or gone local branches"), icon::BROOM, has, Run::Tool("cleanup")),
             command(tr("Bisect"), tr("Find the commit that introduced a bug"), icon::BUG, has, Run::Tool("bisect")),
             command(tr("Worktrees"), tr("Linked worktrees"), icon::FOLDERS, has, Run::Tool("worktrees")),
+            command(tr("Ask AI"), tr("Handover"), icon::SPARKLE, has, Run::AskAi),
             command(tr("Agents"), tr("Start a coding agent in a new worktree, and review its work"), icon::ROBOT, has, Run::Tool("agents")),
             command(tr("Submodules"), "", icon::PACKAGE, has, Run::Tool("submodules")),
             command("GitFlow", tr("Feature, release, and hotfix branches"), icon::FLOW_ARROW, has, Run::Tool("gitflow")),
@@ -532,6 +533,7 @@ impl NiceGitApp {
             Run::Push => self.push(),
             Run::ForcePush => self.request_force_push(),
             Run::Refresh => self.load(true),
+            Run::AskAi => self.ask_about(String::new()),
             Run::RememberResolutions(enabled) => self.act(tr("Remember conflict resolutions"), move |client, path| {
                 client.set_rerere_enabled(enabled, path).map(|()| Some(crate::tools::conflict::remember_notice(enabled).to_string()))
             }),
@@ -702,9 +704,9 @@ impl NiceGitApp {
         state.selection = state.selection.min(matches.len().saturating_sub(1));
         let mut chosen: Option<Run> = None;
         let mut close = false;
-        let modal = egui::Modal::new(egui::Id::unique("palette")).show(ctx, |ui| {
-            let c = theme::of(ui);
-            ui.set_width(580.0);
+        let modal = crate::ui::windows::modal(ctx, egui::Id::unique("palette"), |ui| {
+            let c = crate::ui::reading_colors(ui);
+            ui.set_width(660.0_f32.min(ui.ctx().content_rect().width() - 64.));
             ui.horizontal(|ui| {
                 ui.label(RichText::new(icon::COMMAND).size(18.0).color(c.muted));
                 let field = ui.add(

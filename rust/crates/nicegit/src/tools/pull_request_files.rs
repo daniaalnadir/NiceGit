@@ -178,7 +178,7 @@ impl Files<'_, '_, '_> {
             }
         }
         if !outdated.is_empty() {
-            widgets::section(ui, tr("Outdated comments"));
+            crate::ui::section_heading(ui, tr("Outdated comments"));
             ui.add_space(2.0);
             for thread in outdated {
                 self.card(ui, path, thread);
@@ -209,7 +209,7 @@ impl Files<'_, '_, '_> {
 
         if !elsewhere.is_empty() {
             ui.add_space(6.0);
-            widgets::section(ui, tr("Comments on lines not in the diff"));
+            crate::ui::section_heading(ui, tr("Comments on lines not in the diff"));
             ui.add_space(2.0);
             for thread in elsewhere {
                 self.card(ui, path, thread);
@@ -443,8 +443,9 @@ fn location_of(path: &str, line: Option<u32>) -> String {
 /// the failure of the last attempt, shown for the person to read.
 pub fn confirmation(ctx: &egui::Context, confirm: &mut Option<Confirm>, busy: bool, error: Option<&str>) -> Option<Write> {
     let pending = confirm.as_ref()?;
-    let response = egui::Modal::new(egui::Id::unique(("pull request thread confirmation", pending.pull.number)))
-        .show(ctx, |ui| confirm_body(ui, pending, busy, error));
+    let response = crate::ui::windows::modal(ctx, egui::Id::unique(("pull request thread confirmation", pending.pull.number)), |ui| {
+        confirm_body(ui, pending, busy, error)
+    });
     let closing = response.should_close();
     let (submit, cancel) = response.inner;
     if (cancel || closing) && !busy {

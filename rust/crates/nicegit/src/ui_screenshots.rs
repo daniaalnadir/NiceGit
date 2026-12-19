@@ -1082,3 +1082,83 @@ fn website_screenshots() {
     let mut harness = open(ColorTheme::Lavender, Appearance::Dark);
     save(&mut harness, &folder, "site-history-lavender-dark");
 }
+
+#[test]
+#[ignore = "renders the review workspace on request"]
+fn desk_screenshots() {
+    let Some(folder) = review_folder() else { return };
+    let repo = repository();
+    std::fs::write(repo.path().join("notes.txt"), "A clearer description\n").unwrap();
+    for width in [900., 1440.] {
+        let mut app = open_rendering_at(repo.path(), Appearance::Dark, egui::vec2(width, 900.));
+        save(&mut app, &folder, &format!("overview-{width}"));
+        app.state_mut().ask_about(String::new());
+        save(&mut app, &folder, &format!("assistant-{width}"));
+    }
+}
+
+#[test]
+#[ignore = "renders the reading windows on request"]
+fn reading_screenshots() {
+    let Some(folder) = review_folder() else { return };
+    let repo = repository();
+    std::fs::write(repo.path().join("notes.txt"), "A clearer description\n").unwrap();
+    for (name, size, appearance) in [
+        ("dark", egui::vec2(1440., 900.), Appearance::Dark),
+        ("light", egui::vec2(1100., 720.), Appearance::Light),
+        ("compact", egui::vec2(900., 640.), Appearance::Dark),
+    ] {
+        let mut app = open_rendering_at(repo.path(), appearance, size);
+        app.state_mut().show_settings = true;
+        save(&mut app, &folder, &format!("settings-{name}"));
+        app.state_mut().show_settings = false;
+        app.state_mut().ask_about(String::new());
+        save(&mut app, &folder, &format!("ask-{name}"));
+    }
+}
+
+#[test]
+#[ignore = "renders tool windows for visual review"]
+fn tool_window_screenshots() {
+    let Some(folder) = review_folder() else { return };
+    let repo = repository();
+    std::fs::write(repo.path().join("notes.txt"), "A change to review\n").unwrap();
+    for (name, appearance, size) in
+        [("dark", Appearance::Dark, egui::vec2(1440., 900.)), ("small", Appearance::Light, egui::vec2(900., 640.))]
+    {
+        let mut app = open_rendering_at(repo.path(), appearance, size);
+        for command in [
+            "Keyboard shortcuts",
+            "Agents",
+            "Worktrees",
+            "Insights",
+            "Repository settings",
+            "Git settings",
+            "Profiles",
+            "Stashes",
+            "GitFlow",
+            "Git LFS",
+            "Clone repository…",
+            "Search history",
+            "Submodules",
+            "Apply patch",
+        ] {
+            let ctx = app.ctx.clone();
+            if command == "Apply patch" {
+                app.state_mut().open_tool(Box::new(crate::tools::apply_patch::ApplyPatchWindow::new(None)));
+            } else if command == "Profiles" {
+                app.state_mut().show_profiles = true;
+            } else {
+                app.state_mut().run_palette_command(command, &ctx);
+            }
+            app.run_steps(6);
+            save(&mut app, &folder, &format!("{name}-{command}"));
+            let state = app.state_mut();
+            state.show_profiles = false;
+            state.show_shortcuts = false;
+            state.dialog = None;
+            state.tools.clear();
+            app.run_steps(3);
+        }
+    }
+}

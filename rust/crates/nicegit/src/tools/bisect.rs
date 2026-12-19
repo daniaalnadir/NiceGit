@@ -103,7 +103,7 @@ fn load_bisect(client: &GitClient, directory: &Path) -> nicegit_core::Result<Loa
 /// from the current commit, which is taken as bad.
 fn start_view(ui: &mut Ui, cx: &mut Ctx, snapshot: &Snapshot, idle: bool, good: &mut String) {
     let c = theme::of(ui);
-    widgets::section(ui, tr("Start a bisect"));
+    crate::ui::section_heading(ui, tr("Start a bisect"));
     ui.label(tr("Bisect finds the commit that introduced a problem. Give a commit that is known to be good; NiceGit then tests the commits between it and the current commit."));
     ui.add_space(10.0);
 
@@ -156,7 +156,7 @@ fn running_view(ui: &mut Ui, cx: &mut Ctx, idle: bool, status: &BisectStatus, lo
     let c = theme::of(ui);
     match &status.first_bad {
         Some(first_bad) => {
-            widgets::section(ui, tr("First bad commit"));
+            crate::ui::section_heading(ui, tr("First bad commit"));
             ui.horizontal(|ui| {
                 ui.label(RichText::new(icon::TARGET).color(c.danger).size(18.0));
                 widgets::hash_label(ui, first_bad);
@@ -181,7 +181,7 @@ fn running_view(ui: &mut Ui, cx: &mut Ctx, idle: bool, status: &BisectStatus, lo
             });
         }
         None => {
-            widgets::section(ui, tr("Testing"));
+            crate::ui::section_heading(ui, tr("Testing"));
             match &status.testing {
                 Some(testing) => {
                     ui.horizontal(|ui| {

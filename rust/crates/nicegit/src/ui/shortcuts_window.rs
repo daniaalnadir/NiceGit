@@ -2,8 +2,7 @@ use egui::RichText;
 
 use crate::app::NiceGitApp;
 use crate::i18n::tr;
-use crate::theme;
-use crate::tools::widgets;
+use egui_phosphor::regular as icon;
 
 /// The keyboard shortcuts, by where they apply. Keys are written for this platform.
 fn groups() -> Vec<(&'static str, Vec<(String, &'static str)>)> {
@@ -25,6 +24,7 @@ fn groups() -> Vec<(&'static str, Vec<(String, &'static str)>)> {
                 (with("Alt-Cmd-F"), tr("Search file contents")),
                 (with("Shift-Cmd-H"), tr("Go to the checked-out commit")),
                 (with("Alt-Cmd-L"), tr("Show the command log")),
+                (with("F8"), tr("Focus")),
                 ("Ctrl-`".to_string(), tr("Show or hide the terminal")),
                 (with("Cmd-,"), tr("Settings")),
                 (with("Cmd-+, Cmd-−"), tr("Make everything larger or smaller")),
@@ -68,26 +68,42 @@ impl NiceGitApp {
             return;
         }
         let mut open = true;
+        let groups = groups();
+        let pages = [icon::KEYBOARD, icon::CLOCK_COUNTER_CLOCKWISE, icon::GIT_DIFF, icon::GIT_COMMIT];
+        let nav = std::array::from_fn::<_, 4, _>(|i| (pages[i], groups[i].0));
+        let size = (ctx.content_rect().size() - egui::vec2(28., 85.)).min(egui::vec2(890., 670.));
         egui::Window::new(tr("Keyboard shortcuts"))
+            .frame(super::windows::frame(ctx))
             .open(&mut open)
             .collapsible(false)
-            .resizable(false)
-            .default_width(420.0)
+            .default_size(size)
+            .max_size(ctx.content_rect().size() - egui::vec2(20., 40.))
             .pivot(egui::Align2::CENTER_CENTER)
             .default_pos(ctx.content_rect().center())
             .show(ctx, |ui| {
-                let c = theme::of(ui);
-                for (title, shortcuts) in groups() {
-                    widgets::section(ui, title);
-                    egui::Grid::new(("shortcuts", title)).num_columns(2).spacing([18.0, 6.0]).min_col_width(150.0).show(ui, |ui| {
+                super::reading_style(ui);
+                super::windows::sections(ui, nav, |ui, anchors| {
+                    for (index, (title, shortcuts)) in groups.iter().enumerate() {
+                        anchors.mark(ui, index);
+                        super::section_heading(ui, title);
                         for (keys, what) in shortcuts {
-                            ui.label(RichText::new(keys).monospace().color(c.accent));
-                            ui.label(what);
-                            ui.end_row();
+                            ui.horizontal_top(|ui| {
+                                let width = (ui.available_width() * 0.38).min(191.);
+                                ui.allocate_ui(egui::vec2(width, 24.), |ui| {
+                                    ui.set_min_width(width);
+                                    egui::Frame::new()
+                                        .fill(super::reading_colors(ui).subtle_bg)
+                                        .corner_radius(5.)
+                                        .inner_margin(egui::Margin::symmetric(7, 3))
+                                        .show(ui, |ui| {
+                                            ui.label(RichText::new(keys).monospace());
+                                        });
+                                });
+                                ui.add(egui::Label::new(*what).wrap());
+                            });
                         }
-                    });
-                    ui.add_space(8.0);
-                }
+                    }
+                });
             });
         self.show_shortcuts = open;
     }

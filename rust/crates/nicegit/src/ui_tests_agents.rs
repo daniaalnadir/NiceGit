@@ -121,3 +121,110 @@ fn start_stays_disabled_without_a_task() {
     assert!(harness.state().agent_launches.is_empty());
     assert_eq!(git(repo.path(), &["branch", "--list", "agent/task"]), "");
 }
+
+#[test]
+fn agent_patch_copy_preserves_the_source_index_and_working_file() {
+    let repo = repository();
+    let path = repo.path();
+    std::fs::write(path.join("notes.txt"), "only the index\n").unwrap();
+    git(path, &["add", "notes.txt"]);
+    std::fs::write(path.join("notes.txt"), "private later edit\n").unwrap();
+    let mut h = open(path);
+    loaded(&mut h);
+    open_agents(&mut h);
+    type_into(&mut h, "Task", "Review staged notes");
+    settle(&mut h);
+    h.get_by_label("Preview staged patch").click();
+    wait(&mut h, "patch preview", |h| has_label(h, "Copy these staged changes into the new worktree"));
+    h.get_by_label("Copy these staged changes into the new worktree").click();
+    settle(&mut h);
+    click_contains(&mut h, "Start agent");
+    wait(&mut h, "agent launched", |h| !h.state().agent_launches.is_empty());
+    let dir = &h.state().agent_launches[0].0;
+    assert_eq!(std::fs::read_to_string(dir.join("notes.txt")).unwrap(), "only the index\n");
+    assert_eq!(git(path, &["show", ":notes.txt"]), "only the index");
+    assert_eq!(std::fs::read_to_string(path.join("notes.txt")).unwrap(), "private later edit\n");
+}
+
+#[test]
+fn review_handover_prepares_an_agent_without_launching_it() {
+    let repo = repository();
+    let mut h = open(repo.path());
+    loaded(&mut h);
+    click_contains(&mut h, "Ask AI");
+    wait(&mut h, "local context", |h| has_label(h, "Handover"));
+    h.get_by_label("Explain").click();
+    settle(&mut h);
+    h.get_by_label("New agent…").click();
+    wait(&mut h, "agent form", |h| has_label(h, "Task"));
+    assert!(field_value(&h, "Task").contains("Explain this change"));
+    assert!(h.state().agent_launches.is_empty());
+}
+
+#[test]
+fn focus_expands_the_graph_and_returns_to_overview() {
+    let repo = repository();
+    let mut h = open(repo.path());
+    loaded(&mut h);
+    click_contains(&mut h, "Focus");
+    settle(&mut h);
+    assert!(!has_label(&h, "Commit summary"));
+    assert!(has_label(&h, "Start the notes"));
+    h.get_by_label("Overview").click();
+    settle(&mut h);
+    assert!(has_label(&h, "Commit summary"));
+}
+
+#[test]
+fn agent_cards_flag_a_shared_path_even_before_commits() {
+    let repo = repository();
+    let parent = temp_dir();
+    let base = git(repo.path(), &["rev-parse", "HEAD"]);
+    for name in ["one", "two"] {
+        let task = AgentTask {
+            agent: AgentKind::Codex,
+            task: name.to_string(),
+            base_branch: "main".into(),
+            base_commit: base.clone(),
+            started_at: 1,
+        };
+        let folder = parent.path().join(name);
+        GitClient::new().create_agent_worktree(&task, &format!("agent/{name}"), &base, &folder, repo.path()).unwrap();
+        std::fs::write(folder.join("notes.txt"), name).unwrap();
+        if name == "one" {
+            git(&folder, &["commit", "-am", "First pass"]);
+        }
+    }
+    let mut h = open(repo.path());
+    loaded(&mut h);
+    open_agents(&mut h);
+    wait(&mut h, "committed and working file overlap", |h| h.query_all_by_label_contains("Also edited by another agent").count() == 2);
+}
+
+#[test]
+fn assistant_switches_destinations_and_keeps_notes_available() {
+    let repo = repository();
+    let mut h = open(repo.path());
+    h.set_size(egui::vec2(900., 640.));
+    loaded(&mut h);
+    click_contains(&mut h, "Ask AI");
+    wait(&mut h, "prompt", |h| has_label(h, "Explain"));
+    h.get_by_label("Explain").click();
+    settle(&mut h);
+    h.get_by_role_and_label(egui::accesskit::Role::Button, "Destination").click();
+    h.run_steps(8);
+    h.get_by_label("Local model").click();
+    settle(&mut h);
+    assert!(has_label(&h, "Ask locally"));
+    assert!(!has_label(&h, "New agent…"));
+    h.get_by_label("Agent").click();
+    settle(&mut h);
+    assert!(enabled(&h, "New agent…"));
+    h.get_by_role_and_label(egui::accesskit::Role::Button, "Task").click();
+    h.run_steps(8);
+    h.get_by_role_and_label(egui::accesskit::Role::Button, "Handover").click();
+    h.run_steps(8);
+    assert!(h.get_by_label("Save notes locally").rect().bottom() < h.get_by_label("New agent…").rect().top());
+    wait(&mut h, "handover details", |h| has_label(h, "Save notes locally"));
+    assert!(h.state().agent_launches.is_empty());
+}

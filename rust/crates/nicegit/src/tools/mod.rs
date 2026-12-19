@@ -80,16 +80,40 @@ pub struct CheckOutRequest {
 
 /// What a tool asks the app to do once the current frame is drawn.
 pub enum Request {
+    ReviewAgent {
+        task: String,
+        base: String,
+        head: String,
+    },
     /// Run an action that changes the repository, then refresh. Ignored while another runs.
-    Act { label: String, action: Action },
+    Act {
+        label: String,
+        action: Action,
+    },
     /// Like `Act`, but the branch move it makes is recorded so Undo can reverse it.
-    ActRecording { label: String, title: String, detail: Option<String>, mode: nicegit_core::undo::UndoMode, action: Action },
+    ActRecording {
+        label: String,
+        title: String,
+        detail: Option<String>,
+        mode: nicegit_core::undo::UndoMode,
+        action: Action,
+    },
     /// Like `Act`, but the action returns the undo record it made, so Undo can reverse it.
-    ActWithRecord { label: String, action: RecordingAction },
+    ActWithRecord {
+        label: String,
+        action: RecordingAction,
+    },
     /// Offer `step` through the toolbar's Undo, described by `title` and `detail`.
-    RecordUndo { title: String, detail: Option<String>, step: nicegit_core::undo::UndoStep },
+    RecordUndo {
+        title: String,
+        detail: Option<String>,
+        step: nicegit_core::undo::UndoStep,
+    },
     /// Show a message in the status bar.
-    Notice { text: String, is_error: bool },
+    Notice {
+        text: String,
+        is_error: bool,
+    },
     /// Select a commit in the graph and show it in the inspector.
     SelectCommit(String),
     /// Open (or switch to) another repository or worktree.
@@ -107,7 +131,11 @@ pub enum Request {
     /// Switch to the repository the pull request is in, then open its Check out dialog.
     CheckOut(CheckOutRequest),
     /// Open the worktree and start a coding agent in a new terminal tab there.
-    LaunchAgent { worktree: PathBuf, program: String, args: Vec<String> },
+    LaunchAgent {
+        worktree: PathBuf,
+        program: String,
+        args: Vec<String>,
+    },
     /// Ask to merge a branch into the checked-out one, with the usual preview and confirmation.
     Merge(Branch),
     /// Open Create pull request for a local branch.
@@ -117,6 +145,7 @@ pub enum Request {
 
 /// What a tool sees of the app each frame.
 pub struct Ctx<'a> {
+    pub checks: Option<std::sync::Arc<crate::ui::branch_checks::OpenRequests>>,
     /// The repository root.
     pub repo: &'a Path,
     /// The latest repository state. Tools capture what they need from it when an action is
@@ -146,6 +175,7 @@ impl<'a> Ctx<'a> {
             repo,
             snapshot,
             idle,
+            checks: None,
             editor_unsaved: false,
             ignore_whitespace: false,
             requests,
