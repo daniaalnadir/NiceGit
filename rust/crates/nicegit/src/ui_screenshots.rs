@@ -1162,3 +1162,39 @@ fn tool_window_screenshots() {
         }
     }
 }
+
+#[test]
+#[ignore = "renders the local Mission Control review"]
+fn mission_screenshots() {
+    let Some(folder) = review_folder() else { return };
+    let repo = repository();
+    std::fs::write(repo.path().join("notes.txt"), "Review the local changes\n").unwrap();
+    std::fs::write(repo.path().join("lib.rs"), "pub fn display_message() {}\n").unwrap();
+    for (name, mode, width, height) in [("desktop", Appearance::Dark, 1440., 900.), ("compact", Appearance::Light, 900., 640.)] {
+        let mut h = open_rendering_at(repo.path(), mode, egui::vec2(width, height));
+        h.state_mut().mission.open = true;
+        for (i, page) in [
+            "Overview",
+            "Agent queue",
+            "Sessions",
+            "Notifications",
+            "Simulate merge",
+            "Time Machine",
+            "Review",
+            "Commit plan",
+            "Health",
+            "Environment",
+            "Release",
+            "Git guide",
+            "MCP server",
+        ]
+        .iter()
+        .enumerate()
+        {
+            h.state_mut().mission.show_for_test(i);
+            h.run_steps(6);
+            std::thread::sleep(std::time::Duration::from_millis(120));
+            save(&mut h, &folder, &format!("{name}-{page}"));
+        }
+    }
+}

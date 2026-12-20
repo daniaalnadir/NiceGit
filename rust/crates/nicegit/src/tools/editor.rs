@@ -36,6 +36,69 @@ impl EditorWindow {
         editor
     }
 
+    /// Pre-fill a draft through the normal editor, which still checks the file on Save.
+    pub fn release_draft(root: PathBuf, path: String, version: &str, notes: Option<&str>) -> Result<Self, String> {
+        let mut editor = Self::new(root, path);
+        if let Some(err) = &editor.error {
+            return Err(err.clone());
+        }
+        if version.trim().is_empty() || version.contains(['\n', '\r']) {
+            return Err("Choose a version first.".into());
+        }
+        let newline = if editor.text.contains("\r\n") { "\r\n" } else { "\n" };
+        if let Some(notes) = notes {
+            let body = notes.trim().replace("\r\n", "\n").replace('\n', newline);
+            let header = format!("## {version}");
+            if body.is_empty() || editor.text.lines().any(|s| s == header) {
+                return Err("Add notes and choose a new version.".into());
+            }
+            let insert = editor.text.find("\n## ").map(|pos| pos + 1).unwrap_or(0);
+            editor.text.insert_str(insert, &format!("{header}{newline}{newline}{body}{newline}{newline}"));
+        } else {
+            let name = Path::new(&editor.path).file_name().and_then(|s| s.to_str()).unwrap_or_default();
+            let value = version.trim_start_matches('v');
+            if !value.bytes().all(|b| b.is_ascii_alphanumeric() || b".-+".contains(&b)) || value.is_empty() {
+                return Err("Invalid version".into());
+            }
+            let mut section = "";
+            let mut at = 0;
+            let mut range = None;
+            for line in editor.text.split_inclusive('\n') {
+                let trimmed = line.trim();
+                if trimmed.starts_with('[') {
+                    section = trimmed;
+                }
+                let candidate = match name {
+                    "Cargo.toml" if matches!(section, "[package]" | "[workspace.package]") => {
+                        trimmed.split_once('=').filter(|(key, _)| key.trim() == "version").map(|(_, v)| v)
+                    }
+                    "package.json" => trimmed.split_once(':').filter(|(key, _)| key.trim() == "\"version\"").map(|(_, v)| v),
+                    _ => None,
+                };
+                if let Some(entry) = candidate {
+                    if let Some((_, tail)) = entry.split_once('"') {
+                        if let Some((old, _)) = tail.split_once('"') {
+                            if range.is_some() {
+                                return Err("Multiple version fields. Edit the file manually.".into());
+                            }
+                            let start = at + line.trim_end().len() - tail.len();
+                            range = Some(start..start + old.len());
+                        }
+                    }
+                }
+                at += line.len();
+            }
+            if name == "VERSION" && editor.text.lines().count() <= 1 {
+                editor.text = format!("{value}{newline}");
+            } else if let Some(range) = range {
+                editor.text.replace_range(range, value);
+            } else {
+                return Err("Choose a Cargo.toml, package.json or VERSION file with a version field.".into());
+            }
+        }
+        Ok(editor)
+    }
+
     fn load(&mut self) {
         match open_text(&self.root, &self.path) {
             Ok(opened) => {
@@ -306,5 +369,21 @@ mod tests {
         assert!(open_text(root.path(), "dir/x.txt").is_err());
         assert!(save_text(root.path(), "dir/x.txt", "changed\n", None).is_err());
         assert_eq!(std::fs::read_to_string(outside.path().join("x.txt")).unwrap(), "keep\n");
+    }
+}
+
+#[cfg(test)]
+mod release_tests {
+    use super::*;
+    #[test]
+    fn preview_changes_only_the_manifest_version_and_does_not_write() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("Cargo.toml");
+        let before = "[package]\r\nversion = \"1.0.0\"\r\n[dependencies]\r\nversion = \"0.1\"\r\n";
+        std::fs::write(&path, before).unwrap();
+        let draft = EditorWindow::release_draft(dir.path().into(), "Cargo.toml".into(), "v2.1.0", None).unwrap();
+        assert_eq!(draft.text, before.replace("1.0.0", "2.1.0"));
+        assert_eq!(std::fs::read_to_string(path).unwrap(), before);
+        assert!(draft.has_unsaved_changes());
     }
 }

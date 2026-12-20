@@ -212,3 +212,100 @@ fn handover_and_release_context_stop_at_the_requested_commit() {
         assert!(!text.contains("Later work") && !text.contains("First"));
     }
 }
+
+#[test]
+fn combined_trial_is_detached_and_preserves_selected_checkout() {
+    use nicegit_core::mission::*;
+    let (repo, base) = repo_with_commit();
+    let path = repo.path();
+    git(path, &["switch", "-c", "agent/one"]);
+    let one = commit_in(path, "first.txt", b"one", "First");
+    git(path, &["switch", "-c", "agent/two", "main"]);
+    let two = commit_in(path, "second.txt", b"two", "Second");
+    git(path, &["switch", "main"]);
+    write_file(path, "a.txt", b"local");
+    git(path, &["add", "a.txt"]);
+    write_file(path, "a.txt", b"later");
+    let before = git(path, &["write-tree"]);
+    let original = git(path, &["worktree", "list", "--porcelain"]);
+    let trial = simulate(path, &base, &[("agent/one".into(), one), ("agent/two".into(), two)]).unwrap();
+    assert!(trial.clean());
+    assert_eq!(trial.changed, 2);
+    let contents = test_trial(path, &trial, |dir| {
+        let both = dir.join("first.txt").is_file() && dir.join("second.txt").is_file();
+        write_file(dir, "test-output", b"temporary");
+        both
+    })
+    .unwrap();
+    assert!(contents);
+    assert_eq!(git(path, &["worktree", "list", "--porcelain"]), original);
+    assert_eq!(git(path, &["write-tree"]), before);
+    assert_eq!(std::fs::read(path.join("a.txt")).unwrap(), b"later");
+    assert_eq!(git(path, &["rev-parse", "HEAD"]).trim(), base);
+}
+
+#[test]
+fn trial_reports_conflicts_and_rejects_stale_sources() {
+    use nicegit_core::mission::*;
+    let (repo, base) = repo_with_commit();
+    let path = repo.path();
+    git(path, &["switch", "-c", "agent/a"]);
+    let a = commit_in(path, "a.txt", b"alpha", "Alpha");
+    git(path, &["switch", "-c", "agent/b", "main"]);
+    let b = commit_in(path, "a.txt", b"beta", "Beta");
+    git(path, &["switch", "main"]);
+    let plan = [("agent/a".into(), a), ("agent/b".into(), b)];
+    let preview = simulate(path, &base, &plan).unwrap();
+    assert!(!preview.clean());
+    assert_eq!(preview.steps[1].1, ["a.txt"]);
+    assert!(test_trial(path, &preview, |_| panic!("must not run")).is_err());
+    git(path, &["branch", "-f", "agent/b", "main"]);
+    assert!(simulate(path, &base, &plan).is_err());
+}
+
+#[test]
+fn review_invalidates_same_size_edits_and_groups_only_selected_files() {
+    use nicegit_core::mission::*;
+    let (repo, _) = repo_with_commit();
+    let path = repo.path();
+    write_file(path, "a.txt", b"two\n");
+    write_file(path, "extra.rs", b"pub fn check() {}\n");
+    let s = snapshot(path);
+    let first = changes(path).unwrap();
+    assert!(first.iter().any(|f| f.symbols == ["+ fn check"]));
+    let key = |rows: Vec<Change>| rows.into_iter().find(|r| r.path == "a.txt").unwrap().signature;
+    let old = key(first);
+    write_file(path, "a.txt", b"new\n");
+    assert!(prepare_group(path, &s, &[("a.txt".into(), old)]).is_err());
+    let next = key(changes(path).unwrap());
+    prepare_group(path, &s, &[("a.txt".into(), next)]).unwrap();
+    assert_eq!(git(path, &["diff", "--cached", "--name-only"]).trim(), "a.txt");
+}
+
+#[test]
+fn cli_metrics_distinguish_missing_usage_from_reported_zero() {
+    use nicegit_core::mission::parse_transcript;
+    let example = r#"{"type":"item.completed","item":{"type":"agent_message","text":"Reviewed"}}
+{"type":"turn.completed","usage":{"input_tokens":20,"output_tokens":0}}"#;
+    let t = parse_transcript(example);
+    assert_eq!(t.body.trim(), "Reviewed");
+    assert_eq!(t.input, Some(20));
+    assert_eq!(t.output, Some(0));
+    assert_eq!(t.cost, None);
+    let t = parse_transcript(r#"{"result":"OK","total_cost_usd":0.09}"#);
+    assert_eq!(t.cost, Some(0.09));
+}
+
+#[test]
+fn semantic_hints_match_renames_and_cross_file_moves() {
+    use nicegit_core::mission::{changes, symbols};
+    let hints = symbols("-fn load(id: usize) {\n+fn fetch(id: usize) {\n");
+    assert!(hints.iter().any(|s| s.contains("rename")));
+    let (repo, _) = repo_with_commit();
+    let p = repo.path();
+    commit_in(p, "src.rs", b"pub fn ping() {}\n", "New symbol");
+    write_file(p, "src.rs", b"");
+    write_file(p, "api.rs", b"pub fn ping() {}\n");
+    let diff = changes(p).unwrap();
+    assert_eq!(diff.iter().filter(|f| f.symbols.iter().any(|s| s.contains("Possible move"))).count(), 2);
+}

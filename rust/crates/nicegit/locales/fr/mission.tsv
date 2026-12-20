@@ -1,0 +1,63 @@
+Agent queue	File des agents
+Sessions	Sessions
+Notifications	Notifications
+Simulate merge	Simuler la fusion
+Time Machine	Historique local
+Commit plan	Plan de commits
+Health	Santé
+Environment	Environnement
+Git guide	Guide Git
+MCP server	Serveur MCP
+What next?	Et ensuite ?
+New task…	Nouvelle tâche…
+Fetch selected…	Récupérer la sélection…
+Pull selected…	Tirer la sélection…
+Agent activity	Activité des agents
+Pinned shortcuts	Raccourcis épinglés
+Recent activity	Activité récente
+Describe the task	Décrivez la tâche
+No dependency	Sans dépendance
+Compare two agents	Comparer deux agents
+Start automatically when ready in this session	Démarrer automatiquement dès que possible dans cette session
+Checks after completion	Vérifications après exécution
+Test command	Commande de test
+Queue task	Ajouter à la file
+Pending and running	En attente et en cours
+Merge simulator	Simulateur de fusion
+Filter branches	Filtrer les branches
+Simulate	Simuler
+Run combined tests	Tester la combinaison
+Restore files…	Restaurer les fichiers…
+Full diff…	Diff complet…
+Recovery branch	Branche de récupération
+Repository health	Santé du dépôt
+30-day line changes	Lignes modifiées sur 30 jours
+Git storage	Stockage Git
+Unreviewed only	Non vérifiés uniquement
+Proposed history	Historique proposé
+Prepare selected group	Préparer le groupe
+Private file note	Note privée du fichier
+Private commit note	Note privée du commit
+Private note on selected patch line	Note privée de la ligne
+Saved notes	Notes enregistrées
+Worktree environment	Environnement de travail
+Run command	Exécuter la commande
+Prepare a release	Préparer une version
+Draft notes	Rédiger les notes
+Copy changelog	Copier le journal
+Preview changelog…	Aperçu du journal…
+Preview version bump…	Aperçu de version…
+Review tag…	Vérifier le tag…
+Guided mode · simplify the workspace	Mode guidé · simplifier l’espace
+What should I do next?	Que faire ensuite ?
+Show me	Afficher
+See the operation	Voir l’opération
+Next step	Étape suivante
+Conflict practice	Exercice de conflit
+Next lesson	Leçon suivante
+Copy configuration	Copier la configuration
+More tools	Autres outils
+Manage	Gérer
+Select for batch action	Sélectionner pour une action groupée
+Task options	Options de la tâche
+Other repositories	Autres dépôts

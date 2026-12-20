@@ -89,6 +89,9 @@ impl NiceGitApp {
             }
             return (false, true, true);
         }
+        if self.settings.mission.guided() && self.repos[self.active].desk.view == View::Auto {
+            return (false, false, true);
+        }
         let inspector =
             matches!(self.repos[self.active].selection, Selection::Commit { .. } | Selection::CommitFile { .. } | Selection::Stash { .. });
         let wide = width >= 1150.;
@@ -151,11 +154,22 @@ impl NiceGitApp {
                         }
                     }
                     ui.separator();
-                    if ui.button(format!("{}  {}", icon::ROBOT, tr("Agents"))).clicked() {
-                        self.open_tool(Box::new(tools::agents::AgentsWindow::new()));
+                    let count = self.settings.mission.unread();
+                    let mission = if count == 0 { "Mission Control".into() } else { format!("Mission Control · {count}") };
+                    if ui.button(format!("{}  {mission}", icon::LAYOUT)).clicked() {
+                        self.mission.open = true;
                     }
-                    if ui.button(format!("{}  {}", icon::SPARKLE, tr("Ask AI"))).clicked() {
-                        self.ask_about(String::new());
+                    if self.settings.mission.guided() {
+                        if ui.button(tr("What next?")).clicked() {
+                            self.mission.guide_page();
+                        }
+                    } else {
+                        if ui.button(format!("{}  {}", icon::ROBOT, tr("Agents"))).clicked() {
+                            self.open_tool(Box::new(tools::agents::AgentsWindow::new()));
+                        }
+                        if ui.button(format!("{}  {}", icon::SPARKLE, tr("Ask AI"))).clicked() {
+                            self.ask_about(String::new());
+                        }
                     }
                     ui.menu_button(tr("Recovery"), |ui| {
                         if ui
@@ -184,6 +198,10 @@ impl NiceGitApp {
                     });
                     ui.menu_button(tr("Guide"), |ui| {
                         ui.set_max_width(330.);
+                        if ui.button(tr("Git guide")).clicked() {
+                            ui.close();
+                            self.mission.guide_page();
+                        }
                         let mut guide = !self.settings.hide_guidance;
                         if ui.checkbox(&mut guide, tr("Show guidance")).changed() {
                             self.settings.hide_guidance = !guide;

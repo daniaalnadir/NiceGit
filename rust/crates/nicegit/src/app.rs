@@ -697,6 +697,7 @@ impl Repo {
 }
 
 pub struct NiceGitApp {
+    pub mission: crate::mission::Mission,
     /// Start-up, switch, and action timings, printed when NICEGIT_TIMING is set.
     pub timings: crate::timing::Timings,
     pub worker: Worker,
@@ -958,6 +959,7 @@ impl NiceGitApp {
             #[cfg(test)]
             practice_parent: None,
             timings: crate::timing::Timings::default(),
+            mission: Default::default(),
         };
         let open: Vec<PathBuf> = app.settings.open.iter().filter(|p| p.exists()).cloned().collect();
         app.active = app.settings.active.min(open.len().saturating_sub(1));
@@ -1249,7 +1251,7 @@ impl NiceGitApp {
         self.load(true);
     }
 
-    fn load_repo(&mut self, index: usize, deliberate: bool) {
+    pub(crate) fn load_repo(&mut self, index: usize, deliberate: bool) {
         self.start_load(index, deliberate, false);
     }
 
@@ -3812,6 +3814,7 @@ impl eframe::App for NiceGitApp {
         // Drawn after the window so the tour's marks and the welcome pages paint on top.
         self.onboarding_ui(&ctx);
         self.finish_pending_check_out();
+        self.mission_ui(&ctx);
         self.tool_windows(&ctx);
         self.dialogs(&ctx);
         self.pull_request_window(&ctx);

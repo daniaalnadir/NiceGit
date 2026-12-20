@@ -128,7 +128,15 @@ fn a_gitea_check_dot_is_shown_on_the_branch_and_opens_the_request_page() {
         updated_at: 0,
         checks: Checks { passed: 1, failed: 1, pending: 0 },
     };
-    let check = RequestCheck { number: 7, title: request.title.clone(), url: request.url.clone(), checks: request.checks, is_draft: false };
+    let check = RequestCheck {
+        decision: None,
+        requested: 0,
+        number: 7,
+        title: request.title.clone(),
+        url: request.url.clone(),
+        checks: request.checks,
+        is_draft: false,
+    };
     let mut by_ref = HashMap::new();
     by_ref.insert("refs/heads/main".to_string(), check);
     let requests = Arc::new(OpenRequests { forge, checks: by_ref });
