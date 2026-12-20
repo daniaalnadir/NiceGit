@@ -1,0 +1,63 @@
+Agent queue	エージェント待ち行列
+Sessions	セッション
+Notifications	通知
+Simulate merge	マージを試す
+Time Machine	タイムマシン
+Commit plan	コミット計画
+Health	健全性
+Environment	環境
+Git guide	Git ガイド
+MCP server	MCP サーバー
+What next?	次の操作
+New task…	新しいタスク…
+Fetch selected…	選択項目をフェッチ…
+Pull selected…	選択項目をプル…
+Agent activity	エージェントの活動
+Pinned shortcuts	固定項目
+Recent activity	最近の操作
+Describe the task	タスクを説明
+No dependency	依存なし
+Compare two agents	2 つのエージェントを比較
+Start automatically when ready in this session	このセッションで準備ができ次第、自動で開始
+Checks after completion	完了後のチェック
+Test command	テストコマンド
+Queue task	キューに追加
+Pending and running	待機中と実行中
+Merge simulator	マージシミュレーター
+Filter branches	ブランチを絞り込む
+Simulate	シミュレート
+Run combined tests	統合テストを実行
+Restore files…	ファイルを復元…
+Full diff…	差分全体…
+Recovery branch	復旧ブランチ
+Repository health	リポジトリの健全性
+30-day line changes	30 日間の変更行
+Git storage	Git ストレージ
+Unreviewed only	未確認のみ
+Proposed history	履歴のプレビュー
+Prepare selected group	グループを準備
+Private file note	ファイルの個人メモ
+Private commit note	コミットの個人メモ
+Private note on selected patch line	選択行のメモ
+Saved notes	保存済みメモ
+Worktree environment	作業ツリー環境
+Run command	コマンドを実行
+Prepare a release	リリースを準備
+Draft notes	メモを作成
+Copy changelog	履歴をコピー
+Preview changelog…	履歴を確認…
+Preview version bump…	バージョン変更を確認…
+Review tag…	タグを確認…
+Guided mode · simplify the workspace	ガイドモードで表示を簡略化
+What should I do next?	次は何をしますか？
+Show me	表示
+See the operation	操作を表示
+Next step	次の手順
+Conflict practice	競合の練習
+Next lesson	次のレッスン
+Copy configuration	構成をコピー
+More tools	その他のツール
+Manage	管理
+Select for batch action	一括操作の対象にする
+Task options	タスクの設定
+Other repositories	他のリポジトリ

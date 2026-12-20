@@ -14,6 +14,7 @@ mod graph_view;
 mod i18n;
 mod install;
 mod issue_links;
+mod mission;
 mod notifications;
 mod preload;
 mod settings;
@@ -149,6 +150,17 @@ fn icon() -> Option<egui::IconData> {
 }
 
 fn main() -> eframe::Result {
+    if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--mcp")) {
+        let Some(root) = std::env::args_os().nth(2) else {
+            eprintln!("Usage: nicegit --mcp <repository>");
+            std::process::exit(2)
+        };
+        if let Err(e) = nicegit_core::mcp::serve(std::path::Path::new(&root)) {
+            eprintln!("{e}");
+            std::process::exit(1);
+        }
+        return Ok(());
+    }
     timing::start();
     // A folder passed on the command line opens straight away, as `nicegit .` would.
     let initial = std::env::args_os().nth(1).map(PathBuf::from);

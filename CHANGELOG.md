@@ -1,6 +1,22 @@
 # Changelog
 
-## Unreleased
+## 2.13.0 - Mission Control, coding agents and guided Git workflows
+
+- Mission Control puts the current checkout first and shows your other open repositories.
+  Review changes, queue a task or open More tools for the merge simulator, commit planning,
+  repository health, worktree environments and release preparation.
+- Queue independent tasks or wait for earlier tasks to succeed. Starts are manual by default.
+  Compare results, review task output and see usage when the agent reports it.
+- Simulate merging several branches before integrating them. Run a test command in a
+  temporary detached worktree. Time Machine brings together HEAD movements, snapshots
+  and agent results for comparison and recovery.
+- Track reviewed files, keep private notes and group changes into proposed commits.
+  Ask AI lets you inspect the context, save a handover and use a local Ollama model.
+  An optional read-only MCP server exposes repository metadata over standard input and output.
+- The desktop layout adapts to narrow windows. F8 expands the graph or diff. Settings,
+  Ask AI and tool windows share larger text and simpler navigation.
+- Guided mode explains common operations. Practise staging, committing and pushing with
+  a local remote on your own computer.
 
 - Agents (Repository menu, the command palette, or the Worktrees window) starts Claude Code,
   Codex or Cursor on a task in a new worktree on its own branch, opens it, and runs the agent in

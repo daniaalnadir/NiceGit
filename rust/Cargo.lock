@@ -2200,7 +2200,7 @@ dependencies = [
 
 [[package]]
 name = "nicegit"
-version = "2.12.0"
+version = "2.13.0"
 dependencies = [
  "alacritty_terminal",
  "arboard",
@@ -2225,7 +2225,7 @@ dependencies = [
 
 [[package]]
 name = "nicegit-core"
-version = "2.12.0"
+version = "2.13.0"
 dependencies = [
  "sha2",
  "tempfile",

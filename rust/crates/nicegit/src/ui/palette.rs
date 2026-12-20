@@ -20,6 +20,7 @@ pub struct PaletteState {
 
 #[derive(Clone)]
 enum Run {
+    Mission,
     AskAi,
     PullRequest(String),
     /// Opens a page of the repository on its host, as its full address.
@@ -284,6 +285,7 @@ impl NiceGitApp {
             command(tr("Bisect"), tr("Find the commit that introduced a bug"), icon::BUG, has, Run::Tool("bisect")),
             command(tr("Worktrees"), tr("Linked worktrees"), icon::FOLDERS, has, Run::Tool("worktrees")),
             command(tr("Ask AI"), tr("Handover"), icon::SPARKLE, has, Run::AskAi),
+            command("Mission Control", "Open repositories, agent tasks and reviews", icon::LAYOUT, has, Run::Mission),
             command(tr("Agents"), tr("Start a coding agent in a new worktree, and review its work"), icon::ROBOT, has, Run::Tool("agents")),
             command(tr("Submodules"), "", icon::PACKAGE, has, Run::Tool("submodules")),
             command("GitFlow", tr("Feature, release, and hotfix branches"), icon::FLOW_ARROW, has, Run::Tool("gitflow")),
@@ -533,6 +535,7 @@ impl NiceGitApp {
             Run::Push => self.push(),
             Run::ForcePush => self.request_force_push(),
             Run::Refresh => self.load(true),
+            Run::Mission => self.mission.open = true,
             Run::AskAi => self.ask_about(String::new()),
             Run::RememberResolutions(enabled) => self.act(tr("Remember conflict resolutions"), move |client, path| {
                 client.set_rerere_enabled(enabled, path).map(|()| Some(crate::tools::conflict::remember_notice(enabled).to_string()))

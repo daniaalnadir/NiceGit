@@ -372,6 +372,7 @@ fn system_locale() -> Locale {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
+    pub mission: crate::mission::Book,
     /// The language the interface is shown in.
     pub language: Language,
     pub appearance: Appearance,
@@ -606,6 +607,7 @@ impl Default for Settings {
             hide_guidance: false,
             pin_repositories: false,
             handovers: BTreeMap::new(),
+            mission: Default::default(),
             assistant_model: String::new(),
             sync_action: SyncAction::Fetch,
             pull_setting: PullSetting::FollowGit,

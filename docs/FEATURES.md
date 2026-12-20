@@ -2,7 +2,7 @@
 
 NiceGit is a free Git client for macOS, Windows, and Linux, built with Rust. The goal is to make the everyday GitKraken-style workflow available without paid seats or feature gates.
 
-**Status: 2.12.0 preview.** A working desktop client under active development, not
+**Status: 2.13.0 preview.** A working desktop client under active development, not
 a drop-in replacement for every GitKraken feature. Back up important work before
 trying history-changing operations. NiceGit is an independent project and is not
 affiliated with GitKraken.
@@ -742,3 +742,82 @@ Dependencies retain their own licenses; see [Third-Party Notices](../THIRD_PARTY
 6. The Agents view reports file overlap across worktrees, including committed changes. An
    overlap is a reason to compare the changes, not proof of a merge conflict. GitHub check
    links open the request details. Use the normal diff and merge preview before integrating.
+
+## Mission Control preview
+
+Use **Mission Control** in the workspace or the command palette. Its overview reads
+the repositories already loaded in this profile. The current checkout comes
+first. Review changes opens the working diff and New task opens the agent queue.
+Expand Agent activity or Recent activity for details. Find sessions, merge
+simulation, commit planning, health, environments, releases and MCP under
+**More tools**. Choose **Manage** to select repositories for fetch or pull,
+verify the branch and tracking destination, then confirm the batch. Pull
+skips dirty or untracked branches. Each repository reports its own result. A
+later failure does not undo successful operations in earlier repositories.
+
+### Agents
+
+- **Agent queue** starts tasks in separate linked worktrees. Install and sign in to
+  the chosen CLI first. A queue entry captures its branch and starting commit.
+  The default is a manual start. Open **Task options** to change it. Automatic start applies only to the task you
+  select in the current session. A dependent task waits for successful completion
+  of its predecessor, including its optional test. This controls order only.
+  It does not copy the predecessor's changes. To iterate on the same worktree,
+  request a revision from Sessions.
+- Comparison queues two independent runs with the same goal. Select a session
+  and choose **Compare** beside another one to see both results. The diff uses
+  snapshots where available, otherwise the recorded commits. The CLI receives
+  the prompt and can read files independently. A linked worktree separates
+  edits but shares the Git repository and is not a permission boundary.
+- **Sessions** retains prompts, final responses, test output and provider-reported
+  usage in local preferences. Output is bounded and may be truncated. Do not
+  include private credentials. It does not import conversations from other apps.
+  Use an installed local Ollama model for optional review. The review includes
+  a bounded patch and untracked file names. Check suggestions against the diff.
+- **Notifications** lists incoming changes, review and CI activity available
+  through branch checks, observed worktree overlap and task results. Activity
+  from a CLI outside the queue is inferred from Git state, not its process.
+- **Environment** stores each worktree's port and commands locally. Inspect
+  the command before running it. Setup, install, build, tests and servers run as
+  your user. A command can access files outside the checkout. No commands are
+  imported automatically from a repository.
+
+### Review and recovery
+
+- **Simulate merge** follows the order of selected local branch tips and uses
+  Git merge trees without changing your branch or index. It stops at a conflict,
+  tries a limited set of rotations and offers an order if it gets further.
+  Combined tests run only when requested, in a temporary detached worktree.
+  Only committed changes are included. An actual merge still uses the regular
+  merge confirmation and local file checks.
+- **Time Machine** shows recent HEAD movements, saved snapshots and agent
+  results. Compare a point against HEAD, create a recovery branch without
+  switching, or use the existing Snapshots window to restore files. It cannot
+  reconstruct unsaved editor buffers or changes that were never recorded.
+- **Review** tracks the index and working copy together. A content change
+  invalidates a review. Declaration hints detect likely moves and renames using
+  changed declaration lines. They are not a compiler analysis. Click a patch line
+  to leave a private note on that revision. Clear the line selection for a file
+  note. Commit notes and saved notes are below the patch.
+- **Commit plan** groups whole files by dragging or ticking. Start with an
+  empty index. Prepare one group, inspect it in Changes and commit manually.
+  The existing diff still supports partial staging.
+- **Health** reports large tracked files, Git storage, up to 500 non-merge
+  commits of 30-day line changes, and old branches or worktrees worth inspecting.
+  Nothing is deleted automatically.
+- **Release** drafts notes from up to 200 commits and opens unsaved version
+  or changelog edits for review. The version preview understands simple
+  Cargo.toml, package.json and VERSION files. Check any lock files separately.
+  Nothing is published when you draft. Tagging uses the existing dialog.
+- **Git guide** simplifies the workspace, suggests the next action, illustrates
+  four operations and offers conflict practice. The examples change no Git data.
+
+### Local MCP access
+
+Use **MCP server** to copy the configuration for the current executable and
+checkout. The server starts only when a client runs `nicegit --mcp <repository>`.
+It speaks newline-delimited JSON-RPC over standard input and output and offers
+four read-only tools, `status`, `history`, `branches` and `worktrees`. The launch
+path sets the repository. Tool calls accept no paths or arguments. A checkout
+with executable local Git settings is refused. Filenames and commit subjects
+can be sensitive. Only connect a trusted client. No listener is installed.

@@ -36,6 +36,8 @@ const DOT_RADIUS: f32 = 3.5;
 /// An open request on the repository's remote, as the dot shows it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RequestCheck {
+    pub decision: Option<nicegit_core::github::ReviewDecision>,
+    pub requested: usize,
     pub number: u64,
     /// Without control characters, as the list gives it.
     pub title: String,
@@ -129,6 +131,8 @@ pub fn request_checks(remote: &str, requests: &[OpenPullRequest], branches: &[Br
         .filter_map(|(full_ref, head)| {
             let request = by_head.get(head.as_str())?;
             let check = RequestCheck {
+                decision: request.review_decision,
+                requested: request.review_requests.len(),
                 number: request.number,
                 title: request.title.clone(),
                 url: request.url.clone(),
@@ -471,7 +475,15 @@ mod tests {
     fn a_dot_names_the_worst_state_and_says_nothing_without_checks() {
         let forge =
             Forge::GitHub(nicegit_core::github::GitHubRepository { host: "github.com".into(), owner: "acme".into(), name: "app".into() });
-        let check = |checks: Checks| RequestCheck { number: 12, title: "Add it".into(), url: String::new(), checks, is_draft: false };
+        let check = |checks: Checks| RequestCheck {
+            decision: None,
+            requested: 0,
+            number: 12,
+            title: "Add it".into(),
+            url: String::new(),
+            checks,
+            is_draft: false,
+        };
         let failed = check(Checks { passed: 3, failed: 1, pending: 0 }).dot(&forge).unwrap();
         assert_eq!(failed.state, CheckState::Failed);
         assert_eq!(failed.label, "Checks: 1 failed");
@@ -495,6 +507,8 @@ mod tests {
         checks.insert(
             "refs/heads/feature".to_string(),
             RequestCheck {
+                decision: None,
+                requested: 0,
                 number: 9,
                 title: "Feature".into(),
                 url: "https://codeberg.org/acme/app/pulls/9".into(),
@@ -528,6 +542,8 @@ mod tests {
         };
         let forge = Forge::GitLab(repository);
         let check = RequestCheck {
+            decision: None,
+            requested: 0,
             number: 7,
             title: "Merge".into(),
             url: String::new(),

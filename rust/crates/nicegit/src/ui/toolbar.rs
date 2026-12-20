@@ -328,7 +328,7 @@ impl NiceGitApp {
             tr("Push").into()
         };
         // Groups of buttons, in order; a gap separates groups.
-        let groups: Vec<Vec<ToolItem>> = vec![
+        let mut groups: Vec<Vec<ToolItem>> = vec![
             vec![
                 ToolItem::new(icon::ARROW_COUNTER_CLOCKWISE, tr("Undo"), undo_tip.clone(), can_undo, ToolAction::Undo)
                     .unless(reason(Some(tr("Nothing to undo yet"))))
@@ -421,6 +421,12 @@ impl NiceGitApp {
             ],
         ];
 
+        if self.settings.mission.guided() && self.onboarding.is_none() {
+            for group in &mut groups {
+                group.retain(|item| !matches!(item.action, ToolAction::Stash | ToolAction::Pop | ToolAction::Redo | ToolAction::Terminal));
+            }
+            groups.retain(|g| !g.is_empty());
+        }
         let mut chosen: Option<ToolAction> = None;
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 2.0;

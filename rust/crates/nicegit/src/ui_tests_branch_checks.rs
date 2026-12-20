@@ -21,6 +21,8 @@ fn put_request(harness: &mut egui_kittest::Harness<'static, crate::app::NiceGitA
     by_ref.insert(
         format!("refs/heads/{branch}"),
         RequestCheck {
+            decision: None,
+            requested: 0,
             number: 12,
             title: "Add the status bar".into(),
             url: "https://github.com/acme/app/pull/12".into(),

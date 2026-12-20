@@ -115,3 +115,5 @@
 - Keep diff actions the same size on hover. Expanding an icon under the pointer moves adjacent buttons between press and release. Reserve Command/Ctrl-Shift-Enter for Commit and push, and use F8 for Focus.
 - A worktree may exist after a patch-copy failure. Launch the agent only after the entire creation and patch action succeeds, and verify the staged patch still matches its preview.
 - Keep section navigation labels distinct from action buttons (for example, Changed files beside the Preview action). Use the shared window frame and test the final action at 900 × 640 as well as the standard desktop size.
+- Keep automatic agent starts session-only. A dependency unblocks only after success in the same repository. Recheck the queued branch and commit before starting the worktree.
+- Merge simulation must preserve both parent IDs for each intermediate tree so the next merge computes the right base. Test that the original checkout and index survive combined tests unchanged.
