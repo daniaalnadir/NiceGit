@@ -1,13 +1,41 @@
-//! Task-oriented layout and reviewable, per-checkout agent context.
+//! Task-oriented layout and reviewable, per-checkout agent context. Ask AI sends the same context to
+//! a new agent, to a local model, or to Claude, and presets gather the Git evidence their question needs.
 use crate::app::{NiceGitApp, Selection};
-use crate::i18n::tr;
+use crate::claude::{self, AskJob, ClaudeModel};
+use crate::i18n::{tr, tr_count, tr_fmt};
 use crate::tools::{widgets, Task};
 use crate::{theme, tools};
 use egui::{RichText, Ui};
 use egui_phosphor::regular as icon;
-use nicegit_core::{Snapshot, StatusKind};
+use nicegit_core::ai_message::{self, Answer, Cancel, Role, Turn};
+use nicegit_core::safe_path::safe_target;
+use nicegit_core::{GitClient, Snapshot, StatusKind};
 use serde::{Deserialize, Serialize};
 use std::fmt::Write;
+use std::path::{Path, PathBuf};
+
+/// The most text sent to an agent or a local model, which take it as a process argument or a request.
+const LOCAL_LIMIT: usize = 28000;
+/// The most text sent to Claude in one question.
+const CLAUDE_LIMIT: usize = 120000;
+/// The most evidence a preset adds for an agent or a local model.
+const AUTO_LOCAL_LIMIT: usize = 20000;
+/// The most evidence a preset adds for Claude.
+const AUTO_CLAUDE_LIMIT: usize = 90000;
+/// The most bytes a conversation with Claude may hold.
+const CONVERSATION_BYTES: usize = 120000;
+/// The most turns a conversation with Claude may hold.
+const CONVERSATION_TURNS: usize = 10;
+/// The most conflicted files whose text is added for Resolve.
+const CONFLICT_FILES: usize = 10;
+/// The most bytes of each conflicted file added for Resolve.
+const CONFLICT_BYTES: usize = 6000;
+/// The lines kept on each side of a conflict.
+const CONFLICT_CONTEXT: usize = 8;
+/// The largest conflicted file that is read.
+const CONFLICT_READ_BYTES: u64 = 2 * 1024 * 1024;
+/// The most untracked file names added with the working changes.
+const UNTRACKED_NAMES: usize = 50;
 
 #[derive(Default, PartialEq, Eq, Clone, Copy)]
 enum View {
@@ -24,13 +52,71 @@ pub struct Handover {
     notes: String,
 }
 
+/// Where Ask AI sends its text. Chosen while the window is open; never saved.
+#[derive(Default, PartialEq, Eq, Clone, Copy, Debug)]
+pub(crate) enum Destination {
+    #[default]
+    Agent,
+    Claude,
+    Local,
+}
+
+/// The Git evidence a preset adds.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Evidence {
+    Working,
+    Conflicts,
+    PullRequest,
+    Release,
+    Recent,
+}
+
+impl Evidence {
+    /// What the evidence is, as the block's title names it.
+    fn source(self) -> &'static str {
+        match self {
+            Evidence::Working => tr("working changes"),
+            Evidence::Conflicts => tr("conflicted files"),
+            Evidence::PullRequest => tr("commits and diff for the pull request"),
+            Evidence::Release => tr("commits since the last tag"),
+            Evidence::Recent => tr("recent commits"),
+        }
+    }
+}
+
+/// Evidence a preset gathered. It is kept apart from the context the person wrote.
+#[derive(Clone, Debug)]
+pub(crate) struct AutoEvidence {
+    pub(crate) kind: Evidence,
+    preset: &'static str,
+    pub(crate) label: String,
+    pub(crate) text: String,
+    pub(crate) limit: usize,
+    pub(crate) left_out: usize,
+    pub(crate) shortened: bool,
+}
+
+/// A question running for Claude. Dropping it stops the request.
+pub(crate) struct AskRun {
+    task: Task<Result<Answer, String>>,
+    cancel: Cancel,
+}
+
+impl Drop for AskRun {
+    fn drop(&mut self) {
+        self.cancel.cancel();
+    }
+}
+
 #[derive(Default)]
 pub struct Desk {
     view: View,
-    local: bool,
+    pub(crate) destination: Destination,
+    /// Whether a key was available when the window opened or Claude was last chosen.
+    pub(crate) claude_key: bool,
     section: usize,
     previous: View,
-    pub(super) assistant: bool,
+    pub(crate) assistant: bool,
     focus: String,
     notes: String,
     context: String,
@@ -42,6 +128,296 @@ pub struct Desk {
     context_error: Option<String>,
     pending: Option<Task<Result<String, String>>>,
     evidence: Option<Task<Result<String, String>>>,
+    pub(crate) auto: Option<AutoEvidence>,
+    auto_task: Option<Task<Result<AutoEvidence, String>>>,
+    auto_problem: Option<String>,
+    pub(crate) ask: Option<AskRun>,
+    pub(crate) conversation: Vec<Turn>,
+    answer_cut: bool,
+    ask_problem: Option<String>,
+    follow_up: String,
+    scroll_to_answer: bool,
+}
+
+impl Desk {
+    /// Asks Claude. `turns` is the whole conversation, ending with the question. The first turn is
+    /// the text as the person sent it.
+    fn start_ask(&mut self, ctx: &egui::Context, asker: claude::Asker, model: ClaudeModel, key_file: Option<PathBuf>, turns: Vec<Turn>) {
+        let cancel = Cancel::new();
+        let job = AskJob { model, key_file, turns: turns.clone(), cancel: cancel.clone() };
+        self.conversation = turns;
+        self.ask_problem = None;
+        self.answer_cut = false;
+        self.scroll_to_answer = true;
+        self.ask = Some(AskRun { task: Task::spawn(ctx, move || asker(job)), cancel });
+    }
+
+    /// Stops the question running, if any, and forgets its unanswered turn. Its answer is dropped.
+    pub(crate) fn stop_ask(&mut self) {
+        self.ask = None;
+        if self.conversation.last().is_some_and(|turn| turn.role == Role::User) {
+            self.conversation.pop();
+        }
+    }
+
+    /// Whether another question of `question` bytes fits in the conversation.
+    fn conversation_fits(&self, question: &str) -> bool {
+        let bytes: usize = self.conversation.iter().map(|turn| turn.text.len()).sum::<usize>() + question.len();
+        self.conversation.len() < CONVERSATION_TURNS && bytes <= CONVERSATION_BYTES
+    }
+
+    /// Takes in a finished answer, or removes the unanswered question when the request failed.
+    fn poll_ask(&mut self) {
+        let done = self.ask.as_mut().and_then(|run| run.task.get().cloned());
+        let Some(result) = done else { return };
+        self.ask = None;
+        match result {
+            Ok(answer) => {
+                self.conversation.push(Turn { role: Role::Assistant, text: answer.text });
+                self.answer_cut = answer.shortened;
+                self.scroll_to_answer = true;
+            }
+            Err(problem) => {
+                if self.conversation.last().is_some_and(|turn| turn.role == Role::User) {
+                    self.conversation.pop();
+                }
+                self.ask_problem = Some(problem);
+            }
+        }
+    }
+
+    /// Takes in evidence a preset finished gathering.
+    fn poll_auto(&mut self) {
+        let done = self.auto_task.as_mut().and_then(|task| task.get().cloned());
+        let Some(result) = done else { return };
+        self.auto_task = None;
+        match result {
+            Ok(evidence) => {
+                self.auto = Some(evidence);
+                self.auto_problem = None;
+            }
+            Err(problem) => {
+                self.auto = None;
+                self.auto_problem = Some(problem);
+            }
+        }
+    }
+
+    /// Gathers the evidence for a preset in the background, replacing any the earlier preset added.
+    fn request_auto(&mut self, ctx: &egui::Context, request: AutoRequest) {
+        self.auto = None;
+        self.auto_problem = None;
+        let limit = auto_limit(self.destination);
+        self.auto_task = Some(Task::spawn(ctx, move || gather(request, limit)));
+    }
+}
+
+/// What a preset's evidence is gathered from: the repository and the checkout it was asked for.
+#[derive(Clone)]
+pub(crate) struct AutoRequest {
+    dir: PathBuf,
+    upstream: Option<String>,
+    branch: String,
+    kind: Evidence,
+    preset: &'static str,
+}
+
+fn auto_limit(destination: Destination) -> usize {
+    if destination == Destination::Claude {
+        AUTO_CLAUDE_LIMIT
+    } else {
+        AUTO_LOCAL_LIMIT
+    }
+}
+
+/// Cuts `text` to `limit` bytes at a character boundary. The flag says whether anything was cut.
+fn cut(mut text: String, limit: usize) -> (String, bool) {
+    if text.len() <= limit {
+        return (text, false);
+    }
+    let end = text.floor_char_boundary(limit.saturating_sub(4));
+    text.truncate(end);
+    text.push_str("\n…");
+    (text, true)
+}
+
+/// Builds the evidence block from Git's text: files that may hold secrets are left out first.
+fn finish(request: &AutoRequest, raw: String, hidden: usize, limit: usize) -> AutoEvidence {
+    let (kept, left) = ai_message::leave_out_secret_files(&raw);
+    let (text, shortened) = cut(kept, limit);
+    let label = tr_fmt!("Added for {preset}: {source}", preset = request.preset, source = request.kind.source());
+    AutoEvidence { kind: request.kind, preset: request.preset, label, text, limit, left_out: hidden + left.len(), shortened }
+}
+
+/// Gathers the evidence for a request. Runs on a background thread.
+fn gather(request: AutoRequest, limit: usize) -> Result<AutoEvidence, String> {
+    let client = GitClient::new();
+    let dir = request.dir.as_path();
+    let (raw, hidden) = match request.kind {
+        Evidence::Working => working_changes(&client, dir, request.upstream.as_deref())?,
+        Evidence::Conflicts => conflicted_files(&client, dir)?,
+        Evidence::PullRequest => pull_request(&client, dir, &request.branch)?,
+        Evidence::Release => release_notes(&client, dir)?,
+        Evidence::Recent => (client.review_context("HEAD", None, dir).map_err(|e| e.to_string())?, 0),
+    };
+    Ok(finish(&request, raw, hidden, limit))
+}
+
+/// The staged and unstaged changes with their context, and the names of untracked files. Without
+/// any, the commits the branch has that its upstream lacks.
+fn working_changes(client: &GitClient, dir: &Path, upstream: Option<&str>) -> Result<(String, usize), String> {
+    let run = |args: &[&str]| client.run(args, dir).map_err(|e| e.to_string());
+    let born = run(&["rev-parse", "--verify", "-q", "HEAD"]).is_ok();
+    let diff = if born {
+        run(&["diff", "HEAD", "--no-ext-diff", "--no-textconv", "--no-color", "-U3", "--"])?
+    } else {
+        run(&["diff", "--cached", "--no-ext-diff", "--no-textconv", "--no-color", "-U3", "--"])?
+    };
+    let untracked = run(&["ls-files", "--others", "--exclude-standard", "-z"]).unwrap_or_default();
+    let mut names = Vec::new();
+    let mut hidden = 0;
+    for name in untracked.split('\0').filter(|name| !name.is_empty()) {
+        if ai_message::is_secret_path(name) {
+            hidden += 1;
+        } else if names.len() < UNTRACKED_NAMES {
+            names.push(name);
+        }
+    }
+    if diff.trim().is_empty() && names.is_empty() && hidden == 0 {
+        let commits = client.review_context("HEAD", upstream, dir).map_err(|e| e.to_string())?;
+        return Ok((commits, 0));
+    }
+    let (mut text, _) = ai_message::prepare_diff(&diff, usize::MAX);
+    if !names.is_empty() {
+        text.push_str("\nUntracked files:\n");
+        for name in &names {
+            let _ = writeln!(text, "{name}");
+        }
+    }
+    Ok((text, hidden))
+}
+
+/// Reads a conflicted file, or None when it is larger than anyone resolves by hand.
+fn read_capped(path: &Path) -> std::io::Result<Option<Vec<u8>>> {
+    use std::io::Read;
+    let mut bytes = Vec::new();
+    std::fs::File::open(path)?.take(CONFLICT_READ_BYTES + 1).read_to_end(&mut bytes)?;
+    Ok((bytes.len() as u64 <= CONFLICT_READ_BYTES).then_some(bytes))
+}
+
+/// The conflicts in a file with a few lines around each, numbered, so a conflict far down a long
+/// file is still included. A file without the usual markers is returned whole.
+fn conflict_regions(content: &str) -> String {
+    let lines: Vec<&str> = content.lines().collect();
+    let mut keep = vec![false; lines.len()];
+    let mut start = None;
+    for (index, line) in lines.iter().enumerate() {
+        if line.starts_with("<<<<<<<") {
+            start = Some(index);
+        } else if line.starts_with(">>>>>>>") {
+            if let Some(first) = start.take() {
+                let end = (index + CONFLICT_CONTEXT + 1).min(lines.len());
+                keep[first.saturating_sub(CONFLICT_CONTEXT)..end].fill(true);
+            }
+        }
+    }
+    if !keep.contains(&true) {
+        return content.to_string();
+    }
+    let mut out = String::new();
+    for (index, line) in lines.iter().enumerate() {
+        if keep[index] {
+            if index > 0 && !keep[index - 1] {
+                out.push_str("…\n");
+            }
+            let _ = writeln!(out, "{}: {line}", index + 1);
+        }
+    }
+    out
+}
+
+/// The conflicted files' text with their conflict markers, each cut to a limit.
+fn conflicted_files(client: &GitClient, dir: &Path) -> Result<(String, usize), String> {
+    let listed = client.run(&["diff", "--name-only", "--diff-filter=U", "-z"], dir).map_err(|e| e.to_string())?;
+    let files: Vec<&str> = listed.split('\0').filter(|file| !file.is_empty()).collect();
+    if files.is_empty() {
+        return Ok(("No conflicted files.\n".to_string(), 0));
+    }
+    let mut text = String::new();
+    let mut hidden = 0;
+    for file in files.iter().take(CONFLICT_FILES) {
+        if ai_message::is_secret_path(file) {
+            hidden += 1;
+            let _ = writeln!(text, "Changes to {file} are not shown: the file may hold secrets.");
+            continue;
+        }
+        let Ok(path) = safe_target(dir, Path::new(file)) else {
+            let _ = writeln!(text, "{file}: not read; it is a link or lies outside the repository.");
+            continue;
+        };
+        let bytes = match read_capped(&path) {
+            Ok(Some(bytes)) => bytes,
+            Ok(None) => {
+                let _ = writeln!(text, "{file}: not shown; the file is too large.");
+                continue;
+            }
+            Err(error) => {
+                let _ = writeln!(text, "{file}: not read ({error}).");
+                continue;
+            }
+        };
+        let Ok(content) = String::from_utf8(bytes) else {
+            let _ = writeln!(text, "{file}: not shown; it is not UTF-8 text.");
+            continue;
+        };
+        let (part, shortened) = cut(conflict_regions(&content), CONFLICT_BYTES);
+        let _ = writeln!(text, "{file}:\n```\n{part}\n```");
+        if shortened {
+            text.push_str("Shortened to fit.\n");
+        }
+    }
+    if files.len() > CONFLICT_FILES {
+        let _ = writeln!(text, "{} more conflicted files were not included.", files.len() - CONFLICT_FILES);
+    }
+    Ok((text, hidden))
+}
+
+/// The commits and diff since the merge base with the default branch, which is the remote's
+/// default, else local main, else master. The current branch is never its own base.
+fn pull_request(client: &GitClient, dir: &Path, branch: &str) -> Result<(String, usize), String> {
+    let run = |args: &[&str]| client.run(args, dir).map_err(|e| e.to_string());
+    let mut candidates: Vec<String> = run(&["symbolic-ref", "-q", "--short", "refs/remotes/origin/HEAD"])
+        .ok()
+        .map(|name| name.trim().to_string())
+        .filter(|name| !name.is_empty())
+        .into_iter()
+        .collect();
+    candidates.extend(["main".to_string(), "master".to_string()]);
+    let mut base = None;
+    for candidate in candidates {
+        let short = candidate.strip_prefix("origin/").unwrap_or(&candidate);
+        if short == branch {
+            continue;
+        }
+        if run(&["rev-parse", "--verify", "-q", &format!("{candidate}^{{commit}}")]).is_ok() {
+            base = Some(candidate);
+            break;
+        }
+    }
+    let Some(base) = base else {
+        return Err(tr("No default branch to compare with.").to_string());
+    };
+    let merge_base = run(&["merge-base", "HEAD", &base])?.trim().to_string();
+    Ok((client.review_context("HEAD", Some(&merge_base), dir).map_err(|e| e.to_string())?, 0))
+}
+
+/// The commits since the last tag, or the recent commits when there is no tag.
+fn release_notes(client: &GitClient, dir: &Path) -> Result<(String, usize), String> {
+    let text = match client.review_context("HEAD", Some(""), dir) {
+        Ok(text) => text,
+        Err(_) => client.review_context("HEAD", None, dir).map_err(|e| e.to_string())?,
+    };
+    Ok((text, 0))
 }
 
 fn key(s: &Snapshot) -> String {
@@ -277,16 +653,23 @@ impl NiceGitApp {
     }
 
     pub(crate) fn ask_about(&mut self, focus: String) {
+        let claude_key = claude::has_key(self.key_file.as_deref());
         let repo = &mut self.repos[self.active];
         let Some(s) = repo.snapshot.as_ref() else { return };
         let desk = &mut repo.desk;
         let id = key(s);
+        // A window that was closed starts again from the destination that fits the moment.
+        let fresh = !desk.assistant;
         if desk.key != id {
             *desk = Desk { view: desk.view, key: id.clone(), ..Default::default() };
             if let Some(saved) = self.settings.handovers.get(&id) {
                 desk.notes.clone_from(&saved.notes);
                 desk.stale = saved.head != s.head_hash;
             }
+        }
+        if fresh {
+            desk.claude_key = claude_key;
+            desk.destination = if claude_key { Destination::Claude } else { Destination::Agent };
         }
         if !focus.is_empty() || desk.context.is_empty() {
             desk.focus = focus;
@@ -314,13 +697,30 @@ impl NiceGitApp {
         let idle = self.idle() && !self.has_unsaved_editor();
         let requests = self.shown_requests();
         let checks = super::branch_checks::check_for(requests.as_deref(), s.branches.iter().find(|b| b.is_current));
+        let asker = self.asker;
+        let model = self.settings.claude_model;
+        let key_file = self.key_file.clone();
         let mut open = true;
         let mut send = None;
         let mut resume = None;
         let mut checkpoint = false;
         let mut save_snapshot = false;
+        let mut open_settings = false;
+        let mut preset: Option<(Evidence, &'static str)> = None;
         let repo = &mut self.repos[idx];
+        let dir = repo.path.clone();
         let desk = &mut repo.desk;
+        desk.poll_ask();
+        desk.poll_auto();
+        // Evidence gathered under the other size limit is gathered again for the destination now chosen.
+        let limit = auto_limit(desk.destination);
+        if desk.auto_task.is_none() {
+            if let Some((kind, label)) = desk.auto.as_ref().filter(|auto| auto.limit != limit).map(|auto| (auto.kind, auto.preset)) {
+                let request =
+                    AutoRequest { dir: dir.clone(), upstream: s.upstream.clone(), branch: s.current_branch.clone(), kind, preset: label };
+                desk.request_auto(ctx, request);
+            }
+        }
         let area = ctx.content_rect().with_min_y(self.toolbar_bottom + 8.);
         let height = (area.height() - 138.).clamp(210., 720.);
         let frame = super::windows::frame(ctx);
@@ -369,6 +769,78 @@ impl NiceGitApp {
                         ui.vertical(|ui| {
                             ui.set_width((ui.available_width() - 15.).max(220.));
                             ui.spacing_mut().item_spacing.y = 6.;
+                            // The answer comes first, so a question that was just asked shows its result.
+                            let answering = desk.ask.is_some() || !desk.conversation.is_empty() || desk.ask_problem.is_some();
+                            if answering {
+                                if desk.scroll_to_answer {
+                                    ui.scroll_to_cursor(Some(egui::Align::TOP));
+                                    desk.scroll_to_answer = false;
+                                }
+                                super::section_heading(ui, tr("Answer"));
+                                if desk.ask.is_some() {
+                                    ui.horizontal(|ui| {
+                                        ui.spinner();
+                                        ui.label(RichText::new(tr("Asking Claude…")).color(c.muted));
+                                    });
+                                }
+                                for (index, turn) in desk.conversation.iter().enumerate() {
+                                    match turn.role {
+                                        // The first question is the whole context, so only follow-ups are repeated.
+                                        Role::User if index > 0 => {
+                                            ui.label(RichText::new(format!("{}: {}", tr("You"), turn.text)).color(c.muted));
+                                        }
+                                        Role::User => {}
+                                        Role::Assistant => answer_markdown(ui, &turn.text),
+                                    }
+                                }
+                                if desk.answer_cut {
+                                    ui.label(RichText::new(tr("The answer was cut short at its length limit.")).small().color(c.muted));
+                                }
+                                if let Some(problem) = &desk.ask_problem {
+                                    ui.colored_label(c.warning, problem);
+                                }
+                                let last_answer =
+                                    desk.conversation.iter().rev().find(|turn| turn.role == Role::Assistant).map(|turn| turn.text.clone());
+                                let clearable = desk.ask.is_some() || !desk.conversation.is_empty() || desk.ask_problem.is_some();
+                                ui.horizontal_wrapped(|ui| {
+                                    if let Some(answer) = &last_answer {
+                                        if ui.button(tr("Copy answer")).clicked() {
+                                            ctx.copy_text(answer.clone());
+                                        }
+                                    }
+                                    if ui.add_enabled(clearable, egui::Button::new(tr("New question"))).clicked() {
+                                        desk.stop_ask();
+                                        desk.conversation.clear();
+                                        desk.ask_problem = None;
+                                        desk.answer_cut = false;
+                                    }
+                                });
+                                if desk.destination == Destination::Claude && !desk.conversation.is_empty() {
+                                    ui.horizontal(|ui| {
+                                        let width = (ui.available_width() - 80.).max(120.);
+                                        let field = egui::TextEdit::singleline(&mut desk.follow_up)
+                                            .hint_text(tr("Ask a follow-up"))
+                                            .desired_width(width);
+                                        let field = ui.add(field);
+                                        field.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, tr("Ask a follow-up")));
+                                        let entered = field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                                        let ready = desk.ask.is_none() && desk.claude_key && !desk.follow_up.trim().is_empty();
+                                        if ui.add_enabled(ready, egui::Button::new(tr("Send"))).clicked() || (ready && entered) {
+                                            let question = desk.follow_up.trim().to_string();
+                                            if desk.conversation_fits(&question) {
+                                                let mut turns = desk.conversation.clone();
+                                                turns.push(Turn { role: Role::User, text: question });
+                                                desk.follow_up.clear();
+                                                desk.start_ask(ctx, asker, model, key_file.clone(), turns);
+                                            } else {
+                                                desk.ask_problem = Some(tr("This conversation is too long. Start a new question.").to_string());
+                                            }
+                                        }
+                                    });
+                                }
+                                ui.add_space(4.);
+                                ui.separator();
+                            }
                             let mut tops = [0.; 4];
                             let mut heading = |ui: &mut Ui, index: usize, title: &str| {
                                 if index > 0 {
@@ -383,11 +855,13 @@ impl NiceGitApp {
                                 super::section_heading(ui, title);
                             };
                             heading(ui, 0, tr("What should the agent do?"));
-                            prompt_editor(ui, desk);
+                            if let Some(chosen) = prompt_editor(ui, desk) {
+                                if desk.focus.is_empty() && desk.evidence.is_none() {
+                                    preset = Some(chosen);
+                                }
+                            }
                             heading(ui, 1, tr("Context"));
-                            ui.label(
-                                RichText::new(tr("Review the text below. Remove private data before sharing.")).small().color(c.muted),
-                            );
+                            ui.label(RichText::new(tr("Review the text below. Remove private data before sharing.")).small().color(c.muted));
                             if desk.stale || desk.head != s.head_hash {
                                 ui.colored_label(c.warning, tr("HEAD changed. Review the saved notes and refresh the context."));
                             }
@@ -406,6 +880,7 @@ impl NiceGitApp {
                                     desk.evidence = None;
                                     desk.head = s.head_hash.clone();
                                     desk.stale = false;
+                                    preset = desk.auto.as_ref().map(|auto| (auto.kind, auto.preset));
                                 }
                                 let label = if repo.diff_options.selected.is_empty() {
                                     tr("Include open diff")
@@ -463,7 +938,8 @@ impl NiceGitApp {
                                         let path = repo.path.clone();
                                         desk.evidence = Some(Task::spawn(ctx, move || {
                                             let changes = nicegit_core::ai_message::staged_changes(&path)?;
-                                            let (mut patch, cut) = nicegit_core::ai_message::prepare_diff(&changes.diff, 14000);
+                                            let (kept, _) = nicegit_core::ai_message::leave_out_secret_files(&changes.diff);
+                                            let (mut patch, cut) = nicegit_core::ai_message::prepare_diff(&kept, 14000);
                                             if cut {
                                                 patch.push_str("\n…");
                                             }
@@ -494,13 +970,18 @@ impl NiceGitApp {
                                         }));
                                     }
                                 }
+                                // Shown beside the buttons, so evidence that is being gathered changes no row.
+                                if desk.auto_task.is_some() {
+                                    ui.spinner().on_hover_text(tr("Adding evidence from Git…"));
+                                }
                             });
                             if let Some(read) = desk.evidence.as_mut() {
                                 if let Some(result) = read.get() {
                                     match result {
                                         Ok(value) => {
                                             desk.context_error = None;
-                                            let _ = writeln!(desk.context, "\n{}", value);
+                                            let (kept, _) = nicegit_core::ai_message::leave_out_secret_files(value);
+                                            let _ = writeln!(desk.context, "\n{}", kept);
                                         }
                                         Err(e) => desk.context_error = Some(e.clone()),
                                     }
@@ -511,6 +992,36 @@ impl NiceGitApp {
                             }
                             if let Some(error) = &desk.context_error {
                                 ui.colored_label(c.warning, error);
+                            }
+                            if let Some(problem) = &desk.auto_problem {
+                                ui.colored_label(c.warning, problem);
+                            }
+                            let mut remove = false;
+                            if let Some(auto) = desk.auto.as_ref() {
+                                egui::CollapsingHeader::new(auto.label.as_str())
+                                    .id_salt(("auto evidence", &desk.key))
+                                    .default_open(false)
+                                    .show(ui, |ui| {
+                                        egui::ScrollArea::vertical().id_salt("auto evidence text").max_height(180.).show(ui, |ui| {
+                                            ui.add(egui::Label::new(RichText::new(auto.text.as_str()).monospace()).selectable(true));
+                                        });
+                                        remove = ui.button(tr("Remove")).clicked();
+                                    });
+                                // Shown while the block is closed too: what is missing matters most.
+                                        if auto.left_out > 0 {
+                                            let note = tr_count(
+                                                "1 file left out because it may hold secrets",
+                                                "{count} files left out because it may hold secrets",
+                                                auto.left_out,
+                                            );
+                                            ui.label(RichText::new(note).small().color(c.muted));
+                                        }
+                                        if auto.shortened {
+                                            ui.label(RichText::new(tr("Shortened to fit.")).small().color(c.muted));
+                                        }
+                            }
+                            if remove {
+                                desk.auto = None;
                             }
                             heading(ui, 2, tr("Handover"));
                             ui.add(
@@ -543,17 +1054,38 @@ impl NiceGitApp {
                             });
                             heading(ui, 3, tr("Destination"));
                             ui.horizontal_wrapped(|ui| {
-                                ui.selectable_value(&mut desk.local, false, tr("Agent"));
-                                ui.selectable_value(&mut desk.local, true, tr("Local model"));
+                                for (choice, label) in
+                                    [(Destination::Agent, tr("Agent")), (Destination::Claude, "Claude"), (Destination::Local, tr("Local model"))]
+                                {
+                                    if ui.selectable_value(&mut desk.destination, choice, label).clicked() && choice == Destination::Claude {
+                                        // The key is looked up again only when Claude is chosen, not on every frame.
+                                        desk.claude_key = claude::has_key(key_file.as_deref());
+                                    }
+                                }
                             });
-                            if desk.local {
-                                local_model(ui, desk, &mut self.settings.assistant_model);
-                            } else {
-                                ui.label(
-                                    RichText::new(tr("New worktrees start from a commit. Uncommitted files stay here."))
-                                        .small()
-                                        .color(c.muted),
-                                );
+                            match desk.destination {
+                                Destination::Local => local_model(ui, desk, &mut self.settings.assistant_model),
+                                Destination::Claude => {
+                                    super::ai_draft::model_picker(ui, &mut self.settings.claude_model);
+                                    ui.label(
+                                        RichText::new(tr("Sends the text above to Anthropic's API using your key. Nothing is sent until you press Ask Claude."))
+                                            .small()
+                                            .color(c.muted),
+                                    );
+                                    if !desk.claude_key {
+                                        ui.colored_label(c.warning, tr("No API key is saved. Add one in Settings, under Claude."));
+                                        if ui.button(tr("Open Settings")).clicked() {
+                                            open_settings = true;
+                                        }
+                                    }
+                                }
+                                Destination::Agent => {
+                                    ui.label(
+                                        RichText::new(tr("New worktrees start from a commit. Uncommitted files stay here."))
+                                            .small()
+                                            .color(c.muted),
+                                    );
+                                }
                             }
                             tops
                         })
@@ -579,15 +1111,21 @@ impl NiceGitApp {
                     ctx.request_repaint();
                 }
             });
-            let text = format!("{}\n\n{}\n\n{}", desk.prompt, desk.notes, desk.context);
+            let mut text = format!("{}\n\n{}\n\n{}", desk.prompt, desk.notes, desk.context);
+            if let Some(auto) = &desk.auto {
+                let _ = write!(text, "\n\n{}\n{}", auto.label, auto.text);
+            }
+            let limit = if desk.destination == Destination::Claude { CLAUDE_LIMIT } else { LOCAL_LIMIT };
+            // Nothing is sent while evidence is still being gathered, so it cannot go without it.
             let valid = desk.evidence.is_none()
+                && desk.auto_task.is_none()
                 && !desk.prompt.trim().is_empty()
                 && !desk.prompt.trim_start().starts_with('-')
                 && !text.contains('\0')
-                && text.len() <= 28000
+                && text.len() <= limit
                 && !desk.stale
                 && desk.head == s.head_hash;
-            if text.len() > 28000 {
+            if text.len() > limit {
                 ui.colored_label(c.warning, tr("Shorten the context before sending."));
             }
             ui.separator();
@@ -597,30 +1135,44 @@ impl NiceGitApp {
                 ui.add_sized([ui.available_width() * 0.39, 28.], egui::Label::new(RichText::new(&label).color(c.muted)).truncate())
                     .on_hover_text(label);
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if desk.local {
-                        let model = self.settings.assistant_model.trim();
-                        if widgets::primary_button(ui, tr("Ask locally"), valid && desk.pending.is_none() && !model.is_empty()).clicked() {
-                            let model = model.to_string();
-                            let prompt = text.clone();
-                            desk.answer.clear();
-                            desk.pending = Some(Task::spawn(ctx, move || nicegit_core::agents::ask_local(&model, &prompt)));
+                    match desk.destination {
+                        Destination::Local => {
+                            let model = self.settings.assistant_model.trim();
+                            if widgets::primary_button(ui, tr("Ask locally"), valid && desk.pending.is_none() && !model.is_empty()).clicked() {
+                                let model = model.to_string();
+                                let prompt = text.clone();
+                                desk.answer.clear();
+                                desk.pending = Some(Task::spawn(ctx, move || nicegit_core::agents::ask_local(&model, &prompt)));
+                            }
                         }
-                    } else {
-                        if widgets::primary_button(ui, tr("New agent…"), idle && valid && !self.tools.iter().any(|t| t.id() == "agents"))
-                            .clicked()
-                        {
-                            send = Some(text.clone());
-                        }
-                        if s.worktrees.iter().any(|w| w.path == s.root_path && w.agent_task.is_some()) {
-                            ui.menu_button(tr("Continue here"), |ui| {
-                                ui.label(tr("Starts a new agent session in this worktree. The agent may edit files."));
-                                for agent in nicegit_core::agents::AgentKind::ALL {
-                                    if ui.add_enabled(idle && valid, egui::Button::new(agent.title())).clicked() {
-                                        resume = Some(agent.command(&text));
-                                        ui.close();
-                                    }
+                        Destination::Claude => {
+                            if desk.ask.is_some() {
+                                ui.spinner();
+                                if ui.button(tr("Stop")).clicked() {
+                                    desk.stop_ask();
                                 }
-                            });
+                            } else if widgets::primary_button(ui, tr("Ask Claude"), valid && desk.claude_key).clicked() {
+                                let turns = vec![Turn { role: Role::User, text: text.clone() }];
+                                desk.start_ask(ctx, asker, model, key_file.clone(), turns);
+                            }
+                        }
+                        Destination::Agent => {
+                            if widgets::primary_button(ui, tr("New agent…"), idle && valid && !self.tools.iter().any(|t| t.id() == "agents"))
+                                .clicked()
+                            {
+                                send = Some(text.clone());
+                            }
+                            if s.worktrees.iter().any(|w| w.path == s.root_path && w.agent_task.is_some()) {
+                                ui.menu_button(tr("Continue here"), |ui| {
+                                    ui.label(tr("Starts a new agent session in this worktree. The agent may edit files."));
+                                    for agent in nicegit_core::agents::AgentKind::ALL {
+                                        if ui.add_enabled(idle && valid, egui::Button::new(agent.title())).clicked() {
+                                            resume = Some(agent.command(&text));
+                                            ui.close();
+                                        }
+                                    }
+                                });
+                            }
                         }
                     }
                     if ui.button(tr("Copy")).clicked() {
@@ -630,6 +1182,14 @@ impl NiceGitApp {
             });
         });
         desk.assistant = open && send.is_none() && resume.is_none() && !checkpoint;
+        if !open {
+            desk.stop_ask();
+        }
+        if let Some((kind, label)) = preset {
+            let request =
+                AutoRequest { dir: dir.clone(), upstream: s.upstream.clone(), branch: s.current_branch.clone(), kind, preset: label };
+            desk.request_auto(ctx, request);
+        }
         if save_snapshot {
             desk.assistant = false;
             self.act("Snapshot", |client, path| {
@@ -647,44 +1207,190 @@ impl NiceGitApp {
         if let Some((program, args)) = resume {
             self.launch_agent(ctx, s.root_path.clone().into(), &program, &args);
         }
+        if open_settings {
+            self.show_settings = true;
+        }
+    }
+
+    /// Stops the questions running for every repository, when the open repository changes. Their
+    /// answers are dropped, and the unanswered questions are removed from their conversations.
+    pub(crate) fn cancel_questions(&mut self) {
+        for repo in &mut self.repos {
+            repo.desk.stop_ask();
+        }
     }
 }
 
-fn prompt_editor(ui: &mut Ui, desk: &mut Desk) {
+/// One preset: the instruction it writes into the prompt, and the Git evidence it adds.
+struct Preset {
+    label: &'static str,
+    instruction: &'static str,
+    evidence: Evidence,
+}
+
+fn presets() -> [Preset; 8] {
+    [
+        Preset {
+            label: tr("Explain"),
+            instruction: "Explain this change in plain language. Identify missing evidence.",
+            evidence: Evidence::Working,
+        },
+        Preset {
+            label: tr("Review"),
+            instruction: "Review the changes against the goal. Cite files and lines, flag unrelated edits and unverified tests.",
+            evidence: Evidence::Working,
+        },
+        Preset {
+            label: tr("Tests"),
+            instruction: "Suggest focused regression tests for the selected change.",
+            evidence: Evidence::Working,
+        },
+        Preset {
+            label: tr("Split commits"),
+            instruction: "Group these changes into small commits with suggested messages. Do not change files.",
+            evidence: Evidence::Working,
+        },
+        Preset {
+            label: tr("Resolve"),
+            instruction: "Explain both sides of the conflict and propose a resolution for review.",
+            evidence: Evidence::Conflicts,
+        },
+        Preset {
+            label: tr("Pull request"),
+            instruction: "Draft a pull request title, summary, risks and test plan. Do not claim tests passed without evidence.",
+            evidence: Evidence::PullRequest,
+        },
+        Preset {
+            label: tr("Release notes"),
+            instruction: "Draft release notes from the supplied commits. Group by user impact.",
+            evidence: Evidence::Release,
+        },
+        Preset {
+            label: tr("Git plan"),
+            instruction:
+                "Translate my goal into a safe Git plan. Explain each command, its effect and how to undo it. Do not execute anything.",
+            evidence: Evidence::Recent,
+        },
+    ]
+}
+
+/// The preset buttons. Returns the preset just pressed, so its evidence can be gathered.
+fn prompt_editor(ui: &mut Ui, desk: &mut Desk) -> Option<(Evidence, &'static str)> {
     let field = egui::TextEdit::multiline(&mut desk.prompt)
         .font(egui::TextStyle::Body)
         .margin(egui::Margin::symmetric(12, 10))
         .desired_width(f32::INFINITY)
         .desired_rows(3);
     ui.add(field).widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, tr("What should the agent do?")));
-    let options = [
-        (tr("Explain"), "Explain this change in plain language. Identify missing evidence."),
-        (tr("Review"), "Review the changes against the goal. Cite files and lines, flag unrelated edits and unverified tests."),
-        (tr("Tests"), "Suggest focused regression tests for the selected change."),
-        (tr("Split commits"), "Group these changes into small commits with suggested messages. Do not change files."),
-        (tr("Resolve"), "Explain both sides of the conflict and propose a resolution for review."),
-        (tr("Pull request"), "Draft a pull request title, summary, risks and test plan. Do not claim tests passed without evidence."),
-        (tr("Release notes"), "Draft release notes from the supplied commits. Group by user impact."),
-        (
-            tr("Git plan"),
-            "Translate my goal into a safe Git plan. Explain each command, its effect and how to undo it. Do not execute anything.",
-        ),
-    ];
+    let presets = presets();
+    let mut chosen = None;
     ui.horizontal_wrapped(|ui| {
-        for &(label, instruction) in &options[..4] {
-            if ui.add(egui::Button::new(label).selected(desk.prompt == instruction)).clicked() {
-                desk.prompt = instruction.into();
+        for preset in &presets[..4] {
+            if ui.add(egui::Button::new(preset.label).selected(desk.prompt == preset.instruction)).clicked() {
+                desk.prompt = preset.instruction.into();
+                chosen = Some((preset.evidence, preset.label));
             }
         }
         ui.menu_button(format!("{} {}", tr("More"), icon::CARET_DOWN), |ui| {
-            for &(label, instruction) in &options[4..] {
-                if ui.selectable_label(desk.prompt == instruction, label).clicked() {
-                    desk.prompt = instruction.into();
+            for preset in &presets[4..] {
+                if ui.selectable_label(desk.prompt == preset.instruction, preset.label).clicked() {
+                    desk.prompt = preset.instruction.into();
+                    chosen = Some((preset.evidence, preset.label));
                     ui.close();
                 }
             }
         });
     });
+    chosen
+}
+
+/// An answer, shown as readable text with its text selectable. Headings, bullets, `inline code`,
+/// **bold**, and fenced code blocks are shown; a link is shown as its text and address, never opened.
+fn answer_markdown(ui: &mut Ui, text: &str) {
+    let c = super::reading_colors(ui);
+    let mut code: Option<String> = None;
+    for line in text.lines() {
+        let trimmed = line.trim_start();
+        if trimmed.starts_with("```") {
+            match code.take() {
+                Some(body) => code_block(ui, &body),
+                None => code = Some(String::new()),
+            }
+            continue;
+        }
+        if let Some(body) = code.as_mut() {
+            body.push_str(line);
+            body.push('\n');
+            continue;
+        }
+        if trimmed.is_empty() {
+            ui.add_space(4.);
+        } else if trimmed.starts_with('#') {
+            ui.add_space(2.);
+            ui.label(RichText::new(trimmed.trim_start_matches('#').trim()).font(theme::strong(17.)));
+        } else if let Some(item) = trimmed.strip_prefix("- ").or_else(|| trimmed.strip_prefix("* ")) {
+            ui.horizontal_wrapped(|ui| {
+                ui.label("•");
+                ui.add(egui::Label::new(inline_text(ui, item, &c)).selectable(true));
+            });
+        } else {
+            ui.add(egui::Label::new(inline_text(ui, trimmed, &c)).selectable(true));
+        }
+    }
+    if let Some(body) = code {
+        code_block(ui, &body);
+    }
+}
+
+fn code_block(ui: &mut Ui, body: &str) {
+    egui::Frame::new().fill(ui.visuals().extreme_bg_color).inner_margin(egui::Margin::same(8)).corner_radius(4.).show(ui, |ui| {
+        ui.add(egui::Label::new(RichText::new(body.trim_end_matches('\n')).monospace()).selectable(true));
+    });
+}
+
+/// One line of an answer with its inline marks: code spans, bold, and links.
+fn inline_text(ui: &Ui, text: &str, c: &theme::Colors) -> egui::text::LayoutJob {
+    let body = egui::TextStyle::Body.resolve(ui.style());
+    let mono = egui::TextStyle::Monospace.resolve(ui.style());
+    let plain = egui::TextFormat::simple(body.clone(), ui.visuals().text_color());
+    let strong = egui::TextFormat::simple(body.clone(), ui.visuals().strong_text_color());
+    let code = egui::TextFormat { background: ui.visuals().extreme_bg_color, ..egui::TextFormat::simple(mono, ui.visuals().text_color()) };
+    let muted = egui::TextFormat::simple(body, c.muted);
+    let mut job = egui::text::LayoutJob::default();
+    let mut rest = text;
+    while !rest.is_empty() {
+        if let Some(after) = rest.strip_prefix('`') {
+            if let Some(end) = after.find('`') {
+                job.append(&after[..end], 0., code.clone());
+                rest = &after[end + 1..];
+                continue;
+            }
+        }
+        if let Some(after) = rest.strip_prefix("**") {
+            if let Some(end) = after.find("**") {
+                job.append(&after[..end], 0., strong.clone());
+                rest = &after[end + 2..];
+                continue;
+            }
+        }
+        if let Some(after) = rest.strip_prefix('[') {
+            if let Some(middle) = after.find("](") {
+                if let Some(end) = after[middle + 2..].find(')') {
+                    let label = &after[..middle];
+                    let address = &after[middle + 2..middle + 2 + end];
+                    job.append(label, 0., plain.clone());
+                    job.append(&format!(" ({address})"), 0., muted.clone());
+                    rest = &after[middle + 2 + end + 1..];
+                    continue;
+                }
+            }
+        }
+        let step = rest.chars().next().map_or(1, char::len_utf8);
+        let next = rest[step..].find(['`', '*', '[']).map_or(rest.len(), |i| i + step);
+        job.append(&rest[..next], 0., plain.clone());
+        rest = &rest[next..];
+    }
+    job
 }
 
 fn local_model(ui: &mut Ui, desk: &mut Desk, model: &mut String) {
@@ -707,5 +1413,43 @@ fn local_model(ui: &mut Ui, desk: &mut Desk, model: &mut String) {
             ui.ctx().copy_text(desk.answer.clone());
         }
         ui.label(egui::RichText::new(&desk.answer));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ui_tests::{git, repository};
+
+    #[test]
+    fn a_conflict_far_down_a_long_file_is_still_included() {
+        let mut content: String = (0..5000).map(|n| format!("line {n}\n")).collect();
+        content.push_str("<<<<<<< HEAD\nours\n=======\ntheirs\n>>>>>>> topic\ntail\n");
+        let text = conflict_regions(&content);
+        assert!(text.contains("5002: ours") && text.contains("5004: theirs") && text.contains("5006: tail"), "{text}");
+        assert!(text.contains("line 4992") && !text.contains("line 4991\n"), "{text}");
+        assert!(text.len() < CONFLICT_BYTES);
+        assert_eq!(conflict_regions("no markers\n"), "no markers\n");
+    }
+
+    #[test]
+    fn resolve_and_pull_request_gather_their_own_evidence() {
+        let repo = repository();
+        let path = repo.path();
+        let main = git(path, &["branch", "--show-current"]);
+        git(path, &["switch", "-c", "topic"]);
+        std::fs::write(path.join("notes.txt"), "topic side\n").unwrap();
+        git(path, &["commit", "-qam", "Topic change"]);
+        let client = GitClient::new();
+        let (text, _) = pull_request(&client, path, "topic").unwrap();
+        assert!(text.contains("+topic side") && text.contains("Topic change"), "{text}");
+        assert!(pull_request(&client, path, &main).is_err(), "a default branch is not its own base");
+        git(path, &["switch", &main]);
+        std::fs::write(path.join("notes.txt"), "main side\n").unwrap();
+        git(path, &["commit", "-qam", "Main change"]);
+        assert!(client.run(&["merge", "topic"], path).is_err(), "the merge conflicts");
+        let (text, hidden) = conflicted_files(&client, path).unwrap();
+        assert!(text.contains("main side") && text.contains("topic side"), "{text}");
+        assert_eq!(hidden, 0);
     }
 }

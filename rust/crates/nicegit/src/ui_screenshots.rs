@@ -1198,3 +1198,49 @@ fn mission_screenshots() {
         }
     }
 }
+
+#[test]
+#[ignore = "renders Ask AI answers and queue results on request"]
+fn ai_result_screenshots() {
+    use nicegit_core::ai_message::Answer;
+    let Some(folder) = review_folder() else { return };
+    let repo = repository();
+    std::fs::write(repo.path().join("notes.txt"), "A clearer description\n").unwrap();
+    std::fs::write(repo.path().join(".env"), "TOKEN=secret\n").unwrap();
+    let keys = temp_dir();
+    let key = keys.path().join("key");
+    crate::claude::save_key(&key, "sk-ant-test").unwrap();
+    let head = git(repo.path(), &["rev-parse", "HEAD"]);
+    let root = std::path::Path::new(&git(repo.path(), &["rev-parse", "--show-toplevel"])).display().to_string();
+    for (name, mode, size) in
+        [("desktop", Appearance::Dark, egui::vec2(1440., 900.)), ("compact", Appearance::Light, egui::vec2(900., 640.))]
+    {
+        let mut h = open_rendering_at(repo.path(), mode, size);
+        h.state_mut().key_file = Some(key.clone());
+        h.state_mut().asker = |_| {
+            Ok(Answer {
+                text: "## Review\n\nThe change to `notes.txt` is small and matches the goal.\n\n- **Unverified:** no test covers `notes.txt:1`.\n- The new `.env` file is untracked. Add it to `.gitignore`.\n\n```\ngit check-ignore .env\n```\nShows whether Git ignores the file.".into(),
+                shortened: false,
+            })
+        };
+        h.state_mut().ask_about(String::new());
+        h.run_steps(6);
+        h.get_by_label("Review").click();
+        wait(&mut h, "evidence", |h| h.state().repos[h.state().active].desk.auto.is_some());
+        settle(&mut h);
+        save(&mut h, &folder, &format!("{name}-ask-ready"));
+        h.get_by_label("Ask Claude").click();
+        wait(&mut h, "the answer", |h| has_label(h, "Copy answer"));
+        h.run_steps(20);
+        save(&mut h, &folder, &format!("{name}-ask-answer"));
+        let active = h.state().active;
+        h.state_mut().repos[active].desk.assistant = false;
+        h.state_mut().settings.mission.seed_for_test(&root, &head);
+        h.state_mut().mission.open = true;
+        for (page, title) in [(1, "queue"), (2, "sessions")] {
+            h.state_mut().mission.show_for_test(page);
+            h.run_steps(8);
+            save(&mut h, &folder, &format!("{name}-{title}"));
+        }
+    }
+}

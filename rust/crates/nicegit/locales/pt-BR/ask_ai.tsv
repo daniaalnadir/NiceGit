@@ -1,0 +1,25 @@
+# pt-BR: the Ask AI window's answers, Claude destination, presets and the evidence they add.
+Answer	Resposta
+Asking Claude…	Consultando o Claude…
+You	Você
+The answer was cut short at its length limit.	A resposta foi cortada no limite de tamanho.
+New question	Nova pergunta
+Ask a follow-up	Faça uma pergunta de acompanhamento
+Send	Enviar
+This conversation is too long. Start a new question.	Esta conversa está longa demais. Comece uma nova pergunta.
+Sends the text above to Anthropic's API using your key. Nothing is sent until you press Ask Claude.	Envia o texto acima para a API da Anthropic com a sua chave. Nada é enviado até você pressionar Perguntar ao Claude.
+No API key is saved. Add one in Settings, under Claude.	Nenhuma chave de API salva. Adicione uma em Configurações, em Claude.
+Open Settings	Abrir Configurações
+Stop	Parar
+Ask Claude	Perguntar ao Claude
+Adding evidence from Git…	Adicionando evidências do Git…
+Shortened to fit.	Encurtado para caber.
+1 file left out because it may hold secrets	1 arquivo deixado de fora porque pode conter segredos
+{count} files left out because it may hold secrets	{count} arquivos deixados de fora porque podem conter segredos
+working changes	alterações em andamento
+conflicted files	arquivos em conflito
+commits and diff for the pull request	commits e diferenças para o pull request
+commits since the last tag	commits desde a última tag
+recent commits	commits recentes
+Added for {preset}: {source}	Adicionado para {preset}: {source}
+No default branch to compare with.	Nenhum branch padrão para comparar.

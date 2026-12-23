@@ -154,9 +154,12 @@ fn review_handover_prepares_an_agent_without_launching_it() {
     click_contains(&mut h, "Ask AI");
     wait(&mut h, "local context", |h| has_label(h, "Handover"));
     h.get_by_label("Explain").click();
+    wait(&mut h, "the preset's evidence", |h| h.state().repos[h.state().active].desk.auto.is_some());
     settle(&mut h);
+    assert!(enabled(&h, "New agent…"));
     h.get_by_label("New agent…").click();
-    wait(&mut h, "agent form", |h| has_label(h, "Task"));
+    wait(&mut h, "agent form", |h| !h.state().repos[h.state().active].desk.assistant);
+    settle(&mut h);
     assert!(field_value(&h, "Task").contains("Explain this change"));
     assert!(h.state().agent_launches.is_empty());
 }
@@ -210,6 +213,7 @@ fn assistant_switches_destinations_and_keeps_notes_available() {
     click_contains(&mut h, "Ask AI");
     wait(&mut h, "prompt", |h| has_label(h, "Explain"));
     h.get_by_label("Explain").click();
+    wait(&mut h, "the preset's evidence", |h| h.state().repos[h.state().active].desk.auto.is_some());
     settle(&mut h);
     h.get_by_role_and_label(egui::accesskit::Role::Button, "Destination").click();
     h.run_steps(8);
@@ -218,8 +222,7 @@ fn assistant_switches_destinations_and_keeps_notes_available() {
     assert!(has_label(&h, "Ask locally"));
     assert!(!has_label(&h, "New agent…"));
     h.get_by_label("Agent").click();
-    settle(&mut h);
-    assert!(enabled(&h, "New agent…"));
+    wait(&mut h, "the preset's evidence", |h| enabled(h, "New agent…"));
     h.get_by_role_and_label(egui::accesskit::Role::Button, "Task").click();
     h.run_steps(8);
     h.get_by_role_and_label(egui::accesskit::Role::Button, "Handover").click();

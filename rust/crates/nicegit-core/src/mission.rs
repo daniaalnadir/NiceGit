@@ -1,4 +1,5 @@
 //! Read models for Mission Control. A trial never checks out the user's branch.
+use crate::json::{parse_json, Json};
 use crate::models::Result;
 use crate::{GitClient, GitError, Snapshot};
 use sha2::{Digest, Sha256};
@@ -360,30 +361,287 @@ pub struct Transcript {
     pub input: Option<u64>,
     pub output: Option<u64>,
     pub cost: Option<f64>,
+    /// The session or thread ID that a later `--resume` continues.
+    pub session: Option<String>,
+    /// Tool names the agent was not allowed to use, without repeats.
+    pub denied: Vec<String>,
+    /// The failure the agent reported, when it reported one.
+    pub error: Option<String>,
+    /// Input tokens served from the prompt cache.
+    pub cached: Option<u64>,
 }
+
+fn count(json: &Json, key: &str) -> Option<u64> {
+    json.get(key).and_then(Json::as_number).map(|n| n as u64)
+}
+
+/// The session or thread ID that a stream line reports, when it is a valid ID.
+pub fn session_of_line(line: &str) -> Option<String> {
+    let json = parse_json(line).ok()?;
+    let id = json.get("session_id").or_else(|| json.get("thread_id"))?.as_str()?;
+    crate::agents::valid_session_id(id).then(|| id.to_string())
+}
+
+/// Reads a whole agent output: one JSON object per line (Claude stream-json, Codex and Cursor),
+/// or a single JSON object, or plain text. With JSON, only the reported message becomes the body,
+/// so raw events never appear as the answer.
 pub fn parse_transcript(raw: &str) -> Transcript {
-    use crate::json::{parse_json, Json};
     let mut t = Transcript::default();
+    let mut any_json = false;
+    // Claude repeats usage only on result lines; the last one is the whole run.
+    let mut last_usage: Option<(u64, u64, u64, u64)> = None;
+    // Codex reports usage per turn, so turns are summed: (input, cached, output).
+    let mut codex: Option<(u64, u64, u64)> = None;
     for line in raw.lines() {
         let Ok(json) = parse_json(line) else { continue };
-        if let Some(u) = json.get("usage") {
-            for (name, target) in [("input_tokens", &mut t.input), ("output_tokens", &mut t.output)] {
-                if let Some(n) = u.get(name).and_then(Json::as_number) {
-                    *target = Some(target.unwrap_or(0u64).saturating_add(n as u64));
-                }
-            }
+        if !matches!(json, Json::Object(_)) {
+            continue;
         }
+        any_json = true;
+        if t.session.is_none() {
+            t.session = session_of_line(line);
+        }
+        let kind = json.get("type").and_then(Json::as_str).unwrap_or("");
         if let Some(cost) = json.get("total_cost_usd").and_then(Json::as_number) {
             t.cost = Some(cost);
         }
-        let item = json.get("item").filter(|v| v.get("type").and_then(Json::as_str) == Some("agent_message"));
-        if let Some(message) = json.get("result").or_else(|| item.and_then(|i| i.get("text"))).and_then(Json::as_str) {
+        if let Some(Json::Array(items)) = json.get("permission_denials") {
+            for name in items.iter().filter_map(|item| item.get("tool_name").and_then(Json::as_str)) {
+                if !t.denied.iter().any(|known| known == name) {
+                    t.denied.push(name.to_string());
+                }
+            }
+        }
+        if kind == "turn.completed" {
+            let (input, cached, output) = codex.unwrap_or((0, 0, 0));
+            let usage = json.get("usage");
+            let read = |key: &str| usage.and_then(|u| count(u, key)).unwrap_or(0);
+            codex = Some((
+                input.saturating_add(read("input_tokens")),
+                cached.saturating_add(read("cached_input_tokens")),
+                output.saturating_add(read("output_tokens")),
+            ));
+        } else if let Some(u) = json.get("usage") {
+            last_usage = Some((
+                count(u, "input_tokens").unwrap_or(0),
+                count(u, "cache_creation_input_tokens").unwrap_or(0),
+                count(u, "cache_read_input_tokens").unwrap_or(0),
+                count(u, "output_tokens").unwrap_or(0),
+            ));
+        }
+        let failed = json.get("is_error").and_then(Json::as_bool) == Some(true) || kind == "turn.failed" || kind == "error";
+        if failed {
+            let text = json
+                .get("result")
+                .and_then(Json::as_str)
+                .or_else(|| json.get("error").and_then(|e| e.get("message")).and_then(Json::as_str))
+                .or_else(|| json.get("message").and_then(Json::as_str));
+            t.error = Some(text.map_or_else(|| "The agent reported an error.".to_string(), str::to_owned));
+        }
+        let item = json.get("item").filter(|i| i.get("type").and_then(Json::as_str) == Some("agent_message"));
+        if let Some(message) = json.get("result").and_then(Json::as_str).or_else(|| item.and_then(|i| i.get("text")).and_then(Json::as_str))
+        {
             t.body.push_str(message);
             t.body.push('\n');
         }
     }
-    if t.body.is_empty() {
+    if let Some((input, cached, output)) = codex {
+        t.input = Some(input);
+        t.cached = Some(cached);
+        t.output = Some(output);
+    } else if let Some((input, creation, read, output)) = last_usage {
+        t.input = Some(input.saturating_add(creation).saturating_add(read));
+        t.cached = Some(read);
+        t.output = Some(output);
+    }
+    t.body = t.body.trim_end().to_string();
+    if !any_json {
         t.body = raw.chars().take(12000).collect();
     }
     t
+}
+
+/// A readable line for one event of a JSON agent stream, or None for events that show nothing.
+pub fn progress_line(json_line: &str) -> Option<String> {
+    let json = parse_json(json_line).ok()?;
+    if !matches!(json, Json::Object(_)) {
+        return None;
+    }
+    match json.get("type").and_then(Json::as_str)? {
+        "assistant" => {
+            let Json::Array(items) = json.get("message")?.get("content")? else { return None };
+            items.iter().find_map(claude_item)
+        }
+        kind @ ("item.started" | "item.completed") => {
+            let item = json.get("item")?;
+            match item.get("type")?.as_str()? {
+                "command_execution" if kind == "item.started" => Some(clean(&format!("Run: {}", item.get("command")?.as_str()?), 160)),
+                "file_change" if kind == "item.completed" => {
+                    let mut paths: Vec<&str> = match item.get("changes") {
+                        Some(Json::Array(changes)) => changes.iter().filter_map(|c| c.get("path").and_then(Json::as_str)).collect(),
+                        _ => Vec::new(),
+                    };
+                    if let Some(path) = item.get("path").and_then(Json::as_str) {
+                        paths.push(path);
+                    }
+                    if paths.is_empty() {
+                        None
+                    } else {
+                        Some(clean(&format!("Edit {}", paths.join(", ")), 160))
+                    }
+                }
+                "agent_message" if kind == "item.completed" => first_line(item.get("text")?.as_str()?),
+                _ => None,
+            }
+        }
+        _ => None,
+    }
+}
+
+fn claude_item(item: &Json) -> Option<String> {
+    match item.get("type")?.as_str()? {
+        "text" => first_line(item.get("text")?.as_str()?),
+        "tool_use" => {
+            let name = item.get("name")?.as_str()?;
+            let input = item.get("input");
+            let field = |key: &str| input.and_then(|i| i.get(key)).and_then(Json::as_str);
+            let text = if name == "Bash" {
+                match field("command") {
+                    Some(command) => format!("Bash: {command}"),
+                    None => name.to_string(),
+                }
+            } else if let Some(path) = field("file_path").or_else(|| field("path")) {
+                format!("{name} {path}")
+            } else if let Some(pattern) = field("pattern") {
+                format!("{name} {pattern}")
+            } else {
+                name.to_string()
+            };
+            Some(clean(&text, 160))
+        }
+        _ => None,
+    }
+}
+
+fn first_line(text: &str) -> Option<String> {
+    let line = text.lines().map(str::trim).find(|line| !line.is_empty())?;
+    Some(clean(line, 160))
+}
+
+/// Removes control characters, which could move the cursor or hide text, and cuts the result to
+/// `limit` characters with an ellipsis.
+fn clean(text: &str, limit: usize) -> String {
+    let flat: String = text.chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
+    let flat = flat.trim();
+    if flat.chars().count() > limit {
+        let mut cut: String = flat.chars().take(limit - 1).collect();
+        cut.push('…');
+        cut
+    } else {
+        flat.to_string()
+    }
+}
+
+#[cfg(test)]
+mod transcript_tests {
+    use super::*;
+
+    const CLAUDE: &str = r#"{"type":"system","subtype":"init","session_id":"abc-123"}
+{"type":"assistant","message":{"content":[{"type":"text","text":"Looking first\nmore"}],"usage":{"input_tokens":900,"output_tokens":900}}}
+{"type":"result","subtype":"success","is_error":false,"result":"Done here","session_id":"abc-123","total_cost_usd":0.25,"permission_denials":[{"tool_name":"Bash"},{"tool_name":"Bash"},{"tool_name":"WebFetch"}],"usage":{"input_tokens":3,"cache_creation_input_tokens":100,"cache_read_input_tokens":5000,"output_tokens":20}}"#;
+
+    #[test]
+    fn claude_stream_uses_the_last_result_usage_and_only_its_message() {
+        let t = parse_transcript(CLAUDE);
+        assert_eq!(t.body, "Done here");
+        assert_eq!(t.session.as_deref(), Some("abc-123"));
+        assert_eq!(t.input, Some(5103));
+        assert_eq!(t.cached, Some(5000));
+        assert_eq!(t.output, Some(20));
+        assert_eq!(t.cost, Some(0.25));
+        assert_eq!(t.denied, vec!["Bash".to_string(), "WebFetch".to_string()]);
+        assert_eq!(t.error, None);
+    }
+
+    #[test]
+    fn claude_error_result_is_reported_as_the_error() {
+        let raw = r#"{"type":"result","is_error":true,"result":"Not logged in","session_id":"s1"}"#;
+        let t = parse_transcript(raw);
+        assert_eq!(t.error.as_deref(), Some("Not logged in"));
+        assert_eq!(t.body, "Not logged in");
+    }
+
+    #[test]
+    fn codex_turns_are_summed_and_the_message_is_kept() {
+        let raw = r#"{"type":"thread.started","thread_id":"th-9"}
+{"type":"item.completed","item":{"type":"agent_message","text":"First"}}
+{"type":"item.completed","item":{"type":"command_execution","command":"ls"}}
+{"type":"turn.completed","usage":{"input_tokens":10,"cached_input_tokens":4,"output_tokens":2}}
+{"type":"turn.completed","usage":{"input_tokens":6,"cached_input_tokens":1,"output_tokens":3}}"#;
+        let t = parse_transcript(raw);
+        assert_eq!(t.session.as_deref(), Some("th-9"));
+        assert_eq!(t.body, "First");
+        assert_eq!((t.input, t.cached, t.output), (Some(16), Some(5), Some(5)));
+        assert_eq!(t.error, None);
+    }
+
+    #[test]
+    fn codex_failure_is_reported() {
+        let raw = r#"{"type":"thread.started","thread_id":"th-1"}
+{"type":"turn.failed","error":{"message":"rate limited"}}"#;
+        let t = parse_transcript(raw);
+        assert_eq!(t.error.as_deref(), Some("rate limited"));
+        assert_eq!(t.body, "");
+    }
+
+    #[test]
+    fn single_object_format_still_reads() {
+        let t = parse_transcript(r#"{"result":"Changed notes","usage":{"input_tokens":8,"output_tokens":4}}"#);
+        assert_eq!(t.body, "Changed notes");
+        assert_eq!((t.input, t.output), (Some(8), Some(4)));
+    }
+
+    #[test]
+    fn plain_text_becomes_the_body_and_json_without_a_message_leaves_it_empty() {
+        assert_eq!(parse_transcript("hello\nworld").body, "hello\nworld");
+        let t = parse_transcript(r#"{"type":"system","subtype":"init","session_id":"s"}"#);
+        assert_eq!(t.body, "");
+    }
+
+    #[test]
+    fn invalid_session_ids_are_ignored() {
+        assert_eq!(session_of_line(r#"{"session_id":"-bad"}"#), None);
+        assert_eq!(session_of_line(r#"{"session_id":"a b"}"#), None);
+        assert_eq!(session_of_line(&format!(r#"{{"session_id":"{}"}}"#, "a".repeat(65))), None);
+        assert_eq!(session_of_line(r#"{"session_id":"ok-1"}"#).as_deref(), Some("ok-1"));
+    }
+
+    #[test]
+    fn progress_lines_describe_claude_events() {
+        let edit = r#"{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Edit","input":{"file_path":"src/a.rs"}}]}}"#;
+        assert_eq!(progress_line(edit).as_deref(), Some("Edit src/a.rs"));
+        let read = r#"{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Read","input":{"file_path":"x.md"}}]}}"#;
+        assert_eq!(progress_line(read).as_deref(), Some("Read x.md"));
+        let bash = r#"{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Bash","input":{"command":"cargo test"}}]}}"#;
+        assert_eq!(progress_line(bash).as_deref(), Some("Bash: cargo test"));
+        let text = r#"{"type":"assistant","message":{"content":[{"type":"text","text":"Plan\u0007 now\nsecond"}]}}"#;
+        assert_eq!(progress_line(text).as_deref(), Some("Plan  now"));
+        let long = format!(r#"{{"type":"assistant","message":{{"content":[{{"type":"text","text":"{}"}}]}}}}"#, "x".repeat(300));
+        let line = progress_line(&long).unwrap();
+        assert_eq!(line.chars().count(), 160);
+        assert!(line.ends_with('…'));
+        assert_eq!(progress_line(r#"{"type":"system","subtype":"init"}"#), None);
+        assert_eq!(progress_line("not json"), None);
+    }
+
+    #[test]
+    fn progress_lines_describe_codex_events() {
+        let run = r#"{"type":"item.started","item":{"type":"command_execution","command":"cargo fmt"}}"#;
+        assert_eq!(progress_line(run).as_deref(), Some("Run: cargo fmt"));
+        let edit = r#"{"type":"item.completed","item":{"type":"file_change","changes":[{"path":"a.rs"},{"path":"b.rs"}]}}"#;
+        assert_eq!(progress_line(edit).as_deref(), Some("Edit a.rs, b.rs"));
+        let message = r#"{"type":"item.completed","item":{"type":"agent_message","text":"Done\nthanks"}}"#;
+        assert_eq!(progress_line(message).as_deref(), Some("Done"));
+        assert_eq!(progress_line(r#"{"type":"item.completed","item":{"type":"reasoning","text":"hm"}}"#), None);
+    }
 }

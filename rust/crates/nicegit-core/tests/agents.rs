@@ -309,3 +309,81 @@ fn semantic_hints_match_renames_and_cross_file_moves() {
     let diff = changes(p).unwrap();
     assert_eq!(diff.iter().filter(|f| f.symbols.iter().any(|s| s.contains("Possible move"))).count(), 2);
 }
+
+// MARK: Record hardening
+
+/// A folder that looks like a linked worktree: a `.git` pointer to `admin`.
+fn fake_worktree(parent: &Path, admin: &Path) -> PathBuf {
+    let worktree = parent.join("fake");
+    fs::create_dir_all(&worktree).expect("create fake worktree");
+    fs::write(worktree.join(".git"), format!("gitdir: {}\n", admin.display())).expect("write pointer");
+    worktree
+}
+
+#[test]
+fn record_in_a_misplaced_admin_folder_is_ignored() {
+    let parent = tempfile::tempdir().expect("create parent");
+    // Has a record and a `commondir`, but is not under a `worktrees` folder.
+    let admin = parent.path().join("elsewhere");
+    fs::create_dir_all(&admin).unwrap();
+    fs::write(admin.join(RECORD_FILE), sample_task("main", "abc").to_json()).unwrap();
+    fs::write(admin.join("commondir"), "../..\n").unwrap();
+    let worktree = fake_worktree(parent.path(), &admin);
+    assert_eq!(read_record(&worktree), None);
+}
+
+#[test]
+fn record_without_commondir_is_ignored() {
+    let parent = tempfile::tempdir().expect("create parent");
+    let admin = parent.path().join("repo").join(".git").join("worktrees").join("w");
+    fs::create_dir_all(&admin).unwrap();
+    fs::write(admin.join(RECORD_FILE), sample_task("main", "abc").to_json()).unwrap();
+    let worktree = fake_worktree(parent.path(), &admin);
+    assert_eq!(read_record(&worktree), None);
+    fs::write(admin.join("commondir"), "../..\n").unwrap();
+    assert!(read_record(&worktree).is_some());
+}
+
+#[test]
+fn oversized_record_and_pointer_are_ignored() {
+    let parent = tempfile::tempdir().expect("create parent");
+    let admin = parent.path().join("repo").join(".git").join("worktrees").join("big");
+    fs::create_dir_all(&admin).unwrap();
+    fs::write(admin.join("commondir"), "../..\n").unwrap();
+    let json = sample_task("main", "abc").to_json();
+    let padded = format!("{json}{}", " ".repeat(256 * 1024));
+    fs::write(admin.join(RECORD_FILE), padded).unwrap();
+    let worktree = fake_worktree(parent.path(), &admin);
+    assert_eq!(read_record(&worktree), None, "a record over 256 KiB must be ignored");
+
+    let big_pointer = parent.path().join("pointer");
+    fs::create_dir_all(&big_pointer).unwrap();
+    fs::write(big_pointer.join(".git"), format!("gitdir: {}{}\n", admin.display(), " ".repeat(5000))).unwrap();
+    assert_eq!(read_record(&big_pointer), None, "a pointer over 4 KiB must be ignored");
+}
+
+#[test]
+fn valid_session_ids_are_short_safe_tokens() {
+    use nicegit_core::agents::valid_session_id;
+    assert!(valid_session_id("abc-123"));
+    assert!(valid_session_id("0"));
+    assert!(!valid_session_id(""));
+    assert!(!valid_session_id("-x"));
+    assert!(!valid_session_id("a b"));
+    assert!(!valid_session_id("a;rm"));
+    assert!(!valid_session_id(&"a".repeat(65)));
+    assert!(valid_session_id(&"a".repeat(64)));
+}
+
+#[test]
+fn change_totals_counts_a_commit_range_and_ignores_renames() {
+    let (repo, base) = repo_with_commit();
+    write_file(repo.path(), "a.txt", b"one\ntwo\n");
+    git(repo.path(), &["mv", "a.txt", "b.txt"]);
+    git(repo.path(), &["commit", "--quiet", "-m", "rename"]);
+    let head = git(repo.path(), &["rev-parse", "HEAD"]).trim().to_string();
+    let totals = client().change_totals(&base, &head, repo.path()).expect("totals");
+    assert_eq!(totals.files, 2);
+    assert_eq!(totals.insertions, 1, "only the staged rename is committed");
+    assert_eq!(totals.deletions, 1);
+}

@@ -1,0 +1,25 @@
+# ja: the Ask AI window's answers, Claude destination, presets and the evidence they add.
+Answer	回答
+Asking Claude…	Claude に問い合わせ中…
+You	あなた
+The answer was cut short at its length limit.	回答は長さの上限で途中で切れました。
+New question	新しい質問
+Ask a follow-up	追加の質問を入力
+Send	送信
+This conversation is too long. Start a new question.	この会話は長すぎます。新しい質問を始めてください。
+Sends the text above to Anthropic's API using your key. Nothing is sent until you press Ask Claude.	上のテキストを、お使いのキーで Anthropic の API に送信します。「Claude に質問」を押すまで何も送信されません。
+No API key is saved. Add one in Settings, under Claude.	保存された API キーがありません。設定の Claude で追加してください。
+Open Settings	設定を開く
+Stop	停止
+Ask Claude	Claude に質問
+Adding evidence from Git…	Git から根拠を追加しています…
+Shortened to fit.	収まるように短縮しました。
+1 file left out because it may hold secrets	秘密情報を含む可能性があるため、1 件のファイルを除外しました
+{count} files left out because it may hold secrets	秘密情報を含む可能性があるため、{count} 件のファイルを除外しました
+working changes	作業中の変更
+conflicted files	競合しているファイル
+commits and diff for the pull request	プルリクエストのコミットと差分
+commits since the last tag	最後のタグ以降のコミット
+recent commits	最近のコミット
+Added for {preset}: {source}	{preset} 用に追加: {source}
+No default branch to compare with.	比較する既定のブランチがありません。

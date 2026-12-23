@@ -721,6 +721,9 @@ Dependencies retain their own licenses; see [Third-Party Notices](../THIRD_PARTY
 1. Choose Ask AI from the workspace, command palette, or the menu for a changed file, branch or
    commit. Choose a starting prompt or type your own. Prompts for splitting commits, Git plans
    and conflict resolution ask for proposals. NiceGit does not execute generated commands.
+   A starting prompt also attaches evidence from Git, shown under the context where you can read
+   or remove it: your changes for Explain, Review, Tests and Split commits, the conflicts for
+   Resolve, the branch's commits and diff for Pull request. New files are listed by name only.
 2. Inspect the context. File names and status are included initially. You can append selected
    diff lines, a staged diff, recent commits or the commits since a reachable release tag.
    An agent review includes the original task and a bounded comparison between its starting
@@ -729,8 +732,12 @@ Dependencies retain their own licenses; see [Third-Party Notices](../THIRD_PARTY
 3. Save handover notes explicitly. They are stored as plain text in local settings per checkout
    and branch. Clear the notes and save again to remove them. After HEAD moves, refresh the
    context and use Since handover to compare against the saved commit before replacing the notes.
-4. Remove sensitive text. Use Copy for a manual handoff or Ask locally with an installed local
-   Ollama model. NiceGit posts to 127.0.0.1:11434. Check the model and server configuration
+4. Remove sensitive text. Changes to files whose names suggest secrets, such as `.env`, `*.pem`
+   and `id_rsa`, are left out of evidence from Git, but a secret inside another file is not
+   detected, and Include open diff adds exactly what you have open. Choose a destination: an
+   agent, Claude or a local model. Ask Claude sends the text to Anthropic's API with the key
+   saved in Settings, and takes follow-up questions; answers are not saved. Use Copy for a
+   manual handoff or Ask locally with an installed local Ollama model. NiceGit posts to 127.0.0.1:11434. Check the model and server configuration
    before using private code. An external agent can access files and run commands independently
    of what you include in the prompt. Its task is passed as a process argument and a new task
    is saved in the worktree's Git administration folder.
@@ -761,19 +768,26 @@ later failure does not undo successful operations in earlier repositories.
   the chosen CLI first. A queue entry captures its branch and starting commit.
   The default is a manual start. Open **Task options** to change it. Automatic start applies only to the task you
   select in the current session. A dependent task waits for successful completion
-  of its predecessor, including its optional test. This controls order only.
-  It does not copy the predecessor's changes. To iterate on the same worktree,
-  request a revision from Sessions.
+  of its predecessor, including its optional test. **Start from that task's
+  result** begins it on the predecessor's last commit with its uncommitted files
+  copied in; turn it off to control order only. To iterate on the same worktree,
+  request a revision from Sessions, which continues the agent's session.
+- Claude runs with file edits accepted in its worktree. Other commands follow your
+  Claude settings, and Sessions lists any tool it was refused. Codex runs in its
+  workspace-write sandbox. Cursor only suggests edits unless you let it edit files
+  and run commands without asking, a choice made for each task.
+- Failed and stopped tasks keep the work done so far for comparison or revision.
 - Comparison queues two independent runs with the same goal. Select a session
   and choose **Compare** beside another one to see both results. The diff uses
   snapshots where available, otherwise the recorded commits. The CLI receives
   the prompt and can read files independently. A linked worktree separates
   edits but shares the Git repository and is not a permission boundary.
 - **Sessions** retains prompts, final responses, test output and provider-reported
-  usage in local preferences. Output is bounded and may be truncated. Do not
+  usage in local preferences. Output is bounded and may be truncated. The latest
+  100 finished tasks are kept, and deleting one leaves its worktree and branch. Do not
   include private credentials. It does not import conversations from other apps.
   Use an installed local Ollama model for optional review. The review includes
-  a bounded patch and untracked file names. Check suggestions against the diff.
+  a bounded patch with new files. Check suggestions against the diff.
 - **Notifications** lists incoming changes, review and CI activity available
   through branch checks, observed worktree overlap and task results. Activity
   from a CLI outside the queue is inferred from Git state, not its process.

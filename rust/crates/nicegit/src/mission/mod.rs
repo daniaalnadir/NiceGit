@@ -5,6 +5,7 @@ mod fleet;
 mod inspect;
 mod jobs;
 mod plan;
+mod programs;
 use crate::{
     app::NiceGitApp,
     theme,
@@ -24,6 +25,25 @@ use std::{
 };
 fn now() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs()
+}
+/// The ID for a new run: one past the newest run, and never before the current time in milliseconds.
+fn next_id(b: &Book) -> u64 {
+    let stamp = now() * 1000;
+    b.runs.iter().map(|r| r.id).max().map_or(stamp, |max| (max + 1).max(stamp))
+}
+/// Finished runs kept in history. Older ones are dropped, but never a queued or running run, a
+/// pinned run, or a run that a queued run waits for.
+const HISTORY_LIMIT: usize = 100;
+fn trim_history(b: &mut Book) {
+    let finished = |r: &Run| !matches!(r.state.as_str(), "Queued" | "Running");
+    while b.runs.iter().filter(|r| finished(r)).count() > HISTORY_LIMIT {
+        let needed: BTreeSet<u64> = b.runs.iter().filter(|r| r.state == "Queued").filter_map(|r| r.depends).collect();
+        let Some(index) = b.runs.iter().position(|r| finished(r) && !needed.contains(&r.id) && !b.pins.contains(&format!("run:{}", r.id)))
+        else {
+            break;
+        };
+        b.runs.remove(index);
+    }
 }
 fn short(s: &str) -> &str {
     s.get(..8).unwrap_or(s)
@@ -142,6 +162,7 @@ pub struct Mission {
     inspect: inspect::Inspect,
     plan: plan::Planner,
     extra: extra::Extra,
+    programs: programs::Lookup,
     initialised: bool,
     notice: String,
     alerts: BTreeSet<String>,
@@ -327,6 +348,7 @@ impl Mission {
     }
 
     fn poll(&mut self, ctx: &Context, app: &mut NiceGitApp, book: &mut Book) {
+        self.programs.poll();
         self.poll_jobs(ctx, app, book);
         self.extra.poll(ctx, app, book);
         if self.last_poll.is_some_and(|p| p.elapsed() < Duration::from_secs(3)) {
@@ -381,12 +403,6 @@ impl Mission {
                 }
             }
         }
-        for (id, job) in &self.running {
-            let text = job.live.latest();
-            if text.trim_end().ends_with('?') || text.contains("request_user_input") {
-                alerts.insert(format!("Task {id} may need input. Open Sessions to review its output."));
-            }
-        }
         for msg in alerts.difference(&self.alerts) {
             if !book.events.iter().take(25).any(|e| e.ends_with(msg)) {
                 book.announce(msg.clone());
@@ -406,6 +422,39 @@ impl Mission {
             ui.label(event);
             ui.separator();
         }
+    }
+}
+
+#[cfg(test)]
+impl Book {
+    /// Two finished runs, one with changes and one without, for the design review.
+    pub(crate) fn seed_for_test(&mut self, root: &str, head: &str) {
+        let run = |id: u64, agent: &str, task: &str| Run {
+            id,
+            root: root.into(),
+            branch: "main".into(),
+            head: head.into(),
+            result_head: head.into(),
+            agent: agent.into(),
+            task: task.into(),
+            state: "Done".into(),
+            input: Some(48_210),
+            cached: Some(41_800),
+            output_tokens: Some(1_930),
+            ..Default::default()
+        };
+        self.runs = vec![
+            Run { no_changes: true, ..run(1, "codex", "Check whether the parser handles empty files") },
+            Run {
+                files: 3,
+                added: 84,
+                removed: 12,
+                denied: vec!["Bash".into()],
+                cost: Some(0.0421),
+                output: "Added the empty state and a test for it.".into(),
+                ..run(2, "claude", "Add an empty state to the search results")
+            },
+        ];
     }
 }
 
@@ -505,5 +554,120 @@ mod tests {
         settle(&mut h);
         assert!(h.state().settings.mission.guided);
         assert!(has_label(&h, "What next?"));
+    }
+}
+
+#[cfg(test)]
+mod history_tests {
+    use super::*;
+    use crate::ui_tests::*;
+    use egui_kittest::kittest::Queryable;
+
+    fn finished(id: u64) -> Run {
+        Run { id, state: "Done".into(), task: format!("Task {id}"), ..Default::default() }
+    }
+
+    #[test]
+    fn new_run_ids_follow_the_newest_run_and_the_clock() {
+        let mut book = Book::default();
+        let stamp = now() * 1000;
+        assert!(next_id(&book) >= stamp);
+        book.runs.push(Run { id: stamp + 50, ..Default::default() });
+        assert_eq!(next_id(&book), stamp + 51);
+        book.runs.push(Run { id: 3, ..Default::default() });
+        assert_eq!(next_id(&book), stamp + 51, "an older record must not lower the next ID");
+    }
+
+    #[test]
+    fn history_keeps_the_newest_hundred_finished_runs() {
+        let mut book = Book { runs: (1..=105).map(finished).collect(), ..Default::default() };
+        trim_history(&mut book);
+        assert_eq!(book.runs.len(), 100);
+        assert_eq!(book.runs.first().map(|r| r.id), Some(6));
+    }
+
+    #[test]
+    fn history_never_drops_pinned_queued_or_depended_on_runs() {
+        let mut book = Book { runs: (1..=100).map(finished).collect(), ..Default::default() };
+        book.pins.insert("run:1".into());
+        book.runs[1].id = 2;
+        book.runs.push(Run { id: 500, state: "Queued".into(), depends: Some(2), ..Default::default() });
+        book.runs.push(Run { id: 501, state: "Running".into(), ..Default::default() });
+        book.runs.push(finished(502));
+        trim_history(&mut book);
+        let ids: Vec<u64> = book.runs.iter().map(|r| r.id).collect();
+        assert!(ids.contains(&1), "pinned run kept");
+        assert!(ids.contains(&2), "run needed by a queued run kept");
+        assert!(ids.contains(&500) && ids.contains(&501), "queued and running kept");
+        assert_eq!(book.runs.iter().filter(|r| r.state == "Done").count(), 100);
+        assert!(!ids.contains(&3), "the oldest unprotected run goes first");
+    }
+
+    #[test]
+    fn sessions_show_no_changes_and_delete_only_after_a_second_click() {
+        let repo = repository();
+        let mut h = open(repo.path());
+        loaded(&mut h);
+        let root = repo.path().display().to_string();
+        let head = git(repo.path(), &["rev-parse", "HEAD"]);
+        let branch = git(repo.path(), &["branch", "--show-current"]);
+        h.state_mut().settings.mission.runs = vec![Run {
+            id: 7,
+            root,
+            branch,
+            head: head.clone(),
+            result_head: head,
+            folder: "/definitely/not/a/worktree".into(),
+            agent: "claude".into(),
+            task: "Tidy the README".into(),
+            state: "Done".into(),
+            no_changes: true,
+            ..Default::default()
+        }];
+        h.state_mut().mission.open = true;
+        h.state_mut().mission.show_for_test(2);
+        settle(&mut h);
+        assert!(has_label(&h, "No changes"));
+        h.get_by_role_and_label(egui::accesskit::Role::Button, "Delete from history…").click();
+        settle(&mut h);
+        assert_eq!(h.state().settings.mission.runs.len(), 1, "the first press only asks");
+        h.get_by_role_and_label(egui::accesskit::Role::Button, "Delete").click();
+        settle(&mut h);
+        assert!(h.state().settings.mission.runs.is_empty());
+    }
+
+    #[test]
+    fn sessions_show_file_counts_and_denied_tools() {
+        let repo = repository();
+        let mut h = open(repo.path());
+        loaded(&mut h);
+        let root = repo.path().display().to_string();
+        let head = git(repo.path(), &["rev-parse", "HEAD"]);
+        let branch = git(repo.path(), &["branch", "--show-current"]);
+        h.state_mut().settings.mission.runs = vec![Run {
+            id: 8,
+            root,
+            branch,
+            head: head.clone(),
+            result_head: head,
+            folder: "/definitely/not/a/worktree".into(),
+            agent: "claude".into(),
+            task: "Add a test".into(),
+            state: "Done".into(),
+            files: 2,
+            added: 2,
+            removed: 1,
+            denied: vec!["Bash".into()],
+            input: Some(5103),
+            cached: Some(5000),
+            output_tokens: Some(20),
+            ..Default::default()
+        }];
+        h.state_mut().mission.open = true;
+        h.state_mut().mission.show_for_test(2);
+        settle(&mut h);
+        assert!(has_label(&h, "Files changed: 2 · +2 −1"));
+        assert!(has_label(&h, "Not allowed to use: Bash"));
+        assert!(has_label(&h, "5103 in (5000 cached) · 20 out"));
     }
 }
