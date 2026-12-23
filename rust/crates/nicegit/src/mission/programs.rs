@@ -200,10 +200,11 @@ mod tests {
         let program = folder.path().join(names("codex")[0].clone());
         std::fs::write(&program, "#!/bin/sh\n").unwrap();
         assert_eq!(find_in(AgentKind::Codex, &[other.path().to_path_buf()]), None);
-        assert_eq!(find_in(AgentKind::Codex, &[folder.path().to_path_buf()]), None, "a file without the execute bit is not an agent");
+        // Windows has no execute bit, so there the file name alone decides.
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
+            assert_eq!(find_in(AgentKind::Codex, &[folder.path().to_path_buf()]), None, "a file without the execute bit is not an agent");
             std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
         }
         assert_eq!(find_in(AgentKind::Codex, &[other.path().to_path_buf(), folder.path().to_path_buf()]), Some(program));
