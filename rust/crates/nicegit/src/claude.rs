@@ -5,7 +5,7 @@
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
-use nicegit_core::ai_message::{self, Cancel, Drafted, Options};
+use nicegit_core::ai_message::{self, Answer, Cancel, Drafted, Options, Turn};
 use serde::{Deserialize, Serialize};
 
 /// The environment variable that holds the key. When it is set, it is used before a saved key.
@@ -31,8 +31,8 @@ impl ClaudeModel {
     /// The model name the API takes.
     pub fn id(self) -> &'static str {
         match self {
-            ClaudeModel::Opus => "claude-opus-5-5",
-            ClaudeModel::Sonnet => "claude-sonnet-5-5",
+            ClaudeModel::Opus => "claude-opus-5-6",
+            ClaudeModel::Sonnet => "claude-sonnet-5-6",
             ClaudeModel::Haiku => "claude-haiku-5-5",
         }
     }
@@ -40,8 +40,8 @@ impl ClaudeModel {
     /// The name Settings shows.
     pub fn title(self) -> &'static str {
         match self {
-            ClaudeModel::Opus => "Claude Opus 5.5 (best)",
-            ClaudeModel::Sonnet => "Claude Sonnet 5.5",
+            ClaudeModel::Opus => "Claude Opus 5.6 (best)",
+            ClaudeModel::Sonnet => "Claude Sonnet 5.6",
             ClaudeModel::Haiku => "Claude Haiku 5.5 (fastest)",
         }
     }
@@ -126,9 +126,36 @@ pub type Drafter = fn(Job) -> Result<Drafted, String>;
 
 /// Drafts a message with Claude, using the key from the environment or the saved file.
 pub fn draft_with_claude(job: Job) -> Result<Drafted, String> {
-    let key = resolve_key(job.key_file.as_deref()).ok_or_else(|| "No API key is set. Add one under Settings, in Claude.".to_string())?;
+    let key = resolve_key(job.key_file.as_deref()).ok_or_else(|| NO_KEY.to_string())?;
     let options = Options { model: job.model.id(), key: &key, conventional: job.conventional };
     ai_message::draft_message(&job.repo, &options, &job.cancel)
+}
+
+/// The message shown when a request is made without a key.
+const NO_KEY: &str = "No API key is set. Add one under Settings, in Claude.";
+
+/// Whether a key is available now, from the environment or the saved file. The check reads the
+/// file, so the window asks only when it opens and when Claude is chosen.
+pub fn has_key(file: Option<&Path>) -> bool {
+    resolve_key(file).is_some()
+}
+
+/// One question for Claude, as the background thread receives it. `turns` ends with the question.
+pub struct AskJob {
+    pub model: ClaudeModel,
+    pub key_file: Option<PathBuf>,
+    pub turns: Vec<Turn>,
+    pub cancel: Cancel,
+}
+
+/// The function that answers a question. The app uses `ask_with_claude`; tests put in a stand-in.
+pub type Asker = fn(AskJob) -> Result<Answer, String>;
+
+/// Asks Claude about the conversation, using the key from the environment or the saved file.
+pub fn ask_with_claude(job: AskJob) -> Result<Answer, String> {
+    let key = resolve_key(job.key_file.as_deref()).ok_or_else(|| NO_KEY.to_string())?;
+    let options = Options { model: job.model.id(), key: &key, conventional: false };
+    ai_message::ask(&options, ai_message::ASK_SYSTEM_PROMPT, &job.turns, ai_message::ASK_MAX_TOKENS, &job.cancel)
 }
 
 #[cfg(test)]
@@ -144,8 +171,8 @@ mod tests {
     #[test]
     fn models_name_their_api_ids_and_default_to_opus() {
         assert_eq!(ClaudeModel::default(), ClaudeModel::Opus);
-        assert_eq!(ClaudeModel::Opus.id(), "claude-opus-5-5");
-        assert_eq!(ClaudeModel::Sonnet.id(), "claude-sonnet-5-5");
+        assert_eq!(ClaudeModel::Opus.id(), "claude-opus-5-6");
+        assert_eq!(ClaudeModel::Sonnet.id(), "claude-sonnet-5-6");
         assert_eq!(ClaudeModel::Haiku.id(), "claude-haiku-5-5");
     }
 

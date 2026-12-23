@@ -4,6 +4,7 @@
 //! Git ignores unknown files there, and `git worktree remove` deletes the directory with the
 //! record, so the record never outlives its worktree.
 
+use std::io::Read;
 use std::path::{Path, PathBuf};
 
 use crate::client::GitClient;
@@ -170,13 +171,38 @@ pub fn read_record(worktree_path: &Path) -> Option<AgentTask> {
     if !dot_git.is_file() {
         return None;
     }
-    let text = std::fs::read_to_string(&dot_git).ok()?;
+    let text = read_capped(&dot_git, DOT_GIT_LIMIT)?;
     let pointer = text.strip_prefix("gitdir: ")?;
     // Only the final line terminator goes; a path may legitimately end in whitespace.
     let pointer = pointer.strip_suffix('\n').map(|line| line.strip_suffix('\r').unwrap_or(line)).unwrap_or(pointer);
     let admin = if Path::new(pointer).is_absolute() { PathBuf::from(pointer) } else { worktree_path.join(pointer) };
-    let record = std::fs::read_to_string(admin.join(RECORD_FILE)).ok()?;
+    // Git keeps a linked worktree's admin folder in `<common>/worktrees/<name>`, beside `commondir`.
+    // A record anywhere else was not written by a worktree that NiceGit created.
+    let in_worktrees = admin.parent().and_then(Path::file_name).and_then(|name| name.to_str()) == Some("worktrees");
+    if !in_worktrees || !admin.join("commondir").is_file() {
+        return None;
+    }
+    let record = read_capped(&admin.join(RECORD_FILE), RECORD_LIMIT)?;
     AgentTask::from_json(&record)
+}
+
+/// The largest `.git` pointer file that is read. A real pointer is one line.
+const DOT_GIT_LIMIT: u64 = 4 * 1024;
+
+/// The largest task record that is read. A record holds one task, so this is generous.
+const RECORD_LIMIT: u64 = 256 * 1024;
+
+/// Reads a whole UTF-8 file, or None when it is larger than `limit` bytes.
+fn read_capped(path: &Path, limit: u64) -> Option<String> {
+    let mut text = String::new();
+    std::fs::File::open(path).ok()?.take(limit + 1).read_to_string(&mut text).ok()?;
+    (text.len() as u64 <= limit).then_some(text)
+}
+
+/// Whether `id` is a session ID that is safe to pass as a command-line argument: ASCII letters,
+/// digits and hyphens, one to 64 characters, starting with a letter or digit.
+pub fn valid_session_id(id: &str) -> bool {
+    (1..=64).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-') && id.as_bytes()[0].is_ascii_alphanumeric()
 }
 
 /// Gives each linked worktree its task record. The first entry is the main worktree and is
@@ -241,11 +267,20 @@ impl GitClient {
         progress.commits = commits;
         Ok(progress)
     }
+
+    /// The file and line totals between two commits, with renames shown as a delete and an add
+    /// so that every path is counted once under its own name.
+    pub fn change_totals(&self, base: &str, head: &str, directory: &Path) -> Result<AgentProgress> {
+        let base = self.resolve_commit(base, directory)?;
+        let head = self.resolve_commit(head, directory)?;
+        let numstat = self.run(&["diff", "--numstat", "-z", "--no-renames", "--no-ext-diff", "--no-textconv", &base, &head], directory)?;
+        parse_numstat_z(&numstat)
+    }
 }
 
 /// Totals a `git diff --numstat -z` listing, where each record is `added\tdeleted\tpath\0`.
 /// Binary files show `-` for both counts: they add a file and no lines.
-fn parse_numstat_z(output: &str) -> Result<AgentProgress> {
+pub fn parse_numstat_z(output: &str) -> Result<AgentProgress> {
     let mut progress = AgentProgress::default();
     for record in output.split('\0').filter(|record| !record.is_empty()) {
         let mut fields = record.splitn(3, '\t');

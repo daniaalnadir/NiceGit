@@ -1,0 +1,12 @@
+Compare what this task changed	Vergleichen, was diese Aufgabe geändert hat
+Cursor only suggests edits unless this is on.	Cursor schlägt Änderungen nur vor, solange diese Option aus ist.
+Delete from history…	Aus dem Verlauf löschen…
+Done, no files changed	Fertig, keine Dateien geändert
+Files changed: {files} · +{added} −{removed}	Geänderte Dateien: {files} · +{added} −{removed}
+Let Cursor edit files and run commands without asking	Cursor Dateien bearbeiten und Befehle ohne Nachfrage ausführen lassen
+No changes	Keine Änderungen
+Not allowed to use: {tools}	Nicht erlaubt zu verwenden: {tools}
+Removes this record. The worktree and branch stay.	Entfernt nur diesen Eintrag. Der Worktree und der Branch bleiben erhalten.
+Start from that task's result	Vom Ergebnis dieser Aufgabe starten
+{agent} was not found on this computer. Install it and sign in, then press Refresh.	{agent} wurde auf diesem Computer nicht gefunden. Installiere es, melde dich an und drücke dann Aktualisieren.
+{input} in ({cached} cached) · {output} out	{input} ein (davon {cached} aus dem Cache) · {output} aus

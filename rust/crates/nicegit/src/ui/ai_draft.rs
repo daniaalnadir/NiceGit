@@ -97,6 +97,18 @@ pub fn replace_question(ui: &mut egui::Ui) -> Option<bool> {
     answer
 }
 
+/// The model picker shared by Settings and Ask AI: a label and a list of the Claude models.
+pub fn model_picker(ui: &mut egui::Ui, model: &mut ClaudeModel) {
+    ui.horizontal(|ui| {
+        ui.label(tr("Model"));
+        egui::ComboBox::from_id_salt("claude_model").selected_text(model.title()).show_ui(ui, |ui| {
+            for choice in ClaudeModel::ALL {
+                ui.selectable_value(model, choice, choice.title());
+            }
+        });
+    });
+}
+
 impl NiceGitApp {
     /// Hands a finished draft to the commit box. It fills the message when it is empty, and waits
     /// for the person's answer otherwise. A draft for a repository no longer open is dropped.
@@ -191,14 +203,7 @@ impl NiceGitApp {
             .color(c.muted),
         );
         ui.add_space(4.0);
-        ui.horizontal(|ui| {
-            ui.label(tr("Model"));
-            egui::ComboBox::from_id_salt("claude_model").selected_text(self.settings.claude_model.title()).show_ui(ui, |ui| {
-                for model in ClaudeModel::ALL {
-                    ui.selectable_value(&mut self.settings.claude_model, model, model.title());
-                }
-            });
-        });
+        model_picker(ui, &mut self.settings.claude_model);
         ui.add_space(4.0);
         let saved = self.key_file.as_deref().is_some_and(|path| path.exists());
         let status = if claude::environment_key().is_some() {

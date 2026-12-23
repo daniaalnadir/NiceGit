@@ -1,0 +1,12 @@
+Compare what this task changed	比较此任务的更改
+Cursor only suggests edits unless this is on.	除非开启此选项，否则 Cursor 只提出修改建议。
+Delete from history…	从历史记录中删除…
+Done, no files changed	已完成，未更改任何文件
+Files changed: {files} · +{added} −{removed}	已更改的文件：{files} · +{added} −{removed}
+Let Cursor edit files and run commands without asking	允许 Cursor 无需询问即可编辑文件并运行命令
+No changes	无更改
+Not allowed to use: {tools}	不允许使用：{tools}
+Removes this record. The worktree and branch stay.	仅删除此记录。工作树和分支将保留。
+Start from that task's result	从该任务的结果开始
+{agent} was not found on this computer. Install it and sign in, then press Refresh.	在此电脑上未找到 {agent}。请安装并登录，然后点击“刷新”。
+{input} in ({cached} cached) · {output} out	输入 {input}（缓存 {cached}）· 输出 {output}

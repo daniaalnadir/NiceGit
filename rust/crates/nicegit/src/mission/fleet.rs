@@ -1,5 +1,5 @@
 use super::*;
-use crate::i18n::{tr, tr_count};
+use crate::i18n::{tr, tr_count, tr_fmt};
 #[derive(Default)]
 pub(super) struct Fleet {
     prompt: String,
@@ -18,6 +18,12 @@ pub(super) struct Fleet {
     report: String,
     query: String,
     manual_review: Option<(u64, Task<Result<String, String>>)>,
+    /// Lets Cursor edit files and run commands without asking, for a Cursor task.
+    force: bool,
+    /// Off means the task starts from the dependency's result (the default).
+    unchained: bool,
+    /// The history record whose delete button was pressed once and waits for a second press.
+    delete_armed: Option<u64>,
 }
 fn pin(ui: &mut Ui, b: &mut Book, id: String) {
     let pinned = b.pins.contains(&id);
@@ -37,7 +43,7 @@ fn gate(app: &NiceGitApp, r: &Run) -> bool {
     app.repos.iter().any(|repo| {
         repo.snapshot.as_ref().is_some_and(|s| {
             s.root_path == r.root
-                && (r.followup || (s.current_branch == r.branch && s.head_hash.as_ref() == Some(&r.head)))
+                && (r.followup || r.chain || (s.current_branch == r.branch && s.head_hash.as_ref() == Some(&r.head)))
                 && s.operation.is_none()
         })
     })
@@ -375,12 +381,27 @@ impl Mission {
     fn start_job(&mut self, ctx: &Context, app: &NiceGitApp, b: &mut Book, id: u64) {
         let Some(index) = b.runs.iter().position(|r| r.id == id) else { return };
         let r = &b.runs[index];
-        if !r.ready(&b.runs) || !app.idle() || app.has_unsaved_editor() || !gate(app, r) {
+        // A chained run starts from its dependency's result, read now so it includes the latest work.
+        let (start, from) = if r.chain {
+            r.depends.and_then(|dep| b.runs.iter().find(|v| v.id == dep)).map(|v| (v.result_head.clone(), v.revision())).unwrap_or_default()
+        } else {
+            Default::default()
+        };
+        if !r.ready(&b.runs) || !app.idle() || app.has_unsaved_editor() || !gate(app, r) || (r.chain && start.is_empty()) {
             self.notice = "The checkout or prerequisites changed. Review the task again.".into();
             self.auto.remove(&id);
             return;
         }
+        let mut conversation = r.conversation;
+        for earlier in b.runs.iter().filter(|v| !r.session.is_empty() && v.session == r.session) {
+            for (most, used) in conversation.iter_mut().zip(earlier.conversation) {
+                *most = (*most).max(used);
+            }
+        }
         let run = &mut b.runs[index];
+        run.conversation = conversation;
+        run.start = start;
+        run.from = from;
         run.state = "Running".into();
         run.started = now();
         self.running.insert(id, jobs::start(ctx, run.clone()));
@@ -421,12 +442,14 @@ impl Mission {
         }
         for (id, run) in done {
             self.running.remove(&id);
-            let msg = format!("{} · {} · {}", run.kind().title(), run.state, run.task.lines().next().unwrap_or_default());
+            let outcome = if run.state == "Done" && run.no_changes { tr("Done, no files changed").to_string() } else { run.state.clone() };
+            let msg = format!("{} · {} · {}", run.kind().title(), outcome, run.task.lines().next().unwrap_or_default());
             b.announce(msg.clone());
             app.notify(msg, run.state == "Failed");
             if let Some(slot) = b.runs.iter_mut().find(|r| r.id == id) {
                 *slot = run;
             }
+            trim_history(b);
             if app.idle() {
                 app.load(false);
             }
@@ -449,6 +472,29 @@ impl Mission {
                 ui.selectable_value(&mut q.kind, kind, kind.title());
             }
         });
+        match self.programs.state(q.kind) {
+            programs::State::Unknown => self.programs.request(ui.ctx(), q.kind, false),
+            programs::State::Missing => {
+                ui.horizontal_wrapped(|ui| {
+                    let warning = theme::of(ui).warning;
+                    ui.colored_label(
+                        warning,
+                        tr_fmt!(
+                            "{agent} was not found on this computer. Install it and sign in, then press Refresh.",
+                            agent = q.kind.title()
+                        ),
+                    );
+                    if ui.button(tr("Refresh")).clicked() {
+                        self.programs.request(ui.ctx(), q.kind, true);
+                    }
+                });
+            }
+            programs::State::Found => {}
+        }
+        if q.kind == AgentKind::Cursor {
+            ui.checkbox(&mut q.force, tr("Let Cursor edit files and run commands without asking"));
+            help(ui, tr("Cursor only suggests edits unless this is on."));
+        }
         note(ui, &mut q.prompt, crate::i18n::tr("Describe the task"), 3);
         egui::CollapsingHeader::new(tr("Task options"))
             .default_open(q.automatic || q.depends.is_some() || q.compare || q.review || !q.tests.is_empty())
@@ -469,6 +515,11 @@ impl Mission {
                             );
                         }
                     });
+                    if q.depends.is_some() {
+                        let mut chain = !q.unchained;
+                        ui.checkbox(&mut chain, tr("Start from that task's result"));
+                        q.unchained = !chain;
+                    }
                     ui.checkbox(&mut q.compare, crate::i18n::tr("Compare two agents"));
                 });
                 ui.checkbox(&mut q.automatic, crate::i18n::tr("Start automatically when ready in this session"));
@@ -506,7 +557,7 @@ impl Mission {
             if q.compare { format!("Queue {} and {}", q.kind.title(), second.title()) } else { crate::i18n::tr("Queue task").into() };
         if widgets::primary_button(ui, &label, can).clicked() {
             for agent in [q.kind, second].into_iter().take(if q.compare { 2 } else { 1 }) {
-                let id = b.runs.last().map_or(now() * 1000, |r| (r.id + 1).max(now() * 1000));
+                let id = next_id(b);
                 let folder = Path::new(&s.root_path).with_file_name(format!("{}-task-{id}", s.name));
                 b.runs.push(Run {
                     id,
@@ -518,9 +569,11 @@ impl Mission {
                     task: q.prompt.trim().into(),
                     state: "Queued".into(),
                     depends: q.depends,
+                    chain: q.depends.is_some() && !q.unchained,
                     test: q.tests.trim().into(),
                     auto_review: q.review,
                     model: app.settings.assistant_model.clone(),
+                    force: q.force && agent == AgentKind::Cursor,
                     ..Default::default()
                 });
                 if q.automatic {
@@ -537,6 +590,7 @@ impl Mission {
             q.prompt.clear();
             q.automatic = false;
             q.depends = None;
+            q.force = false;
         }
         if !b.runs.iter().any(|r| r.state == "Queued" || r.state == "Running") {
             return;
@@ -672,12 +726,35 @@ impl Mission {
             session(ui, run);
         }
         ui.horizontal_wrapped(|ui| {
+            if !run.result_head.is_empty() && run.root == s.root_path {
+                let button = egui::Button::new(tr("Review changes"));
+                if ui.add_enabled(!run.no_changes, button).on_hover_text(tr("Compare what this task changed")).clicked() {
+                    app.open_tool(Box::new(tools::compare::CompareWindow::new(run.base().to_string(), Some(run.revision()))));
+                    self.open = false;
+                }
+            }
             if ui
                 .add_enabled(Path::new(&run.folder).is_dir() && !app.has_unsaved_editor() && app.idle(), egui::Button::new("Open worktree"))
                 .clicked()
             {
                 app.open(run.folder.clone().into());
                 self.open = false;
+            }
+            let deletable = !matches!(run.state.as_str(), "Queued" | "Running")
+                && !b.runs.iter().any(|v| v.state == "Queued" && v.depends == Some(run.id));
+            let removal = tr("Removes this record. The worktree and branch stay.");
+            if q.delete_armed == Some(run.id) {
+                if ui.add_enabled(deletable, egui::Button::new(tr("Delete"))).on_hover_text(removal).clicked() {
+                    b.runs.retain(|r| r.id != run.id);
+                    b.pins.remove(&format!("run:{}", run.id));
+                    q.delete_armed = None;
+                    q.selected = None;
+                }
+                if ui.button(tr("Cancel")).clicked() {
+                    q.delete_armed = None;
+                }
+            } else if ui.add_enabled(deletable, egui::Button::new(tr("Delete from history…"))).on_hover_text(removal).clicked() {
+                q.delete_armed = Some(run.id);
             }
             if ui.button("Use task again").clicked() {
                 q.prompt = run.task.clone();
@@ -698,7 +775,7 @@ impl Mission {
                 let model = app.settings.assistant_model.clone();
                 q.manual_review = Some((
                     run.id,
-                    Task::spawn(ui.ctx(), move || jobs::review(Path::new(&task.folder), &task.head, &task.result_head, &task.task, &model)),
+                    Task::spawn(ui.ctx(), move || jobs::review(Path::new(&task.folder), task.base(), &task.revision(), &task.task, &model)),
                 ));
             }
         });
@@ -711,7 +788,7 @@ impl Mission {
             )
             .clicked()
             {
-                let id = (b.runs.last().unwrap().id + 1).max(now() * 1000);
+                let id = next_id(b);
                 b.runs.push(Run {
                     id,
                     root: run.root.clone(),
@@ -723,6 +800,12 @@ impl Mission {
                     state: "Queued".into(),
                     work_branch: run.work_branch.clone(),
                     followup: true,
+                    session: run.session.clone(),
+                    test: run.test.clone(),
+                    auto_review: run.auto_review,
+                    model: run.model.clone(),
+                    force: run.force,
+                    goal: if run.goal.is_empty() { run.task.clone() } else { run.goal.clone() },
                     ..Default::default()
                 });
                 self.page = Page::Queue;
@@ -745,11 +828,22 @@ fn session(ui: &mut Ui, r: &Run) {
                 ),
             );
         }
+        if r.no_changes {
+            badge(ui, tr("No changes"), false);
+        } else if r.files > 0 {
+            help(ui, tr_fmt!("Files changed: {files} · +{added} −{removed}", files = r.files, added = r.added, removed = r.removed));
+        }
+        if !r.denied.is_empty() {
+            let warning = theme::of(ui).warning;
+            ui.colored_label(warning, tr_fmt!("Not allowed to use: {tools}", tools = r.denied.join(", ")));
+        }
         if r.input.is_some() || r.output_tokens.is_some() {
-            ui.label(format!(
-                "{} in · {} out",
-                r.input.map(|n| n.to_string()).unwrap_or_else(|| "—".into()),
-                r.output_tokens.map(|n| n.to_string()).unwrap_or_else(|| "—".into())
+            let count = |n: Option<u64>| n.map(|n| n.to_string()).unwrap_or_else(|| "—".into());
+            ui.label(tr_fmt!(
+                "{input} in ({cached} cached) · {output} out",
+                input = count(r.input),
+                cached = count(r.cached),
+                output = count(r.output_tokens)
             ));
         }
         help(ui, r.cost.map(|v| format!("${v:.4}")).unwrap_or_else(|| "Cost not reported".into()));
@@ -790,4 +884,18 @@ fn batch(repos: Vec<Arc<Snapshot>>, pull: bool) -> String {
         results.push(format!("{} · {}", s.name, action().map(|_| "Done".into()).unwrap_or_else(|e| e.to_string())));
     }
     results.join("\n")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cursor_force_is_off_and_chaining_is_on_by_default() {
+        let fleet = Fleet::default();
+        assert!(!fleet.force, "Cursor only suggests edits unless the person turns this on");
+        assert!(!fleet.unchained, "a task that depends on another starts from its result by default");
+        assert!(!Run::default().force);
+        assert!(!Run::default().chain);
+    }
 }

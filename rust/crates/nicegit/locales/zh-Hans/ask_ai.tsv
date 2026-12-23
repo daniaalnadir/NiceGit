@@ -1,0 +1,25 @@
+# zh-Hans: the Ask AI window's answers, Claude destination, presets and the evidence they add.
+Answer	回答
+Asking Claude…	正在询问 Claude…
+You	你
+The answer was cut short at its length limit.	回答已达到长度上限，因此被截断。
+New question	新问题
+Ask a follow-up	追问
+Send	发送
+This conversation is too long. Start a new question.	此对话太长。请开始新的问题。
+Sends the text above to Anthropic's API using your key. Nothing is sent until you press Ask Claude.	使用你的密钥将上方文本发送到 Anthropic 的 API。在你按下“询问 Claude”之前不会发送任何内容。
+No API key is saved. Add one in Settings, under Claude.	尚未保存 API 密钥。请在设置的 Claude 部分添加。
+Open Settings	打开设置
+Stop	停止
+Ask Claude	询问 Claude
+Adding evidence from Git…	正在从 Git 添加依据…
+Shortened to fit.	为适应长度已缩短。
+1 file left out because it may hold secrets	已省略 1 个可能含有机密的文件
+{count} files left out because it may hold secrets	已省略 {count} 个可能含有机密的文件
+working changes	工作区更改
+conflicted files	有冲突的文件
+commits and diff for the pull request	拉取请求的提交和差异
+commits since the last tag	自上一个标签以来的提交
+recent commits	最近的提交
+Added for {preset}: {source}	已为“{preset}”添加：{source}
+No default branch to compare with.	没有可比较的默认分支。

@@ -1,0 +1,12 @@
+Compare what this task changed	このタスクの変更を比較
+Cursor only suggests edits unless this is on.	このオプションをオンにするまで、Cursor は変更を提案するだけです。
+Delete from history…	履歴から削除…
+Done, no files changed	完了、ファイルは変更されていません
+Files changed: {files} · +{added} −{removed}	変更されたファイル: {files} · +{added} −{removed}
+Let Cursor edit files and run commands without asking	確認なしで Cursor にファイルの編集とコマンドの実行を許可する
+No changes	変更なし
+Not allowed to use: {tools}	使用が許可されていません: {tools}
+Removes this record. The worktree and branch stay.	この記録のみを削除します。ワークツリーとブランチは残ります。
+Start from that task's result	そのタスクの結果から開始
+{agent} was not found on this computer. Install it and sign in, then press Refresh.	{agent} がこのコンピュータに見つかりません。インストールしてサインインし、「更新」を押してください。
+{input} in ({cached} cached) · {output} out	入力 {input}（キャッシュ {cached}）· 出力 {output}

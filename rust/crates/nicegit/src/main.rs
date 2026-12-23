@@ -43,6 +43,8 @@ mod ui_tests_ai_message;
 #[cfg(test)]
 mod ui_tests_apply_patch;
 #[cfg(test)]
+mod ui_tests_ask_ai;
+#[cfg(test)]
 mod ui_tests_bitbucket_azure;
 #[cfg(test)]
 mod ui_tests_branch_checks;

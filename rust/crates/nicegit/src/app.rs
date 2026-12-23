@@ -817,6 +817,8 @@ pub struct NiceGitApp {
     pub install_failure: Option<(String, String)>,
     /// The function that drafts commit messages. Tests replace it with a stand-in.
     pub drafter: crate::claude::Drafter,
+    /// The function that answers a question in Ask AI; tests put in a stand-in.
+    pub asker: crate::claude::Asker,
     /// The file that holds the saved Anthropic API key, when there is a settings folder.
     pub key_file: Option<PathBuf>,
     /// The file that holds the saved access tokens of Gitea and Forgejo hosts, when there is a
@@ -946,6 +948,7 @@ impl NiceGitApp {
             text_menu: Default::default(),
             install_failure: None,
             drafter: crate::claude::draft_with_claude,
+            asker: crate::claude::ask_with_claude,
             key_file: crate::claude::key_file(),
             forge_token_file: crate::forge_tokens::token_file(),
             draft_run: None,
@@ -1012,6 +1015,7 @@ impl NiceGitApp {
             return;
         }
         self.save_draft();
+        self.cancel_questions();
         self.repos.push(Repo::new(path));
         self.active = self.repos.len() - 1;
         self.tools.clear();
@@ -1107,6 +1111,7 @@ impl NiceGitApp {
             return;
         }
         self.save_draft();
+        self.cancel_questions();
         self.timings.switch = Some((index, Instant::now()));
         self.active = index;
         self.tools.clear();

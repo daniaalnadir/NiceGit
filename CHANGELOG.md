@@ -1,5 +1,25 @@
 # Changelog
 
+## Unreleased
+
+- Queued Claude tasks can now edit files. Before, Claude refused every edit when run from the
+  queue and the task still showed as done. Cursor has a choice to let it edit files and run
+  commands; without it, Cursor only suggests edits.
+- The queue finds agents through your login shell and the folders their installers use, including
+  Codex inside the ChatGPT app on macOS, and says when one is not installed.
+- A running task shows readable steps. A finished one shows the files and lines it changed, or
+  that it changed nothing, the tools it was not allowed to use, and its cached tokens.
+- A failed or stopped task keeps its partial work, so you can compare, review or revise it.
+- A revision continues the agent's session with the same test command and review setting. A task
+  that waits for another can start from that task's result, including its uncommitted files.
+- Sessions can be deleted from the history, which keeps the latest 100 finished tasks.
+- Ask AI can ask Claude with the API key saved in Settings, and takes follow-up questions. Its
+  starting prompts now attach what they need: Review adds your changes, Resolve the conflicts,
+  and Pull request the branch's commits and diff.
+- Changes to files that may hold secrets, such as `.env` and private keys, are left out of the
+  text Ask AI attaches from Git and of commit message drafts.
+- Claude Opus and Sonnet requests use version 5.6.
+
 ## 2.13.0 - Mission Control, coding agents and guided Git workflows
 
 - Mission Control puts the current checkout first and shows your other open repositories.
