@@ -1,0 +1,27 @@
+Update preference	Préférence de mise à jour
+Notify me	Me prévenir
+Automatically download	Télécharger automatiquement
+Automatically install on quit	Installer à la fermeture
+Automatic checks are off. You can still check manually.	La recherche automatique est désactivée. Vous pouvez vérifier manuellement.
+Check daily and ask before downloading an update.	Vérifier chaque jour et demander avant de télécharger.
+Download updates in the background and install them when you quit NiceGit.	Télécharger en arrière-plan et installer à la fermeture de NiceGit.
+Download updates in the background. You choose when to install.	Télécharger en arrière-plan. Vous choisissez quand installer.
+This copy can check for updates. Install them from the releases page.	Cette copie peut rechercher les mises à jour. Installez-les depuis la page des versions.
+Downloading NiceGit {version}	Téléchargement de NiceGit {version}
+Install now	Installer maintenant
+NiceGit {version} is ready to install.	NiceGit {version} est prêt à installer.
+NiceGit {version} will install when you quit.	NiceGit {version} sera installé à la fermeture.
+Skip this version	Ignorer cette version
+Save your edits before installing.	Enregistrez vos modifications avant l’installation.
+What’s New	Nouveautés
+Release highlights	Principales nouveautés
+Updated to NiceGit {version}	Mise à jour vers NiceGit {version}
+View release on GitHub	Voir la version sur GitHub
+See the full release notes on GitHub.	Consultez les notes complètes sur GitHub.
+See open repositories and start agent tasks in separate worktrees.	Consultez les dépôts ouverts et lancez les agents dans des worktrees distincts.
+Try combining branches and see conflicts before changing your checkout.	Simulez une fusion et repérez les conflits avant de modifier votre copie de travail.
+Compare past states and recover work from a snapshot or the reflog.	Comparez les états précédents et récupérez votre travail à partir d’un instantané ou du reflog.
+An update is available.	Une mise à jour est disponible.
+Downloading…	Téléchargement…
+The update is ready to install.	La mise à jour est prête à installer.
+The update will install when you quit.	La mise à jour sera installée à la fermeture.

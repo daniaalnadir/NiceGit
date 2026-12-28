@@ -21,6 +21,11 @@ if { [ -n "${NOTARY_KEY_PATH:-}" ] && [ -n "${NOTARY_KEY_ID:-}" ] && [ -n "${NOT
     notarized=true
 fi
 
+if [ "${REQUIRE_SPARKLE_RELEASE:-}" = true ] && { [ "$strict" != true ] || [ "$notarized" != true ]; }; then
+    echo "::error::Stable Sparkle releases require Developer ID signing and notarization."
+    exit 1
+fi
+
 failures=0
 passed() { echo "ok: $1"; }
 # A failed check is an error for a signed build and a warning for an unsigned one.
@@ -41,6 +46,14 @@ if [ ! -d "$app" ]; then
     echo "::error::$dmg does not contain NiceGit.app"
     exit 1
 fi
+
+for binary in Sparkle.framework/Sparkle NiceGitUpdater.dylib; do
+    lipo -verify_arch arm64 x86_64 "$app/Contents/Frameworks/$binary"
+done
+for flag in SURequireSignedFeed SURequireFeedBundleIdentifier SUVerifyUpdateBeforeExtraction; do
+    test "$(plutil -extract "$flag" raw "$app/Contents/Info.plist")" = true
+done
+passed "Sparkle is embedded for both architectures and requires a signed NiceGit feed"
 
 # Every file in the app is signed and unchanged since signing, whoever signed it.
 if codesign --verify --strict --deep --verbose=2 "$app"; then

@@ -1,0 +1,27 @@
+Update preference	Preferencia de actualización
+Notify me	Avisarme
+Automatically download	Descargar automáticamente
+Automatically install on quit	Instalar al salir
+Automatic checks are off. You can still check manually.	La búsqueda automática está desactivada. Puedes buscar manualmente.
+Check daily and ask before downloading an update.	Buscar a diario y preguntar antes de descargar.
+Download updates in the background and install them when you quit NiceGit.	Descargar en segundo plano e instalar al salir de NiceGit.
+Download updates in the background. You choose when to install.	Descargar en segundo plano. Tú decides cuándo instalar.
+This copy can check for updates. Install them from the releases page.	Esta copia permite buscar actualizaciones. Instálalas desde la página de versiones.
+Downloading NiceGit {version}	Descargando NiceGit {version}
+Install now	Instalar ahora
+NiceGit {version} is ready to install.	NiceGit {version} está listo para instalar.
+NiceGit {version} will install when you quit.	NiceGit {version} se instalará al salir.
+Skip this version	Omitir esta versión
+Save your edits before installing.	Guarda tus cambios antes de instalar.
+What’s New	Novedades
+Release highlights	Novedades destacadas
+Updated to NiceGit {version}	Actualizado a NiceGit {version}
+View release on GitHub	Ver versión en GitHub
+See the full release notes on GitHub.	Consulta todas las notas en GitHub.
+See open repositories and start agent tasks in separate worktrees.	Consulta repositorios abiertos e inicia tareas de agentes en worktrees separados.
+Try combining branches and see conflicts before changing your checkout.	Prueba a combinar ramas y detecta conflictos antes de cambiar tu copia de trabajo.
+Compare past states and recover work from a snapshot or the reflog.	Compara estados anteriores y recupera trabajo desde una instantánea o el reflog.
+An update is available.	Hay una actualización disponible.
+Downloading…	Descargando…
+The update is ready to install.	La actualización está lista para instalar.
+The update will install when you quit.	La actualización se instalará al salir.

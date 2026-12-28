@@ -1,0 +1,27 @@
+Update preference	Preferência de atualização
+Notify me	Avisar
+Automatically download	Baixar automaticamente
+Automatically install on quit	Instalar automaticamente ao sair
+Automatic checks are off. You can still check manually.	A busca automática está desativada. Você pode verificar manualmente.
+Check daily and ask before downloading an update.	Verificar diariamente e perguntar antes de baixar.
+Download updates in the background and install them when you quit NiceGit.	Baixar em segundo plano e instalar ao sair do NiceGit.
+Download updates in the background. You choose when to install.	Baixar em segundo plano. Você decide quando instalar.
+This copy can check for updates. Install them from the releases page.	Esta cópia verifica atualizações. Instale-as pela página de versões.
+Downloading NiceGit {version}	Baixando NiceGit {version}
+Install now	Instalar agora
+NiceGit {version} is ready to install.	NiceGit {version} está pronto para instalar.
+NiceGit {version} will install when you quit.	NiceGit {version} será instalado ao sair.
+Skip this version	Pular esta versão
+Save your edits before installing.	Salve suas edições antes de instalar.
+What’s New	Novidades
+Release highlights	Destaques da versão
+Updated to NiceGit {version}	Atualizado para NiceGit {version}
+View release on GitHub	Ver versão no GitHub
+See the full release notes on GitHub.	Veja as notas completas no GitHub.
+See open repositories and start agent tasks in separate worktrees.	Veja repositórios abertos e inicie agentes em worktrees separados.
+Try combining branches and see conflicts before changing your checkout.	Simule a mesclagem e veja conflitos antes de alterar sua cópia de trabalho.
+Compare past states and recover work from a snapshot or the reflog.	Compare estados anteriores e recupere trabalho de um instantâneo ou do reflog.
+An update is available.	Há uma atualização disponível.
+Downloading…	Baixando…
+The update is ready to install.	A atualização está pronta para instalar.
+The update will install when you quit.	A atualização será instalada ao sair.

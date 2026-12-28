@@ -31,6 +31,7 @@ pub mod tips;
 pub mod toolbar;
 pub mod trust;
 pub mod updates;
+mod whats_new;
 pub(crate) mod windows;
 pub mod workspaces;
 pub mod worktree_status;

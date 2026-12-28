@@ -47,6 +47,7 @@ fn new_log() -> Log {
 }
 
 fn show_update(harness: &mut egui_kittest::Harness<'static, crate::app::NiceGitApp>) {
+    harness.state_mut().settings.update_mode = crate::updates::UpdateMode::Notify;
     harness.state_mut().receive_latest_release("v99.1.0");
     wait(harness, "the update notice", |h| h.query_by_label("NiceGit 99.1.0 is available").is_some());
 }
@@ -81,7 +82,7 @@ fn a_mac_app_offers_install_and_asks_before_anything_is_downloaded() {
     wait(&mut harness, "the install confirmation", confirmation_open);
     match &harness.state().dialog {
         Some(Dialog::Confirm { message, button, .. }) => {
-            assert_eq!(message, "NiceGit will restart.");
+            assert_eq!(message, "Restart NiceGit after installation to use the new version.");
             assert_eq!(button, "Install");
         }
         _ => panic!("the confirmation is open"),

@@ -53,6 +53,7 @@ if [ "${NICEGIT_PREBUILT:-}" = 1 ]; then
         [ -x "$rust_dir/target/$target/release/nicegit" ] || { echo "NICEGIT_PREBUILT is set but $target was not built." >&2; exit 1; }
     done
 else
+    bash scripts/prepare-sparkle.sh
     cargo build --release --locked --target aarch64-apple-darwin
     cargo build --release --locked --target x86_64-apple-darwin
 fi
@@ -77,6 +78,7 @@ if { [ "${NICEGIT_PREBUILT:-}" != 1 ] && command -v cargo-about >/dev/null 2>&1;
     bash "$rust_dir/scripts/third-party-licenses.sh" "$licenses"
 fi
 cp "$licenses" "$app/Contents/Resources/THIRD_PARTY_LICENSES.txt"
+bash scripts/embed-sparkle.sh "$app"
 
 if [ -n "${MACOS_SIGN_IDENTITY:-}" ]; then
     codesign --force --options runtime --timestamp \
@@ -85,7 +87,7 @@ if [ -n "${MACOS_SIGN_IDENTITY:-}" ]; then
 else
     codesign --force --sign - "$app"
 fi
-codesign --verify --strict "$app"
+codesign --verify --deep --strict --all-architectures "$app"
 
 cp -R "$app" "$staging/"
 ln -s /Applications "$staging/Applications"

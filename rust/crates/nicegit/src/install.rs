@@ -88,10 +88,8 @@ fn detect_method() -> InstallMethod {
             // A Homebrew cask copies the app into /Applications, but leaves its folder in the Caskroom.
             if ["/opt/homebrew/Caskroom/nicegit", "/usr/local/Caskroom/nicegit"].iter().any(|dir| Path::new(dir).is_dir()) {
                 InstallMethod::Homebrew
-            } else if bundle.parent().is_some_and(dir_writable) {
-                InstallMethod::MacBundle(bundle)
             } else {
-                InstallMethod::Manual
+                InstallMethod::MacBundle(bundle)
             }
         }
         InstallMethod::AppImage(path) => {
@@ -147,54 +145,176 @@ fn set_stage(stage: &Mutex<&'static str>, text: &'static str) {
     }
 }
 
-/// What an install needs about the release it installs.
-struct Release<'a> {
-    version: &'a str,
-    asset: &'a str,
-    sums: &'a str,
-    source: &'a Source,
-    stage: &'a Mutex<&'static str>,
+/// A private, verified download. Never load a path to executable content from preferences.
+struct Package {
+    method: InstallMethod,
+    version: String,
+    asset: String,
+    sums: String,
+    folder: PathBuf,
+    handed_to_installer: bool,
 }
 
-impl Release<'_> {
-    /// Downloads the release file to `dest`, then checks it. A file that fails is deleted.
-    fn fetch(&self, dest: &Path) -> Result<(), String> {
-        set_stage(self.stage, "Downloading…");
-        if let Err(error) = (self.source.download)(&release_url(self.version, self.asset), dest) {
-            let _ = std::fs::remove_file(dest);
-            return Err(format!("The download failed: {error}"));
+impl Drop for Package {
+    fn drop(&mut self) {
+        if !self.handed_to_installer {
+            let _ = std::fs::remove_file(self.folder.join(&self.asset));
+            // Never recursively delete a mount that failed to detach.
+            let _ = std::fs::remove_dir(self.folder.join("mount"));
+            let _ = std::fs::remove_dir(&self.folder);
         }
-        set_stage(self.stage, "Checking…");
-        verify_download(dest, self.sums, self.asset)
     }
 }
 
-/// The whole install, on the background thread.
-fn run_install(method: InstallMethod, version: &str, source: &Source, stage: &Mutex<&'static str>) -> Result<Installed, String> {
-    let Some(asset) = asset_for_method(&method, version, std::env::consts::ARCH) else {
-        return Err("This copy of NiceGit cannot install an update itself.".to_string());
-    };
-    set_stage(stage, "Downloading…");
-    let sums = (source.checksums)(version)?;
-    let release = Release { version, asset: &asset, sums: &sums, source, stage };
-    match method {
-        InstallMethod::MacBundle(bundle) => install_bundle(&bundle, &release),
-        InstallMethod::WindowsMsi => install_msi(&release),
-        InstallMethod::AppImage(path) => install_appimage(&path, &release),
-        InstallMethod::Homebrew | InstallMethod::Manual => Err("This copy of NiceGit cannot install an update itself.".to_string()),
+impl Package {
+    fn download(method: InstallMethod, version: String, source: &Source, stage: &Mutex<&'static str>) -> Result<Self, String> {
+        if nicegit_core::updates::version_text(&version).as_ref() != Some(&version)
+            || !nicegit_core::updates::is_newer(&version, crate::updates::CURRENT_VERSION)
+        {
+            return Err("The update version is invalid or out of date.".into());
+        }
+        let asset = asset_for_method(&method, &version, std::env::consts::ARCH).ok_or("This copy requires a manual update.")?;
+        set_stage(stage, "Downloading…");
+        let sums = (source.checksums)(&version)?;
+        let folder = fresh_temp_dir().map_err(|e| format!("No temporary folder could be made: {e}"))?;
+        let package = Self { method, version, asset, sums, folder, handed_to_installer: false };
+        let path = package.folder.join(&package.asset);
+        (source.download)(&release_url(&package.version, &package.asset), &path).map_err(|e| format!("The download failed: {e}"))?;
+        set_stage(stage, "Checking…");
+        package.verify()?;
+        Ok(package)
+    }
+    fn verify(&self) -> Result<(), String> {
+        let path = self.folder.join(&self.asset);
+        if !path.symlink_metadata().is_ok_and(|m| m.is_file()) {
+            return Err("The downloaded update is missing or has been replaced.".into());
+        }
+        verify_download(&path, &self.sums, &self.asset)
+    }
+    fn apply(mut self, stage: &Mutex<&'static str>) -> Result<Installed, String> {
+        // A background download may have been waiting for hours.
+        set_stage(stage, "Checking…");
+        self.verify()?;
+        let path = self.folder.join(&self.asset);
+        set_stage(stage, "Installing…");
+        match &self.method {
+            InstallMethod::MacBundle(bundle) => {
+                replace_bundle(bundle, &path, &self.folder.join("mount"), stage)?;
+                Ok(Installed::Bundle(bundle.clone()))
+            }
+            InstallMethod::WindowsMsi => {
+                Command::new(msiexec_path())
+                    .arg("/i")
+                    .arg(path)
+                    .arg("/passive")
+                    .spawn()
+                    .map_err(|e| format!("The installer did not start: {e}"))?;
+                self.handed_to_installer = true;
+                Ok(Installed::Installer)
+            }
+            InstallMethod::AppImage(target) => install_appimage(target, &path),
+            _ => Err("This copy requires a manual update.".into()),
+        }
     }
 }
 
-/// Replaces the app bundle with the verified disk image's copy.
-fn install_bundle(bundle: &Path, release: &Release) -> Result<Installed, String> {
-    let dir = fresh_temp_dir().map_err(|error| format!("No temporary folder could be made: {error}"))?;
-    let dmg = dir.join(release.asset);
-    let result = release.fetch(&dmg).and_then(|()| replace_bundle(bundle, &dmg, &dir.join("mount"), release.stage));
-    // Only empty folders are removed here: a disk image that is still mounted keeps its contents.
-    let _ = std::fs::remove_file(&dmg);
-    let _ = std::fs::remove_dir(dir.join("mount"));
-    let _ = std::fs::remove_dir(&dir);
-    result.map(|()| Installed::Bundle(bundle.to_path_buf()))
+struct Download {
+    version: String,
+    stage: Arc<Mutex<&'static str>>,
+    task: Task<Option<Result<Package, String>>>,
+}
+
+#[derive(Default)]
+pub struct Delivery {
+    download: Option<Download>,
+    ready: Option<Package>,
+    next_check: Option<std::time::Instant>,
+}
+
+impl NiceGitApp {
+    fn automatic_target(&self) -> Option<String> {
+        use crate::updates::UpdateMode;
+        if !self.settings.check_for_updates
+            || self.settings.update_mode == UpdateMode::Notify
+            || self.install.is_some()
+            || self.installed_update.is_some()
+        {
+            return None;
+        }
+        let version = self.pending_update()?;
+        if !offers_install(&version) || self.install_failure.as_ref().is_some_and(|(v, _)| v == &version) {
+            return None;
+        }
+        Some(version)
+    }
+    pub fn ready_to_install(&self, version: &str) -> bool {
+        self.delivery.ready.as_ref().is_some_and(|p| p.version == version && p.method == current_method())
+    }
+    pub fn downloading(&self) -> bool {
+        self.delivery.download.is_some()
+    }
+    fn finish_download(&mut self) {
+        let Some(download) = self.delivery.download.as_mut() else { return };
+        let Some(result) = download.task.get_mut().and_then(Option::take) else { return };
+        let finished = self.delivery.download.take().unwrap();
+        if self.automatic_target().as_ref() != Some(&finished.version) {
+            return;
+        }
+        match result {
+            Ok(package) => self.delivery.ready = Some(package),
+            Err(error) => {
+                self.install_failure = Some((finished.version, error.clone()));
+                self.notify(error, true);
+            }
+        }
+    }
+    pub fn poll_delivery(&mut self, ctx: &egui::Context) {
+        let hour = std::time::Duration::from_secs(3600);
+        if self.delivery.next_check.is_none_or(|t| t.elapsed() >= hour) {
+            #[cfg(not(test))]
+            if self.delivery.next_check.is_some() && self.update_check.is_none() {
+                self.start_due_update_check();
+            }
+            self.delivery.next_check = Some(std::time::Instant::now());
+            ctx.request_repaint_after(hour);
+        }
+        self.finish_download();
+        let target = self.automatic_target();
+        if self.delivery.ready.as_ref().is_some_and(|p| Some(&p.version) != target.as_ref() || p.method != current_method()) {
+            self.delivery.ready = None;
+        }
+        if self.delivery.download.is_some() {
+            ctx.request_repaint_after(std::time::Duration::from_millis(250));
+            return;
+        }
+        let Some(version) = target else { return };
+        if self.delivery.ready.is_some() || self.update_check.is_some() || !self.install_allowed() {
+            return;
+        }
+        let source = current_source();
+        let method = current_method();
+        let stage = Arc::new(Mutex::new("Downloading…"));
+        let worker_stage = stage.clone();
+        let worker_version = version.clone();
+        let task = Task::spawn(ctx, move || Some(Package::download(method, worker_version, &source, &worker_stage)));
+        self.delivery.download = Some(Download { version, stage, task });
+    }
+    /// Only a normal shutdown can reach this path. Never start a network request
+    /// here, and never replace a file after a preference change or stale result.
+    pub(crate) fn install_on_quit(&mut self) -> Result<(), String> {
+        if self.settings.update_mode != crate::updates::UpdateMode::OnQuit {
+            return Ok(());
+        }
+        self.finish_download();
+        let Some(version) = self.automatic_target() else { return Ok(()) };
+        if !self.install_allowed() || !self.ready_to_install(&version) {
+            return Ok(());
+        }
+        if let Some(package) = self.delivery.ready.take() {
+            package.apply(&Mutex::new("Installing…"))?;
+        }
+        Ok(())
+    }
 }
 
 /// Copies the checked app out of the disk image beside the current bundle, then swaps it in.
@@ -315,28 +435,6 @@ fn remove_path(path: &Path) -> Result<(), String> {
     result.map_err(|error| format!("{} could not be removed: {error}", path.display()))
 }
 
-/// Starts the MSI installer detached, so it outlives NiceGit.
-fn install_msi(release: &Release) -> Result<Installed, String> {
-    let dir = fresh_temp_dir().map_err(|error| format!("No temporary folder could be made: {error}"))?;
-    let msi = dir.join(release.asset);
-    let result = release.fetch(&msi).and_then(|()| {
-        set_stage(release.stage, "Installing…");
-        // The installer reads the file while it runs, so the folder is left for it.
-        Command::new(msiexec_path())
-            .arg("/i")
-            .arg(&msi)
-            .arg("/passive")
-            .spawn()
-            .map(|_| ())
-            .map_err(|error| format!("The installer did not start: {error}"))
-    });
-    if result.is_err() {
-        let _ = std::fs::remove_file(&msi);
-        let _ = std::fs::remove_dir(&dir);
-    }
-    result.map(|()| Installed::Installer)
-}
-
 /// The installer program, by absolute path under the Windows system folder, so a program earlier on
 /// the search path cannot stand in for it.
 fn msiexec_path() -> PathBuf {
@@ -347,24 +445,17 @@ fn msiexec_path() -> PathBuf {
 /// Downloads the AppImage into a private temporary folder and checks it there. Only then is a copy
 /// written beside the current AppImage as `<name>.new`, which is renamed over the current file.
 /// The staged file is created new, so nothing that already sits at its name is followed or reused.
-fn install_appimage(path: &Path, release: &Release) -> Result<Installed, String> {
+fn install_appimage(path: &Path, download: &Path) -> Result<Installed, String> {
     let file_name = path.file_name().ok_or("The AppImage has no file name.")?;
     let mut staged_name = file_name.to_os_string();
     staged_name.push(".new");
     let staged = path.with_file_name(staged_name);
-    let dir = fresh_temp_dir().map_err(|error| format!("No temporary folder could be made: {error}"))?;
-    let download = dir.join(release.asset);
-    let result = release.fetch(&download).and_then(|()| {
-        set_stage(release.stage, "Installing…");
-        place_staged(&download, &staged)?;
-        std::fs::rename(&staged, path).map_err(|error| {
-            let _ = std::fs::remove_file(&staged);
-            format!("The new AppImage could not be put in place: {error}")
-        })
-    });
-    let _ = std::fs::remove_file(&download);
-    let _ = std::fs::remove_dir(&dir);
-    result.map(|()| Installed::AppImage(path.to_path_buf()))
+    place_staged(download, &staged)?;
+    std::fs::rename(&staged, path).map_err(|error| {
+        let _ = std::fs::remove_file(&staged);
+        format!("The new AppImage could not be put in place: {error}")
+    })?;
+    Ok(Installed::AppImage(path.to_path_buf()))
 }
 
 /// Copies the verified download to `staged`, made executable. A regular file already there (left by
@@ -410,12 +501,12 @@ fn make_executable(_path: &Path) -> Result<(), String> {
 }
 
 impl NiceGitApp {
-    /// Opens the confirmation for installing `version`. Nothing is downloaded until it is confirmed.
+    /// Confirm an explicit install, reusing any prepared package for this version.
     pub fn open_install_dialog(&mut self, version: &str) {
         let message = if matches!(current_method(), InstallMethod::WindowsMsi) {
             "NiceGit will close while the installer runs."
         } else {
-            "NiceGit will restart."
+            "Restart NiceGit after installation to use the new version."
         };
         self.dialog = Some(Dialog::Confirm {
             title: format!("Install NiceGit {version}?"),
@@ -428,13 +519,17 @@ impl NiceGitApp {
     /// Whether an install may start now: nothing is running, no action is busy, and the editor
     /// holds no unsaved text.
     pub fn install_allowed(&self) -> bool {
-        self.install.is_none() && self.busy.is_none() && !self.has_unsaved_editor()
+        self.install.is_none() && !self.downloading() && self.busy.is_none() && !self.has_unsaved_editor()
     }
 
     /// Starts installing `version` in the background. Refused while an action runs or the editor
     /// has unsaved text, as any change to the checkout is.
     pub fn start_install(&mut self, version: String) {
-        if self.install.is_some() {
+        if self.uses_sparkle() {
+            self.open_update_window();
+            return;
+        }
+        if self.install.is_some() || self.downloading() {
             return;
         }
         if self.busy.is_some() {
@@ -462,7 +557,19 @@ impl NiceGitApp {
         let worker_stage = stage.clone();
         let worker_version = version.clone();
         let context = self.worker.context.clone();
-        let task = Task::spawn(&context, move || run_install(method, &worker_version, &source, &worker_stage));
+        if self.settings.latest_version.as_ref() != Some(&version) {
+            self.notify("The update changed. Check again.", true);
+            return;
+        }
+        self.install_failure = None;
+        let cached = self.delivery.ready.take().filter(|p| p.version == version && p.method == method);
+        let task = Task::spawn(&context, move || {
+            let package = match cached {
+                Some(p) => p,
+                None => Package::download(method, worker_version, &source, &worker_stage)?,
+            };
+            package.apply(&worker_stage)
+        });
         self.install = Some(Install { version, stage, task });
     }
 
@@ -485,6 +592,9 @@ impl NiceGitApp {
 
     /// The stage of the install running now, for the notice, with the version it installs.
     pub fn install_progress(&self) -> Option<(String, &'static str)> {
+        if let Some(download) = &self.delivery.download {
+            return Some((download.version.clone(), download.stage.lock().map(|s| *s).unwrap_or("Downloading…")));
+        }
         let install = self.install.as_ref()?;
         let stage = install.stage.lock().map(|stage| *stage).unwrap_or("Installing…");
         Some((install.version.clone(), stage))

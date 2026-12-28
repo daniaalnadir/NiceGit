@@ -218,7 +218,7 @@ pub fn install_method(exe: &Path, env: impl Fn(&str) -> Option<String>) -> Insta
 
 /// The `NiceGit.app` bundle whose executable is `exe`, when `exe` is `.../NiceGit.app/Contents/MacOS/nicegit`.
 fn app_bundle(exe: &Path) -> Option<PathBuf> {
-    if exe.file_name()? != "nicegit" {
+    if !matches!(exe.file_name()?.to_str()?, "nicegit" | "NiceGit") {
         return None;
     }
     let macos = exe.parent()?;
@@ -386,6 +386,8 @@ mod tests {
 
     #[test]
     fn a_mac_app_bundle_is_found_from_its_executable() {
+        let packaged = Path::new("/Applications/NiceGit.app/Contents/MacOS/NiceGit");
+        assert_eq!(install_method(packaged, none_env), InstallMethod::MacBundle(PathBuf::from("/Applications/NiceGit.app")));
         let exe = Path::new("/Applications/NiceGit.app/Contents/MacOS/nicegit");
         assert_eq!(install_method(exe, none_env), InstallMethod::MacBundle(PathBuf::from("/Applications/NiceGit.app")));
         let user = Path::new("/Users/me/Apps/NiceGit.app/Contents/MacOS/nicegit");

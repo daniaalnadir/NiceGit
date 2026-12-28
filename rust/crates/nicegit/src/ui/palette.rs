@@ -29,6 +29,7 @@ enum Run {
     Link(String),
     Shortcuts,
     CheckForUpdates,
+    WhatsNew,
     /// Starts the first-run welcome and tour again.
     Tour,
     ShowTip,
@@ -170,13 +171,8 @@ impl NiceGitApp {
             command(tr("Show terminal"), "Ctrl-`", icon::TERMINAL_WINDOW, has, Run::Terminal),
             command(tr("Settings"), tr("Appearance, graph colours, and diffs"), icon::GEAR, true, Run::Settings),
             command(tr("Keyboard shortcuts"), "Ctrl/Cmd-/", icon::KEYBOARD, true, Run::Shortcuts),
-            command(
-                tr("Check for updates…"),
-                tr("Install a newer NiceGit if there is one"),
-                icon::CLOUD_ARROW_DOWN,
-                true,
-                Run::CheckForUpdates,
-            ),
+            command(tr("What’s New"), tr("Release notes"), icon::SPARKLE, true, Run::WhatsNew),
+            command(tr("Check for updates…"), tr("Check for new versions"), icon::CLOUD_ARROW_DOWN, true, Run::CheckForUpdates),
             command(
                 tr("Take the tour"),
                 tr("Meet Sprig and try the basics in a practice repository"),
@@ -563,6 +559,7 @@ impl NiceGitApp {
             }
             Run::OpenHosted(url) | Run::Link(url) => crate::ui::changes::open_url(&url),
             Run::Shortcuts => self.show_shortcuts = true,
+            Run::WhatsNew => self.open_highlights(),
             Run::CheckForUpdates => self.open_update_window(),
             Run::Tour => self.onboarding = Some(crate::ui::onboarding::Onboarding::Intro),
             Run::ShowTip => self.show_tip(),
@@ -674,6 +671,8 @@ impl NiceGitApp {
             match name {
                 "palette" => self.palette = Some(PaletteState::default()),
                 "settings" => self.show_settings = true,
+                "whats-new" => self.open_highlights(),
+                "update-notice" => self.new_version_notice = true,
                 "split" => self.settings.split_diff = true,
                 "light" => self.applied_light_preview(ctx),
                 "repository" => self.run_command(Run::Tool("settings"), ctx),

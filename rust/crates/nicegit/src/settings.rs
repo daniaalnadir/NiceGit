@@ -526,6 +526,11 @@ pub struct Settings {
     /// Whether NiceGit asks GitHub once a day for the newest version number.
     #[serde(default = "default_true")]
     pub check_for_updates: bool,
+    /// Older preferences had only a check switch. Never silently opt those users into installation.
+    #[serde(default)]
+    pub update_mode: crate::updates::UpdateMode,
+    #[serde(default)]
+    pub last_seen_version: Option<String>,
     /// When the newest version was last read from GitHub, in seconds since the Unix epoch; 0 when
     /// it never was.
     #[serde(default)]
@@ -644,6 +649,8 @@ impl Default for Settings {
             active_profile: None,
             tabs_without_profile: Vec::new(),
             check_for_updates: true,
+            update_mode: crate::updates::UpdateMode::OnQuit,
+            last_seen_version: Some(crate::updates::CURRENT_VERSION.into()),
             notify_when_finished: true,
             issue_links: Vec::new(),
             link_host_issues: true,
@@ -1059,6 +1066,21 @@ mod tests {
         assert_eq!(loaded.last_update_check, 1_780_000_000);
         assert_eq!(loaded.latest_version.as_deref(), Some("2.1.0"));
         assert_eq!(loaded.dismissed_update.as_deref(), Some("2.0.5"));
+    }
+
+    #[test]
+    fn fresh_installs_default_to_quit_but_older_preferences_preserve_notification_only() {
+        use crate::updates::UpdateMode;
+        let mut prefs = Settings::default();
+        assert_eq!(prefs.update_mode, UpdateMode::OnQuit);
+        let data = ron::to_string(&prefs).unwrap();
+        let migrated: Settings = ron::from_str(&data.replace("update_mode:OnQuit,", "")).unwrap();
+        assert_eq!(migrated.update_mode, UpdateMode::Notify);
+        for mode in [UpdateMode::Notify, UpdateMode::Download, UpdateMode::OnQuit] {
+            prefs.update_mode = mode;
+            let saved: Settings = ron::from_str(&ron::to_string(&prefs).unwrap()).unwrap();
+            assert_eq!(saved.update_mode, mode);
+        }
     }
 
     #[test]

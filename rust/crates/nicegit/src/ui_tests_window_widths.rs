@@ -95,6 +95,7 @@ fn every_palette_window_has_a_full_width_title_bar() {
         assert_full_title_bars(&harness, &title, expected);
         let state = harness.state_mut();
         state.show_settings = false;
+        state.show_whats_new = false;
         state.show_shortcuts = false;
         state.palette = None;
         state.dialog = None;

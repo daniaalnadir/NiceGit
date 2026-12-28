@@ -136,7 +136,7 @@ jobs:
     needs: check
     # macOS packaging has its own scripts and is not built for pull requests.
     if: github.event_name != 'pull_request'
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 90
     environment: release
     # No secret is set at job level: each step below gets only the secrets it reads. Step `if:`
@@ -173,6 +173,9 @@ jobs:
         run: |
           cargo build --release --locked --target aarch64-apple-darwin
           cargo build --release --locked --target x86_64-apple-darwin
+
+      - name: Prepare pinned Sparkle framework, bridge and verifier
+        run: bash rust/scripts/prepare-sparkle.sh
 
       - name: Import signing certificate
         if: env.HAS_SIGNING == 'true'
@@ -232,6 +235,7 @@ jobs:
 
       - name: Check the signature and notarization
         env:
+          REQUIRE_SPARKLE_RELEASE: ${{ needs.check.outputs.publish == 'true' && needs.check.outputs.prerelease == 'false' }}
           NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
           NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
           APPLE_ID: ${{ secrets.APPLE_ID }}
@@ -239,10 +243,18 @@ jobs:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: bash rust/scripts/verify-macos.sh "rust/dist/NiceGit-$VERSION-macos-universal.dmg"
 
+      - name: Sign stable macOS update and appcast
+        if: needs.check.outputs.publish == 'true' && needs.check.outputs.prerelease == 'false'
+        env:
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+        run: bash rust/scripts/sign-appcast.sh
+
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: macos
-          path: rust/dist/*.dmg
+          path: |
+            rust/dist/*.dmg
+            rust/dist/appcast.xml
           if-no-files-found: error
 
       - name: Remove the signing keychain and key
