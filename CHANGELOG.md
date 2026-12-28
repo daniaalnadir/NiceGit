@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-## 2.14.0 - Automatic updates, What’s New and improvements to coding agents
+## 2.14.1 - Automatic updates, What’s New and improvements to coding agents
 
 - Choose how NiceGit updates. In Settings → General, choose notifications, background
   downloads or installation on quit. New installations default to installation on quit.
