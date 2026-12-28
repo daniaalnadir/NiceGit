@@ -1,5 +1,5 @@
-//! Interface tests for the Help menu and its Check for updates window, which installs a newer
-//! version by itself. Nothing reaches the network: the check's answer is handed in, the install
+//! Interface tests for the Help menu and its Check for updates window, including all three
+//! delivery modes. Nothing reaches the network: the check's answer is handed in, the install
 //! method is injected, and the release files come from stand-ins.
 
 use std::path::{Path, PathBuf};
@@ -111,7 +111,7 @@ fn a_failed_check_can_be_tried_again_and_an_equal_version_is_up_to_date() {
 }
 
 #[test]
-fn a_newer_version_installs_by_itself_without_a_confirmation_and_offers_a_restart() {
+fn automatic_download_waits_for_install_and_reuses_the_verified_file() {
     let repo = repository();
     let dir = tempfile::tempdir().unwrap();
     let path = appimage(dir.path());
@@ -121,7 +121,13 @@ fn a_newer_version_installs_by_itself_without_a_confirmation_and_offers_a_restar
     loaded(&mut harness);
     check_for_updates(&mut harness);
 
+    harness.state_mut().settings.update_mode = crate::updates::UpdateMode::Download;
     found(&mut harness, "v99.1.0");
+    wait(&mut harness, "download ready", |h| h.state().ready_to_install("99.1.0"));
+    assert_eq!(std::fs::read(&path).unwrap(), b"the current build");
+    harness.state_mut().install_on_quit().unwrap();
+    assert!(harness.state().ready_to_install("99.1.0"));
+    harness.get_all_by_label("Install now").last().unwrap().click();
     wait(&mut harness, "the installed update", |h| h.query_all_by_label("NiceGit 99.1.0 is installed.").next().is_some());
     assert!(harness.state().dialog.is_none(), "no confirmation was asked for");
     assert_eq!(log.lock().unwrap().len(), 1, "the release file was downloaded once");
@@ -156,10 +162,10 @@ fn a_failed_install_shows_why_and_try_again_installs_again() {
 }
 
 #[test]
-fn an_update_waits_for_the_current_action_then_installs() {
+fn a_verified_update_is_applied_only_on_idle_quit() {
     let repo = repository();
     let dir = tempfile::tempdir().unwrap();
-    appimage(dir.path());
+    let path = appimage(dir.path());
     let log = new_log();
     use_release(release(log.clone(), NEW_BUILD, NEW_BUILD));
     let mut harness = open(repo.path());
@@ -169,11 +175,18 @@ fn an_update_waits_for_the_current_action_then_installs() {
     harness.state_mut().busy = Some("Fetch".into());
     found(&mut harness, "v99.1.0");
     settle(&mut harness);
-    assert!(harness.query_by_label("NiceGit will install it once the current action finishes.").is_some());
+    assert!(harness.query_by_label("Wait for the current action to finish.").is_some());
     assert!(log.lock().unwrap().is_empty(), "nothing is downloaded while an action runs");
 
     harness.state_mut().busy = None;
-    wait(&mut harness, "the installed update", |h| h.query_all_by_label("NiceGit 99.1.0 is installed.").next().is_some());
+    wait(&mut harness, "verified", |h| h.state().ready_to_install("99.1.0"));
+    harness.state_mut().busy = Some("Fetch".into());
+    harness.state_mut().install_on_quit().unwrap();
+    assert_eq!(std::fs::read(&path).unwrap(), b"the current build");
+    harness.state_mut().busy = None;
+    harness.state_mut().install_on_quit().unwrap();
+    assert_eq!(std::fs::read(&path).unwrap(), NEW_BUILD);
+    assert_eq!(log.lock().unwrap().len(), 1);
 }
 
 #[test]
@@ -188,4 +201,117 @@ fn a_copy_that_cannot_replace_itself_offers_the_download() {
     wait(&mut harness, "the available version", |h| h.query_all_by_label("NiceGit 99.1.0 is available.").next().is_some());
     assert!(harness.state().install.is_none(), "nothing is installed");
     assert!(harness.get_all_by_label("Download").next().is_some(), "the window offers the download");
+}
+
+#[test]
+fn changing_preferences_or_dismissing_the_notice_cancels_quit_installation() {
+    for action in ["notify", "disable", "dismiss", "outdated"] {
+        let repo = repository();
+        let dir = tempfile::tempdir().unwrap();
+        let path = appimage(dir.path());
+        use_release(release(new_log(), NEW_BUILD, NEW_BUILD));
+        let mut h = open(repo.path());
+        loaded(&mut h);
+        found(&mut h, "v99.1.0");
+        wait(&mut h, "verified update", |h| h.state().ready_to_install("99.1.0"));
+        match action {
+            "notify" => h.state_mut().settings.update_mode = crate::updates::UpdateMode::Notify,
+            "disable" => h.state_mut().settings.check_for_updates = false,
+            "dismiss" => h.state_mut().settings.dismissed_update = Some("99.1.0".into()),
+            _ => h.state_mut().receive_latest_release("v1.0.0"),
+        }
+        h.state_mut().install_on_quit().unwrap();
+        assert_eq!(std::fs::read(path).unwrap(), b"the current build");
+        settle(&mut h);
+        assert!(!h.state().ready_to_install("99.1.0"));
+    }
+}
+
+#[test]
+fn quit_rechecks_the_download_before_replacing_anything() {
+    let repo = repository();
+    let dir = tempfile::tempdir().unwrap();
+    let path = appimage(dir.path());
+    let log = new_log();
+    use_release(release(log.clone(), NEW_BUILD, NEW_BUILD));
+    let mut h = open(repo.path());
+    loaded(&mut h);
+    found(&mut h, "v99.1.0");
+    wait(&mut h, "verified update", |h| h.state().ready_to_install("99.1.0"));
+    let downloaded = log.lock().unwrap()[0].1.clone();
+    std::fs::write(&downloaded, b"changed after checking").unwrap();
+    assert!(h.state_mut().install_on_quit().is_err());
+    assert_eq!(std::fs::read(path).unwrap(), b"the current build");
+    assert!(!downloaded.exists());
+}
+
+#[test]
+fn highlights_are_opt_in_after_upgrade_and_reopen_from_help() {
+    let repo = repository();
+    let mut h = open(repo.path());
+    loaded(&mut h);
+    assert!(!h.state().new_version_notice);
+    h.state_mut().settings.last_seen_version = Some("1.0.0".into());
+    h.state_mut().initialise_highlights();
+    settle(&mut h);
+    assert!(!h.state().show_whats_new);
+    h.get_by_label("What’s New").click();
+    settle(&mut h);
+    assert!(h.state().show_whats_new);
+    assert!(!h.state().new_version_notice);
+    assert_eq!(h.state().settings.last_seen_version.as_deref(), Some(CURRENT_VERSION));
+    h.get_by_label("Close").click();
+    settle(&mut h);
+    h.state_mut().initialise_highlights();
+    assert!(!h.state().new_version_notice);
+    h.get_by_label("Help").click();
+    settle(&mut h);
+    h.get_by_label_contains("What’s New").click();
+    settle(&mut h);
+    assert!(h.state().show_whats_new);
+}
+
+#[test]
+fn the_settings_picker_selects_all_modes_and_disables_automatic_work() {
+    use crate::updates::UpdateMode;
+    let repo = repository();
+    let dir = tempfile::tempdir().unwrap();
+    appimage(dir.path());
+    let mut h = open(repo.path());
+    loaded(&mut h);
+    h.state_mut().show_settings = true;
+    settle(&mut h);
+    for (name, mode) in [
+        ("Notify me", UpdateMode::Notify),
+        ("Automatically download", UpdateMode::Download),
+        ("Automatically install on quit", UpdateMode::OnQuit),
+    ] {
+        h.get_by_role_and_label(egui::accesskit::Role::ComboBox, "Update preference").click();
+        settle(&mut h);
+        h.get_by_label(name).click();
+        settle(&mut h);
+        assert_eq!(h.state().settings.update_mode, mode);
+    }
+    h.get_by_label("Check for new versions").click();
+    settle(&mut h);
+    assert!(!h.state().settings.check_for_updates);
+    assert!(h.query_by_role_and_label(egui::accesskit::Role::ComboBox, "Update preference").is_none());
+}
+
+#[test]
+fn a_manual_check_in_notify_mode_does_not_fetch_a_package() {
+    let repo = repository();
+    let dir = tempfile::tempdir().unwrap();
+    appimage(dir.path());
+    let log = new_log();
+    use_release(release(log.clone(), NEW_BUILD, NEW_BUILD));
+    let mut h = open(repo.path());
+    loaded(&mut h);
+    h.state_mut().settings.update_mode = crate::updates::UpdateMode::Notify;
+    check_for_updates(&mut h);
+    found(&mut h, "v99.1.0");
+    settle(&mut h);
+    assert!(log.lock().unwrap().is_empty());
+    assert!(!h.state().downloading());
+    assert!(!h.state().ready_to_install("99.1.0"));
 }

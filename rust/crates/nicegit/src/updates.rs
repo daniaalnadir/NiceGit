@@ -1,5 +1,5 @@
 //! Checking GitHub for a newer NiceGit: once a day, when Settings' Check now asks, or from the Help
-//! menu's Check for updates, whose window installs what it finds. The check runs on a background
+//! menu's Check for updates. The check runs on a background
 //! thread; its answer is handled here and shown by `ui::updates`.
 
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -37,13 +37,16 @@ pub enum UpdateStatus {
     Failed(String),
 }
 
-/// The Check for updates window. It checks when opened, and a newer version it finds installs
-/// by itself, without a confirmation, once nothing blocks it.
-#[derive(Debug, Default)]
-pub struct UpdateWindow {
-    /// The version whose install this window started, so a failed install is not retried by itself.
-    pub started: Option<String>,
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum UpdateMode {
+    #[default]
+    Notify,
+    Download,
+    OnQuit,
 }
+
+#[derive(Debug, Default)]
+pub struct UpdateWindow;
 
 /// The address that opens a new bug report, with this build's version and platform filled in. It
 /// names no repository path or name.
@@ -71,6 +74,10 @@ impl NiceGitApp {
     /// Starts a check in the background. A check already running is reused; a manual request
     /// makes it report to Settings when it finishes.
     pub fn start_update_check(&mut self, manual: bool) {
+        if self.uses_sparkle() {
+            self.sync_sparkle(manual);
+            return;
+        }
         if let Some(check) = self.update_check.as_mut() {
             check.manual |= manual;
         } else {
@@ -123,6 +130,12 @@ impl NiceGitApp {
             return;
         };
         self.settings.last_update_check = now_seconds();
+        if self.settings.latest_version.as_ref() != Some(&version) {
+            self.install_failure = None;
+        }
+        if self.update_window.is_some() {
+            self.settings.dismissed_update = None;
+        }
         if is_newer(&version, CURRENT_VERSION) {
             self.settings.latest_version = Some(version.clone());
             self.update_status = Some(UpdateStatus::Available(version));
@@ -135,30 +148,27 @@ impl NiceGitApp {
     /// Opens the Check for updates window and starts a check, unless an install is already running
     /// or finished, which the window then shows instead.
     pub fn open_update_window(&mut self) {
-        self.update_window = Some(UpdateWindow::default());
+        if self.uses_sparkle() {
+            if self.sparkle == crate::sparkle::State::Unavailable {
+                crate::ui::changes::open_url(RELEASES_PAGE);
+            } else if self.install_allowed() {
+                self.sync_sparkle(true);
+            } else {
+                self.notify(crate::i18n::tr("Wait for the current action to finish."), true);
+            }
+            return;
+        }
+        self.update_window = Some(UpdateWindow);
         if self.install.is_none() && self.installed_update.is_none() {
             self.start_update_check(true);
         }
     }
 
-    /// While the window is open, starts installing the newer version it found: once per version,
-    /// when this copy can install it and no action or unsaved edit is in the way.
-    pub fn install_found_update(&mut self) {
-        let Some(window) = self.update_window.as_ref() else { return };
-        let Some(UpdateStatus::Available(version)) = self.update_status.clone() else { return };
-        let installed = self.installed_update.as_ref().is_some_and(|(installed, _)| *installed == version);
-        if window.started.as_ref() == Some(&version) || installed || !crate::install::offers_install(&version) || !self.install_allowed() {
-            return;
-        }
-        if let Some(window) = self.update_window.as_mut() {
-            window.started = Some(version.clone());
-        }
-        self.install_failure = None;
-        self.start_install(version);
-    }
-
     /// The newer version the notice should offer, when it was not dismissed.
     pub fn pending_update(&self) -> Option<String> {
+        if self.uses_sparkle() {
+            return None;
+        }
         let version = self.settings.latest_version.as_ref()?;
         let newer = is_newer(version, CURRENT_VERSION);
         let dismissed = self.settings.dismissed_update.as_ref() == Some(version);

@@ -1,0 +1,27 @@
+Update preference	Update-Einstellung
+Notify me	Benachrichtigen
+Automatically download	Automatisch laden
+Automatically install on quit	Beim Beenden automatisch installieren
+Automatic checks are off. You can still check manually.	Automatische Suche aus. Du kannst jederzeit manuell suchen.
+Check daily and ask before downloading an update.	Täglich suchen und vor dem Laden fragen.
+Download updates in the background and install them when you quit NiceGit.	Updates im Hintergrund laden und beim Beenden von NiceGit installieren.
+Download updates in the background. You choose when to install.	Updates im Hintergrund laden. Du entscheidest, wann sie installiert werden.
+This copy can check for updates. Install them from the releases page.	Diese Kopie kann nach Updates suchen. Installiere sie über die Release-Seite.
+Downloading NiceGit {version}	NiceGit {version} wird geladen
+Install now	Jetzt installieren
+NiceGit {version} is ready to install.	NiceGit {version} kann installiert werden.
+NiceGit {version} will install when you quit.	NiceGit {version} wird beim Beenden installiert.
+Skip this version	Diese Version überspringen
+Save your edits before installing.	Speichere vor der Installation deine Änderungen.
+What’s New	Neuigkeiten
+Release highlights	Neu in dieser Version
+Updated to NiceGit {version}	Auf NiceGit {version} aktualisiert
+View release on GitHub	Release auf GitHub öffnen
+See the full release notes on GitHub.	Alle Versionshinweise auf GitHub lesen.
+See open repositories and start agent tasks in separate worktrees.	Offene Repositorys anzeigen und Agentenaufgaben in eigenen Worktrees starten.
+Try combining branches and see conflicts before changing your checkout.	Branches probeweise zusammenführen und Konflikte vorab erkennen.
+Compare past states and recover work from a snapshot or the reflog.	Frühere Stände vergleichen und Arbeit aus Snapshots oder dem Reflog wiederherstellen.
+An update is available.	Ein Update ist verfügbar.
+Downloading…	Download läuft…
+The update is ready to install.	Das Update kann installiert werden.
+The update will install when you quit.	Das Update wird beim Beenden installiert.

@@ -4,7 +4,6 @@ General	Allgemein
 Language	Sprache
 Translations may be incomplete. Corrections are welcome on GitHub.	Die Übersetzungen sind möglicherweise unvollständig. Korrekturen sind auf GitHub willkommen.
 Check for new versions	Auf neue Versionen prüfen
-Asks GitHub once a day for the latest version number. Nothing else is sent.	Fragt GitHub einmal täglich nach der neuesten Versionsnummer. Sonst wird nichts gesendet.
 Notify me when work finishes in the background	Benachrichtigen, wenn Arbeit im Hintergrund fertig ist
 Shows a desktop notification when an action you started finishes while NiceGit is not in focus.	Zeigt eine Desktop-Benachrichtigung, wenn eine gestartete Aktion fertig ist, während NiceGit nicht im Fokus ist.
 Appearance	Darstellung

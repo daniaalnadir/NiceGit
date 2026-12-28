@@ -28,5 +28,25 @@
     <true/>
     <key>LSApplicationCategoryType</key>
     <string>public.app-category.developer-tools</string>
+    <key>SUFeedURL</key>
+    <string>https://github.com/daniaalnadir/NiceGit/releases/latest/download/appcast.xml</string>
+    <key>SUPublicEDKey</key>
+    <string>iN9HRjSoBVfi3hy4S39FLDfz3ljojajdtBcRM2mN+C4=</string>
+    <key>SURequireSignedFeed</key>
+    <true/>
+    <key>SURequireFeedBundleIdentifier</key>
+    <true/>
+    <key>SUVerifyUpdateBeforeExtraction</key>
+    <true/>
+    <key>SUAllowsKeyRotationBeforeExtraction</key>
+    <false/>
+    <key>SUAllowsPackageUpdates</key>
+    <false/>
+    <key>SUEnableAutomaticChecks</key>
+    <true/>
+    <key>SUAutomaticallyUpdate</key>
+    <true/>
+    <key>SUScheduledCheckInterval</key>
+    <integer>86400</integer>
 </dict>
 </plist>

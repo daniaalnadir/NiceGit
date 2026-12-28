@@ -13,6 +13,7 @@ use crate::tools::widgets;
 #[derive(Clone, Copy)]
 enum HelpChoice {
     CheckForUpdates,
+    WhatsNew,
     Shortcuts,
     Tour,
     ReportProblem,
@@ -24,7 +25,13 @@ fn help_menu(ui: &mut Ui) -> Option<HelpChoice> {
     let c = theme::of(ui);
     ui.set_min_width(220.0);
     let sections = [
-        (tr("Updates"), vec![(icon::CLOUD_ARROW_DOWN, tr("Check for updates…"), HelpChoice::CheckForUpdates)]),
+        (
+            tr("Updates"),
+            vec![
+                (icon::CLOUD_ARROW_DOWN, tr("Check for updates…"), HelpChoice::CheckForUpdates),
+                (icon::SPARKLE, tr("What’s New"), HelpChoice::WhatsNew),
+            ],
+        ),
         (
             tr("Learn"),
             vec![
@@ -63,6 +70,7 @@ impl NiceGitApp {
         let mut chosen = None;
         egui::Popup::menu(&button).show(|ui| chosen = help_menu(ui));
         match chosen {
+            Some(HelpChoice::WhatsNew) => self.open_highlights(),
             Some(HelpChoice::CheckForUpdates) => self.open_update_window(),
             Some(HelpChoice::Shortcuts) => self.show_shortcuts = true,
             Some(HelpChoice::Tour) => self.onboarding = Some(crate::ui::onboarding::Onboarding::Intro),

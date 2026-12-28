@@ -121,3 +121,5 @@
 - `take_snapshot` returns None both for a clean worktree and when an equal snapshot exists; use `uncommitted` in `mission/jobs.rs` to tell them apart. Hand uncommitted work to another worktree with `git restore --source`, never by branching from a snapshot commit.
 - Text gathered from Git for a remote model goes through `leave_out_secret_files` before it is shortened or sent.
 - `codex exec resume` reports token totals for the whole conversation, not the new turn; subtract the earlier total (`Run::count_tokens`). The ignored test `real_codex_edits_a_file_then_continues_the_conversation` runs a real Codex program named by `NICEGIT_REAL_CODEX`, and uses the signed-in account.
+- Detect the packaged macOS executable at `NiceGit.app/Contents/MacOS/NiceGit` as well as the lowercase development binary. Keep update checks separate from consent to install, and reverify staged packages at quit.
+- Keep Sparkle exclusive to direct macOS bundles. Sign the final stapled DMG and the bundle-specific appcast together. Sparkle rejects file URLs even for local testing.

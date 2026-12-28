@@ -2,7 +2,7 @@
 
 NiceGit is a free Git client for macOS, Windows, and Linux, built with Rust. The goal is to make the everyday GitKraken-style workflow available without paid seats or feature gates.
 
-**Status: 2.13.0 preview.** A working desktop client under active development, not
+**Status: 2.14.0 preview.** A working desktop client under active development, not
 a drop-in replacement for every GitKraken feature. Back up important work before
 trying history-changing operations. NiceGit is an independent project and is not
 affiliated with GitKraken.
@@ -169,15 +169,25 @@ See [Contributing](../CONTRIBUTING.md), [Security](../SECURITY.md), and
   soft gradient between two hues, tints every surface and the accent, and recolours Sprig.
   Graph colours are Standard, colour-blind safe, Muted, or Pastel, whose first line takes the
   pastel theme's own hue. Settings also holds the default diff options.
-- Updates: NiceGit asks GitHub once a day for the newest release's version number, through the
-  system `curl`, and sends nothing else. When a newer version exists, a notice along the bottom
-  of the window offers Download, which opens the releases page, and Dismiss, which hides that
-  version's notice. Where NiceGit can replace itself (the macOS app bundle, the Windows MSI
-  install, and the Linux AppImage), Download and install also appears. After you confirm, it
-  downloads the release file, checks it against the release's SHA256SUMS.txt, and installs
-  only a file that matches; then Restart NiceGit starts the new copy. Homebrew, portable, and
-  package copies keep the link only. Turn checks off, or run Check now, under Settings > General. Settings also
-  links Report a problem, which opens a new bug report with NiceGit's version, your operating
+- Choose how NiceGit handles updates in **Settings → General**. When checks are enabled,
+  NiceGit checks GitHub daily for a newer stable release. **Check now** also works when
+  scheduled checks are off. Checking alone never requests an immediate installation.
+  - **Notify me** shows a notice before downloading a package.
+  - **Automatically download** fetches the package in the background. You decide when
+    to install it. NiceGit clears its temporary download cache on exit.
+  - **Automatically install on quit** prepares the update in the background and
+    installs it when you quit. This is the default for new installations. Older
+    preferences keep notification mode and respect disabled checks.
+  - Direct macOS downloads use Sparkle on macOS 12 and later. Sparkle checks the
+    signed NiceGit feed and verifies the download before extraction. **Check now**
+    opens Sparkle’s native window. On macOS 11, use the releases page.
+  - Windows MSI and Linux AppImage installations use NiceGit’s built-in updater.
+    It checks SHA256SUMS.txt after download and rechecks the file before installing.
+    Homebrew, portable and distribution-managed installations keep their manual paths.
+- **What’s New** opens from the small notice after an upgrade, the Help menu, Settings or
+  the command palette. Highlights and release notes are bundled with the running version.
+  Opening or dismissing the notice acknowledges that version.
+- Settings also links Report a problem, which opens a new bug report with NiceGit's version, your operating
   system and its architecture, and the template's sections filled in, and Request a feature.
   Both are in the command palette too. Neither includes repository paths or names.
 - Desktop notifications: while the NiceGit window is not focused, an action you started that

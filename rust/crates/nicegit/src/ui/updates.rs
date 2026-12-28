@@ -10,13 +10,43 @@ use crate::install::{manual_update_hint, offers_install};
 use crate::theme;
 use crate::tools::widgets;
 use crate::ui::onboarding::Pose;
-use crate::updates::{UpdateStatus, CURRENT_VERSION, RELEASES_PAGE};
+use crate::updates::{UpdateMode, UpdateStatus, CURRENT_VERSION, RELEASES_PAGE};
 
 impl NiceGitApp {
     /// The slim bar along the bottom of the window, shown while a newer version is known and was
     /// not dismissed. It is declared before the panels, so it spans the window's full width.
     pub fn update_notice(&mut self, ui: &mut egui::Ui) {
-        let Some(version) = self.pending_update() else { return };
+        use crate::sparkle::State;
+        if self.uses_sparkle() {
+            let (text, label) = match self.sparkle {
+                State::Available => (tr("An update is available."), tr("Check now")),
+                State::Downloading => (tr("Downloading…"), tr("Check now")),
+                State::Ready => (tr("The update is ready to install."), tr("Install now")),
+                State::Scheduled => (tr("The update will install when you quit."), tr("Install now")),
+                _ => {
+                    self.highlights_notice(ui);
+                    return;
+                }
+            };
+            egui::Panel::bottom("sparkle notice").frame(egui::Frame::new().inner_margin(egui::Margin::symmetric(16, 6))).show(ui, |ui| {
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(text);
+                    if self.sparkle == State::Downloading {
+                        ui.spinner();
+                    } else if ui.add_enabled(self.install_allowed(), egui::Button::new(label)).clicked() {
+                        self.open_update_window();
+                    }
+                });
+            });
+            return;
+        }
+        let Some(version) = self.pending_update() else {
+            self.highlights_notice(ui);
+            return;
+        };
+        let ready = self.ready_to_install(&version);
+        let scheduled = ready && self.settings.update_mode == UpdateMode::OnQuit;
+        let failed = self.install_failure.as_ref().is_some_and(|(v, _)| v == &version);
         let c = theme::of(ui);
         let installed = self.installed_update.as_ref().is_some_and(|(installed, _)| *installed == version);
         let progress = self.install_progress();
@@ -31,12 +61,19 @@ impl NiceGitApp {
                 let text = match (&progress, installed, hint) {
                     (Some((_, stage)), _, _) => tr_fmt!("NiceGit {version}: {stage}", version = version, stage = stage),
                     (None, true, _) => tr_fmt!("NiceGit {version} is installed.", version = version),
+                    (None, false, _) if scheduled => tr_fmt!("NiceGit {version} will install when you quit.", version = version),
+                    (None, false, _) if ready => tr_fmt!("NiceGit {version} is ready to install.", version = version),
+                    (None, false, _) if failed => tr_fmt!("NiceGit {version} could not be installed", version = version),
                     (None, false, Some(hint)) => tr_fmt!("NiceGit {version} is available. {hint}", version = version, hint = hint),
                     (None, false, None) => tr_fmt!("NiceGit {version} is available", version = version),
                 };
                 ui.label(text);
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    dismiss = widgets::icon_button(ui, icon::X, tr("Dismiss"), true).clicked();
+                    dismiss = if scheduled {
+                        ui.button(tr("Skip this version")).clicked()
+                    } else {
+                        widgets::icon_button(ui, icon::X, tr("Dismiss"), true).clicked()
+                    };
                     if installed {
                         restart = ui.button(tr("Restart NiceGit")).clicked();
                     } else if progress.is_some() {
@@ -45,7 +82,12 @@ impl NiceGitApp {
                         // A copy that can replace itself installs; only one that cannot is sent to
                         // the releases page.
                         if offers {
-                            install = ui.add_enabled(can_install, egui::Button::new(tr("Download and install"))).clicked();
+                            install = ui
+                                .add_enabled(
+                                    can_install,
+                                    egui::Button::new(if ready { tr("Install now") } else { tr("Download and install") }),
+                                )
+                                .clicked();
                         } else {
                             download = ui.button(tr("Download")).on_hover_text(RELEASES_PAGE).clicked();
                         }
@@ -75,10 +117,17 @@ impl NiceGitApp {
         let can_install = self.install_allowed();
         let (mut download, mut restart) = (false, false);
         let mut install_version = None;
-        ui.horizontal(|ui| {
-            // Check now opens the Check for updates window, which installs a newer version itself.
+        ui.horizontal_wrapped(|ui| {
+            // A manual check still follows the selected download policy.
             if ui.add_enabled(!checking, egui::Button::new(tr("Check now"))).clicked() {
                 self.open_update_window();
+            }
+            if ui.link(tr("What’s New")).clicked() {
+                self.open_highlights();
+            }
+            if self.uses_sparkle() {
+                ui.label(RichText::new("Sparkle").small().color(c.muted));
+                return;
             }
             match self.update_status.clone() {
                 Some(UpdateStatus::Checking) => {
@@ -97,10 +146,18 @@ impl NiceGitApp {
                         ui.label(tr_fmt!("NiceGit {version} is installed.", version = version));
                         restart = ui.button(tr("Restart NiceGit")).clicked();
                     } else {
-                        ui.label(tr_fmt!("NiceGit {version} is available.", version = version));
+                        let ready = self.ready_to_install(&version);
+                        ui.label(if ready {
+                            tr_fmt!("NiceGit {version} is ready to install.", version = version)
+                        } else {
+                            tr_fmt!("NiceGit {version} is available.", version = version)
+                        });
                         if !offers_install(&version) {
                             download = ui.button(tr("Download")).on_hover_text(RELEASES_PAGE).clicked();
-                        } else if ui.add_enabled(can_install, egui::Button::new(tr("Download and install"))).clicked() {
+                        } else if ui
+                            .add_enabled(can_install, egui::Button::new(if ready { tr("Install now") } else { tr("Download and install") }))
+                            .clicked()
+                        {
                             install_version = Some(version);
                         }
                     }
@@ -137,7 +194,8 @@ enum UpdateView {
         version: String,
         reason: String,
     },
-    /// A version this copy will install as soon as the reason is gone.
+    Available(String),
+    /// An explicit install is blocked by an active operation or edit.
     Waiting {
         version: String,
         reason: &'static str,
@@ -164,21 +222,22 @@ impl NiceGitApp {
                 } else if !offers_install(&version) {
                     UpdateView::DownloadOnly(version)
                 } else if self.has_unsaved_editor() {
-                    UpdateView::Waiting { version, reason: tr("Save or close the file you are editing, and NiceGit will install it.") }
+                    UpdateView::Waiting { version, reason: tr("Save your edits before installing.") }
+                } else if self.busy.is_some() {
+                    UpdateView::Waiting { version, reason: tr("Wait for the current action to finish.") }
                 } else {
-                    UpdateView::Waiting { version, reason: tr("NiceGit will install it once the current action finishes.") }
+                    UpdateView::Available(version)
                 }
             }
         }
     }
 
-    /// The Check for updates window, opened from the Help menu. A newer version installs by itself;
-    /// the window shows each stage and offers a restart at the end.
+    /// Checking never implies permission for an immediate install.
     pub fn update_window(&mut self, ctx: &egui::Context) {
         if self.update_window.is_none() {
             return;
         }
-        self.install_found_update();
+        let mut install_now = None;
         let view = self.update_view();
         let (mut close, mut restart, mut retry_check, mut retry_install, mut download) = (false, false, false, false, false);
         let modal = crate::ui::windows::modal(ctx, egui::Id::unique("update-window"), |ui| {
@@ -209,12 +268,21 @@ impl NiceGitApp {
                         note(ui, reason.clone(), c.warning);
                     }
                     UpdateView::Installing { version, stage } => {
-                        heading(ui, tr_fmt!("Installing NiceGit {version}", version = version));
+                        heading(
+                            ui,
+                            if self.downloading() {
+                                tr_fmt!("Downloading NiceGit {version}", version = version)
+                            } else {
+                                tr_fmt!("Installing NiceGit {version}", version = version)
+                            },
+                        );
                         ui.horizontal(|ui| {
                             ui.spinner();
                             ui.label(RichText::new(*stage).color(c.muted));
                         });
-                        note(ui, tr("You can keep working while it installs.").into(), c.muted);
+                        if !self.downloading() {
+                            note(ui, tr("You can keep working while it installs.").into(), c.muted);
+                        }
                     }
                     UpdateView::Installed(version) => {
                         heading(ui, tr_fmt!("NiceGit {version} is installed.", version = version));
@@ -223,6 +291,19 @@ impl NiceGitApp {
                     UpdateView::InstallFailed { version, reason } => {
                         heading(ui, tr_fmt!("NiceGit {version} could not be installed", version = version));
                         note(ui, reason.clone(), c.warning);
+                    }
+                    UpdateView::Available(version) => {
+                        heading(
+                            ui,
+                            if self.ready_to_install(version) {
+                                tr_fmt!("NiceGit {version} is ready to install.", version = version)
+                            } else {
+                                tr_fmt!("NiceGit {version} is available.", version = version)
+                            },
+                        );
+                        if self.ready_to_install(version) && self.settings.update_mode == UpdateMode::OnQuit {
+                            note(ui, tr_fmt!("NiceGit {version} will install when you quit.", version = version), c.muted);
+                        }
                     }
                     UpdateView::Waiting { version, reason } => {
                         heading(ui, tr_fmt!("NiceGit {version} is available.", version = version));
@@ -239,6 +320,13 @@ impl NiceGitApp {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| match &view {
                 UpdateView::Installed(_) => {
                     restart = widgets::primary_button(ui, tr("Restart NiceGit"), true).clicked();
+                    close = ui.button(tr("Later")).clicked();
+                }
+                UpdateView::Available(version) => {
+                    let label = if self.ready_to_install(version) { tr("Install now") } else { tr("Download and install") };
+                    if widgets::primary_button(ui, label, self.install_allowed()).clicked() {
+                        install_now = Some(version.clone());
+                    }
                     close = ui.button(tr("Later")).clicked();
                 }
                 UpdateView::Installing { .. } => close = ui.button(tr("Hide")).clicked(),
@@ -268,9 +356,14 @@ impl NiceGitApp {
         }
         if retry_install {
             self.install_failure = None;
-            if let Some(window) = self.update_window.as_mut() {
-                window.started = None;
+            if self.settings.update_mode == UpdateMode::Notify || !self.settings.check_for_updates {
+                if let Some(UpdateStatus::Available(version)) = &self.update_status {
+                    install_now = Some(version.clone());
+                }
             }
+        }
+        if let Some(version) = install_now {
+            self.start_install(version);
         }
         if download {
             crate::ui::changes::open_url(RELEASES_PAGE);
@@ -282,5 +375,61 @@ impl NiceGitApp {
         if matches!(view, UpdateView::Checking | UpdateView::Installing { .. } | UpdateView::Waiting { .. }) {
             ctx.request_repaint_after(std::time::Duration::from_millis(200));
         }
+    }
+}
+
+impl NiceGitApp {
+    pub(super) fn update_preferences(&mut self, ui: &mut egui::Ui) {
+        let c = super::reading_colors(ui);
+        let enabled = self.settings.check_for_updates;
+        let previous = self.settings.update_mode;
+        let managed = manual_update_hint();
+        ui.horizontal_wrapped(|ui| {
+            widgets::checkbox(ui, true, &mut self.settings.check_for_updates, tr("Check for new versions"));
+            if self.settings.check_for_updates && managed.is_none() {
+                let options = [
+                    (UpdateMode::Notify, tr("Notify me")),
+                    (UpdateMode::Download, tr("Automatically download")),
+                    (UpdateMode::OnQuit, tr("Automatically install on quit")),
+                ];
+                let selected = options.iter().find(|(mode, _)| *mode == self.settings.update_mode).unwrap().1;
+                egui::ComboBox::from_id_salt("automatic updates")
+                    .selected_text(selected)
+                    .width(260.)
+                    .show_ui(ui, |ui| {
+                        for (mode, label) in options {
+                            if ui.selectable_value(&mut self.settings.update_mode, mode, label).changed() {
+                                self.install_failure = None;
+                                self.settings.dismissed_update = None;
+                            }
+                        }
+                    })
+                    .response
+                    .widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, tr("Update preference")));
+            }
+        });
+        if self.uses_sparkle() && (enabled != self.settings.check_for_updates || previous != self.settings.update_mode) {
+            self.sync_sparkle(false);
+        }
+        if !enabled && self.settings.check_for_updates {
+            self.settings.dismissed_update = None;
+            self.install_failure = None;
+            self.start_update_check(false);
+        }
+        let detail = if !self.settings.check_for_updates {
+            tr("Automatic checks are off. You can still check manually.")
+        } else if let Some(hint) = managed {
+            hint
+        } else if self.sparkle == crate::sparkle::State::Unavailable || !offers_install(CURRENT_VERSION) {
+            tr("This copy can check for updates. Install them from the releases page.")
+        } else {
+            match self.settings.update_mode {
+                UpdateMode::Notify => tr("Check daily and ask before downloading an update."),
+                UpdateMode::Download => tr("Download updates in the background. You choose when to install."),
+                UpdateMode::OnQuit => tr("Download updates in the background and install them when you quit NiceGit."),
+            }
+        };
+        ui.label(RichText::new(detail).small().color(c.muted));
+        self.update_check_controls(ui);
     }
 }

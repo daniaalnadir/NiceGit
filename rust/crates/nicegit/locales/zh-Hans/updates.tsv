@@ -1,0 +1,27 @@
+Update preference	更新偏好
+Notify me	仅通知
+Automatically download	自动下载
+Automatically install on quit	退出时自动安装
+Automatic checks are off. You can still check manually.	自动检查已关闭。仍可手动检查。
+Check daily and ask before downloading an update.	每天检查，下载前询问。
+Download updates in the background and install them when you quit NiceGit.	在后台下载更新，退出 NiceGit 时安装。
+Download updates in the background. You choose when to install.	在后台下载更新。由你决定何时安装。
+This copy can check for updates. Install them from the releases page.	此版本可检查更新。请从发布页面安装。
+Downloading NiceGit {version}	正在下载 NiceGit {version}
+Install now	立即安装
+NiceGit {version} is ready to install.	NiceGit {version} 已可安装。
+NiceGit {version} will install when you quit.	退出时将安装 NiceGit {version}。
+Skip this version	跳过此版本
+Save your edits before installing.	安装前请保存更改。
+What’s New	更新内容
+Release highlights	版本亮点
+Updated to NiceGit {version}	已更新至 NiceGit {version}
+View release on GitHub	在 GitHub 上查看版本
+See the full release notes on GitHub.	请在 GitHub 上查看完整发行说明。
+See open repositories and start agent tasks in separate worktrees.	查看已打开的仓库并在独立工作树中启动智能体任务。
+Try combining branches and see conflicts before changing your checkout.	在更改工作区前试合并分支并查看冲突。
+Compare past states and recover work from a snapshot or the reflog.	对比历史状态，从快照或引用日志恢复工作。
+An update is available.	有可用更新。
+Downloading…	正在下载…
+The update is ready to install.	更新已准备好安装。
+The update will install when you quit.	退出时将安装更新。

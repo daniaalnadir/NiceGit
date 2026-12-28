@@ -1,0 +1,27 @@
+Update preference	更新設定
+Notify me	通知のみ
+Automatically download	自動ダウンロード
+Automatically install on quit	終了時に自動インストール
+Automatic checks are off. You can still check manually.	自動確認はオフです。手動で確認できます。
+Check daily and ask before downloading an update.	毎日確認し、ダウンロード前に許可を求めます。
+Download updates in the background and install them when you quit NiceGit.	バックグラウンドでダウンロードし、NiceGit 終了時にインストールします。
+Download updates in the background. You choose when to install.	バックグラウンドでダウンロードします。インストールのタイミングは選べます。
+This copy can check for updates. Install them from the releases page.	更新を確認できます。リリースページからインストールしてください。
+Downloading NiceGit {version}	NiceGit {version} をダウンロード中
+Install now	今すぐインストール
+NiceGit {version} is ready to install.	NiceGit {version} をインストールできます。
+NiceGit {version} will install when you quit.	終了時に NiceGit {version} をインストールします。
+Skip this version	このバージョンをスキップ
+Save your edits before installing.	インストール前に編集内容を保存してください。
+What’s New	新機能
+Release highlights	主な変更点
+Updated to NiceGit {version}	NiceGit {version} に更新しました
+View release on GitHub	GitHub でリリースを表示
+See the full release notes on GitHub.	リリースノート全文は GitHub でご覧ください。
+See open repositories and start agent tasks in separate worktrees.	開いたリポジトリを確認し、個別の作業ツリーでエージェントのタスクを開始できます。
+Try combining branches and see conflicts before changing your checkout.	作業ツリーを変更する前にブランチの統合を試し、競合を確認できます。
+Compare past states and recover work from a snapshot or the reflog.	過去の状態を比較し、スナップショットや reflog から作業を復元できます。
+An update is available.	更新があります。
+Downloading…	ダウンロード中…
+The update is ready to install.	更新をインストールできます。
+The update will install when you quit.	終了時に更新をインストールします。

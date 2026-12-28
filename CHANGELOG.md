@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 2.14.0 - Automatic updates, What’s New and improvements to coding agents
+
+- Choose how NiceGit updates. In Settings → General, choose notifications, background
+  downloads or installation on quit. New installations default to installation on quit.
+- Get native macOS updates with Sparkle. Direct downloads on macOS 12 or later use a
+  signed update feed. Windows and Linux keep the built-in updater.
+- See what changed after an update. A small notice opens the highlights, and you can
+  revisit What’s New from Help or Settings.
 - Queued Claude tasks can now edit files. Before, Claude refused every edit when run from the
   queue and the task still showed as done. Cursor has a choice to let it edit files and run
   commands; without it, Cursor only suggests edits.

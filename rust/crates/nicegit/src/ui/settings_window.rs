@@ -129,7 +129,10 @@ impl NiceGitApp {
         }
         let mut open = true;
         // Escape closes Settings, unless it is closing one of the window's own menus.
-        if !egui::Popup::is_any_open(ctx) && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
+        if !self.show_whats_new
+            && !egui::Popup::is_any_open(ctx)
+            && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape))
+        {
             open = false;
         }
         let mut reload_diff = false;
@@ -193,12 +196,7 @@ impl NiceGitApp {
                 });
                 ui.label(RichText::new(tr("Translations may be incomplete. Corrections are welcome on GitHub.")).small().color(c.muted));
                 ui.add_space(6.0);
-                crate::tools::widgets::checkbox(ui, true, &mut self.settings.check_for_updates, tr("Check for new versions"));
-                ui.label(
-                    RichText::new(tr("Asks GitHub once a day for the latest version number. Nothing else is sent.")).small().color(c.muted),
-                );
-                ui.add_space(4.0);
-                self.update_check_controls(ui);
+                self.update_preferences(ui);
                 ui.add_space(10.0);
                 crate::tools::widgets::checkbox(ui, true, &mut self.settings.notify_when_finished, tr("Notify me when work finishes in the background"));
                 ui.label(

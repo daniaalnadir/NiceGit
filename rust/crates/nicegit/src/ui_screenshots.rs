@@ -1244,3 +1244,26 @@ fn ai_result_screenshots() {
         }
     }
 }
+
+#[test]
+#[ignore = "renders update preferences and release highlights"]
+fn update_design_screenshots() {
+    let Some(folder) = review_folder() else { return };
+    let repo = repository();
+    crate::install::METHOD_OVERRIDE
+        .with(|value| *value.borrow_mut() = Some(nicegit_core::install::InstallMethod::MacBundle(repo.path().join("NiceGit.app"))));
+    for (name, appearance, size) in
+        [("dark", Appearance::Dark, egui::vec2(1440., 900.)), ("light", Appearance::Light, egui::vec2(900., 640.))]
+    {
+        let mut h = open_rendering_at(repo.path(), appearance, size);
+        h.state_mut().new_version_notice = true;
+        save(&mut h, &folder, &format!("notice-{name}"));
+        h.state_mut().open_highlights();
+        save(&mut h, &folder, &format!("whats-new-{name}"));
+        h.state_mut().show_whats_new = false;
+        h.state_mut().show_settings = true;
+        save(&mut h, &folder, &format!("preferences-{name}"));
+        h.get_by_role_and_label(Role::ComboBox, "Update preference").click();
+        save(&mut h, &folder, &format!("options-{name}"));
+    }
+}

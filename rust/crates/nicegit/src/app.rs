@@ -805,6 +805,10 @@ pub struct NiceGitApp {
     pub update_status: Option<crate::updates::UpdateStatus>,
     /// A newer NiceGit being downloaded and installed in the background, if any.
     pub install: Option<crate::install::Install>,
+    pub sparkle: crate::sparkle::State,
+    pub delivery: crate::install::Delivery,
+    pub show_whats_new: bool,
+    pub new_version_notice: bool,
     /// A newer NiceGit that is installed and waits for a restart: its version and what it replaced.
     pub installed_update: Option<(String, crate::install::Installed)>,
     /// The Check for updates window, from the Help menu, while it is open.
@@ -942,6 +946,10 @@ impl NiceGitApp {
             update_check: None,
             update_status: None,
             install: None,
+            sparkle: Default::default(),
+            delivery: Default::default(),
+            show_whats_new: false,
+            new_version_notice: false,
             installed_update: None,
             update_window: None,
             toolbar_bottom: 0.0,
@@ -976,8 +984,12 @@ impl NiceGitApp {
         }
         // A repository read during window creation shows in the first frame.
         app.receive();
+        app.sync_sparkle(false);
         #[cfg(not(test))]
-        app.start_due_update_check();
+        if !app.uses_sparkle() {
+            app.start_due_update_check();
+        }
+        app.initialise_highlights();
         crate::timing::report("app created", crate::timing::since_start());
         app
     }
@@ -3797,6 +3809,12 @@ impl eframe::App for NiceGitApp {
         self.finish_update_check();
         self.finish_draft();
         self.finish_install(&ctx);
+        if self.uses_sparkle() {
+            self.sync_sparkle(false);
+            ctx.request_repaint_after(std::time::Duration::from_secs(2));
+        } else {
+            self.poll_delivery(&ctx);
+        }
         self.finish_tag_scan();
         self.finish_cherry_pick_review();
         self.finish_cherry_pick_after_checkout();
@@ -3826,6 +3844,7 @@ impl eframe::App for NiceGitApp {
         self.palette_window(&ctx);
         self.go_to_file_window(&ctx);
         self.update_window(&ctx);
+        self.whats_new_window(&ctx);
         self.settings_window(&ctx);
         self.workspaces_window(&ctx);
         self.profiles_window(&ctx);
@@ -3834,6 +3853,19 @@ impl eframe::App for NiceGitApp {
         crate::theme::keyboard_focus_ring(&ctx);
         let shown = self.repo().is_some_and(|repo| repo.snapshot.is_some());
         self.timings.frame(self.active, shown);
+    }
+
+    fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        // eframe has saved preferences and drafts, and the quit is no longer cancellable.
+        if self.uses_sparkle() {
+            self.finish_sparkle();
+            return;
+        }
+        if let Err(reason) = self.install_on_quit() {
+            eprintln!("NiceGit update: {reason}");
+            #[cfg(not(test))]
+            let _ = notify_rust::Notification::new().summary("NiceGit").body(&reason).show();
+        }
     }
 
     fn save(&mut self, storage: &mut dyn eframe::Storage) {

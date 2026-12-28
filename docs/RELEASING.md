@@ -37,6 +37,24 @@ GitHub marks it Latest when published; a version with a suffix such as `v1.1.0-r
 pre-release. Running the workflow again for the same tag replaces a draft's files. A
 published release is never changed: bump the version and tag again instead.
 
+### Sparkle updates for macOS
+
+Stable releases need the `SPARKLE_PRIVATE_KEY` GitHub Actions secret in the
+`release` environment. It is the Sparkle EdDSA private key corresponding to
+`SUPublicEDKey` in the app's Info.plist. It is independent of the Apple certificate
+and the password on its export. Keep all private keys out of source control and logs.
+
+The workflow verifies the pinned Sparkle archive before loading signing credentials.
+After notarization and stapling, it signs the final DMG, verifies the signature against
+the bundled public key, and signs the NiceGit feed. Check that the draft contains
+both the universal DMG and `appcast.xml` before publishing as latest. Replacing the
+DMG requires signing both again. Prereleases and dry runs skip feed generation.
+
+For local signing, run `bash rust/scripts/sign-appcast.sh` after packaging.
+It uses the existing Sparkle Keychain account `org.macmanager.MacManager` directly.
+The feed must identify `app.nicegit.desktop` because these apps share a signing key.
+Test via HTTP on loopback in a separate preview bundle. Production uses HTTPS.
+
 ### Signing and notarizing the macOS app
 
 The Apple secrets live in the repository's `release` environment (Settings › Environments),

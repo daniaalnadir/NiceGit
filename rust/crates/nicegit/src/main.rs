@@ -18,6 +18,7 @@ mod mission;
 mod notifications;
 mod preload;
 mod settings;
+mod sparkle;
 mod syntax;
 mod theme;
 mod timing;
@@ -168,11 +169,16 @@ fn main() -> eframe::Result {
     let initial = std::env::args_os().nth(1).map(PathBuf::from);
     // Read the first repository while the window and renderer are created.
     preload::start(initial.as_deref());
+    // Screenshots and local update previews must never change the installed
+    // application's delivery preference or acknowledge its real release notice.
+    let preview = cfg!(debug_assertions)
+        && std::env::var("NICEGIT_DEBUG_OPEN")
+            .is_ok_and(|names| names.split(',').any(|name| matches!(name, "update-notice" | "whats-new" | "sparkle")));
     // Folders dropped onto the window open as repositories.
     let mut viewport = egui::ViewportBuilder::default()
         .with_drag_and_drop(true)
         .with_title("NiceGit")
-        .with_app_id("nicegit")
+        .with_app_id(if preview { "nicegit-update-preview" } else { "nicegit" })
         .with_inner_size([1440.0, 900.0])
         .with_min_inner_size([900.0, 560.0]);
     if let Some(icon) = icon() {
