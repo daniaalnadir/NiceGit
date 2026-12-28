@@ -48,7 +48,13 @@ if [ ! -d "$app" ]; then
 fi
 
 for binary in Sparkle.framework/Sparkle NiceGitUpdater.dylib; do
-    lipo -verify_arch arm64 x86_64 "$app/Contents/Frameworks/$binary"
+    archs="$(lipo -archs "$app/Contents/Frameworks/$binary")"
+    for arch in arm64 x86_64; do
+        if [[ " $archs " != *" $arch "* ]]; then
+            echo "::error::$binary is missing $arch (found $archs)"
+            exit 1
+        fi
+    done
 done
 for flag in SURequireSignedFeed SURequireFeedBundleIdentifier SUVerifyUpdateBeforeExtraction; do
     test "$(plutil -extract "$flag" raw "$app/Contents/Info.plist")" = true
