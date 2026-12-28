@@ -136,7 +136,7 @@ jobs:
     needs: check
     # macOS packaging has its own scripts and is not built for pull requests.
     if: github.event_name != 'pull_request'
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 90
     environment: release
     # No secret is set at job level: each step below gets only the secrets it reads. Step `if:`
