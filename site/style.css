@@ -369,3 +369,71 @@ footer a { color: var(--cream); }
   .info th { width: 6em; }
   .tear .button { flex: 1 1 100%; }
 }
+
+/* Startup timings share a zero baseline and a single linear scale. */
+.launch { padding: 64px 0 84px; }
+.launch .wrap:not(.harness), .launch .lab {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 5fr);
+  align-items: center;
+  gap: clamp(38px, 7vw, 110px);
+}
+.launch h2 { color: var(--classic-deep); }
+.launch p { margin: 0 0 12px; max-width: 49ch; }
+.launch figure { margin: 0; }
+.launch figcaption {
+  border-bottom: 2px solid var(--ink);
+  padding-bottom: 8px;
+  font-weight: 800;
+}
+.launch dl { margin: 18px 0; display: grid; gap: 17px; }
+.launch dl div { display: grid; grid-template-columns: 1fr auto; align-items: baseline; }
+.launch dt, .launch dd { font-weight: 800; }
+.launch dd { margin: 0; font-variant-numeric: tabular-nums; }
+.launch small { font-size: 0.82em; font-weight: 500; color: var(--ink-soft); }
+.launch figure dl div::after {
+  content: "";
+  grid-column: 1 / -1;
+  margin-top: 5px;
+  height: 14px;
+  border-radius: 3px;
+  background: linear-gradient(to right, var(--bar, #75654e) var(--length), var(--kraft) var(--length));
+}
+.launch figure dl div:first-child { --bar: var(--classic-deep); color: var(--bar); }
+@media (max-width: 760px) {
+  .launch { padding: 40px 0 56px; }
+  .launch .wrap:not(.harness), .launch .lab { grid-template-columns: 1fr; gap: 24px; }
+}
+
+.launch .operations { margin-top: 60px; align-items: start; }
+.timings h3 {
+  font: 800 1rem/1.6 var(--body);
+  border-bottom: 2px solid var(--ink);
+  padding-bottom: 8px;
+  margin: 0;
+}
+.timings dl { margin: 0; gap: 0; }
+.timings dl div { gap: 14px; padding: 9px 0; border-bottom: 1px solid var(--kraft); }
+.timings dt { font-weight: 600; }
+.timings dd { color: var(--classic-deep); }
+.harness summary { cursor: pointer; font-weight: 700; padding: 14px 0; }
+.harness summary:hover { text-decoration: underline; text-underline-offset: 3px; }
+.timings table { border-collapse: collapse; width: 100%; font-size: 0.94rem; }
+.timings caption { text-align: left; font-weight: 800; font-size: 1.05rem; margin-bottom: 12px; }
+.timings th, .timings td { padding: 7px 5px; text-align: right; border-bottom: 1px solid var(--kraft); }
+.timings thead th { border-bottom: 2px solid var(--ink); }
+.timings th:first-child { text-align: left; padding-left: 0; overflow-wrap: anywhere; }
+.timings tbody th { font-weight: 600; }
+.timings td { font-variant-numeric: tabular-nums; }
+.timings td:nth-child(2) { background: #d8f6ea; font-weight: 800; color: var(--classic-deep); }
+.timings table + p { margin-top: 12px; }
+.launch .harness { margin-top: 24px; }
+.harness summary { border-block: 1px solid var(--kraft); }
+.harness .lab { margin-top: 30px; }
+@media (max-width: 940px) {
+  .launch .operations.wrap { grid-template-columns: 1fr; gap: 24px; }
+}
+@media (max-width: 520px) {
+  .timings table { font-size: 0.83rem; }
+  .timings th, .timings td { padding-inline: 3px; }
+}

@@ -22,6 +22,7 @@
         <span>NiceGit</span>
       </a>
       <nav aria-label="Sections">
+        <a href="#speed">Speed</a>
         <a href="#features">Features</a>
         <a href="#facts">Facts</a>
         <a href="guide.html">Guide</a>
@@ -64,9 +65,104 @@
             <img src="images/history-blossom.jpg" width="2400" height="1500" fetchpriority="high"
                  alt="NiceGit in the Blossom theme, with a demo repository: a commit graph with merged feature branches, tags, two coding-agent worktrees and a stash, beside the list of staged and unstaged files">
           </figure>
-          <p class="lot"><span>Version</span> <strong class="version">2.11.1</strong></p>
+          <p class="lot"><span>Version</span> <strong class="version">2.14.2</strong></p>
         </article>
       </div>
+    </section>
+
+    <section id="speed" class="launch" aria-labelledby="launch-title">
+      <div class="wrap">
+        <div>
+          <h2 id="launch-title">88 ms to launch on our Mac</h2>
+          <p>NiceGit reached the macOS launch signal in 80% less time than GitKraken
+            and 61% less time than Sourcetree. We measured startup with no repository open.</p>
+          <a href="https://github.com/daniaalnadir/NiceGit/tree/main/docs/benchmarks">See the test and raw timings</a>
+        </div>
+        <figure>
+          <figcaption>Median launch time · shorter is faster</figcaption>
+          <dl>
+              <div style="--length: 19.69%"><dt>NiceGit <small>2.14.1</small></dt><dd>88 ms</dd></div>
+              <div style="--length: 50.11%"><dt>Sourcetree <small>4.2.21</small></dt><dd>224 ms</dd></div>
+              <div style="--length: 100.00%"><dt>GitKraken <small>12.8.0</small></dt><dd>447 ms</dd></div>
+          </dl>
+          <p class="small muted">Nine launches each · Apple M3 Max · 36 GB · macOS 27.0.1<br>
+            Fresh profiles, warm caches. The window may still be drawing when macOS reports launch completion.</p>
+        </figure>
+      </div>
+      <div class="wrap operations">
+        <div>
+          <h2>Everyday Git actions</h2>
+          <p>We ran the desktop apps on three copies of a repository with 20,400 commits.
+            Each client produced the same file tree for each of four commits.</p>
+          <p class="small muted">NiceGit 2.14.1 · One observation per cell on the same Mac. Timings include
+            desktop input delays and stop at a Git write. The stash trial used 270 staged files. Controls varied across apps,
+            and the window may still be updating after a write.</p>
+          <a href="https://github.com/daniaalnadir/NiceGit/blob/main/docs/benchmarks/README.md#desktop-comparison">See the measurements and limits</a>
+        </div>
+        <div class="timings">
+          <table>
+            <caption>Desktop trials · milliseconds to Git write</caption>
+            <thead><tr><th scope="col">Action</th><th scope="col">NiceGit</th><th scope="col">GitKraken</th><th scope="col">Sourcetree</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Commit 1 file</th><td>37</td><td>124</td><td>364</td></tr>
+              <tr><th scope="row">Commit 1 file (repeat)</th><td>32</td><td>88</td><td>366</td></tr>
+              <tr><th scope="row">Commit 270 files</th><td>22</td><td>117</td><td>404</td></tr>
+              <tr><th scope="row">Undo commit</th><td>41</td><td>80</td><td>—</td></tr>
+              <tr><th scope="row">Redo commit</th><td>142</td><td>77</td><td>—</td></tr>
+              <tr><th scope="row">Stage 1 file</th><td>46</td><td>61</td><td>39</td></tr>
+              <tr><th scope="row">Stage 270 files</th><td>80</td><td>219</td><td>168</td></tr>
+              <tr><th scope="row">Unstage 20 files</th><td>75</td><td>97</td><td>33</td></tr>
+              <tr><th scope="row">Stash 270 staged files</th><td>140</td><td>260</td><td>378</td></tr>
+              <tr><th scope="row">Pop stash</th><td>248</td><td>164</td><td>446</td></tr>
+              <tr><th scope="row">Switch to feature/001</th><td>507</td><td>716</td><td>1060</td></tr>
+              <tr><th scope="row">Return to main</th><td>546</td><td>1025</td><td>1029</td></tr>
+              <tr><th scope="row">Create lightweight tag</th><td>40</td><td>29</td><td>322</td></tr>
+              <tr><th scope="row">Open repository</th><td>—</td><td>—</td><td>—</td></tr>
+              <tr><th scope="row">Refresh repository</th><td>—</td><td>—</td><td>—</td></tr>
+            </tbody>
+          </table>
+          <p class="small muted">— No comparable timing. Sourcetree’s Undo and Redo were disabled.
+            Open and refresh had no shared finish signal.</p>
+        </div>
+      </div>
+      <details class="wrap harness">
+        <summary>Explore all 14 NiceGit headless benchmarks</summary>
+        <div class="operations lab">
+        <div>
+          <h2>Inside NiceGit</h2>
+          <p><a href="https://github.com/daniaalnadir/NiceGit/blob/main/docs/benchmarks/README.md#nicegit-optimization-rerun">Compare 14 actions before and after the latest optimizations</a></p>
+          <p>We timed NiceGit on a repository with 20,400 commits and 3,000 tracked files.
+            Undo left all 270 files staged. Redo restored the same commit every time.</p>
+          <p class="small muted">NiceGit 2.14.1 only · Same Mac · Nine timed runs<br>
+            Measured in the headless interface. Timings exclude typing, confirmation and GPU rendering.</p>
+          <a href="https://github.com/daniaalnadir/NiceGit/blob/main/docs/benchmarks/README.md#everyday-operations-in-nicegit">How we tested Git actions</a>
+        </div>
+        <div class="timings">
+          <h3>Median time in NiceGit</h3>
+          <dl>
+              <div><dt>Commit 1 staged file</dt><dd>57.7 ms</dd></div>
+              <div><dt>Commit 270 staged files</dt><dd>69.1 ms</dd></div>
+              <div><dt>Undo the 270-file commit</dt><dd>75.2 ms</dd></div>
+              <div><dt>Redo the 270-file commit</dt><dd>205.8 ms</dd></div>
+          </dl>
+          <div>
+
+            <dl>
+              <div><dt>Stage 1 new file</dt><dd>183.2 ms</dd></div>
+              <div><dt>Stage all 270 files</dt><dd>97.0 ms</dd></div>
+              <div><dt>Unstage 20 files</dt><dd>102.2 ms</dd></div>
+              <div><dt>Stash 270 files</dt><dd>581.6 ms</dd></div>
+              <div><dt>Pop the stash</dt><dd>254.9 ms</dd></div>
+              <div><dt>Switch to a feature branch</dt><dd>559.5 ms</dd></div>
+              <div><dt>Switch back to main</dt><dd>732.0 ms</dd></div>
+              <div><dt>Create a lightweight tag</dt><dd>110.7 ms</dd></div>
+              <div><dt>Open the repository</dt><dd>282.9 ms</dd></div>
+              <div><dt>Refresh the repository</dt><dd>64.1 ms</dd></div>
+            </dl>
+          </div>
+        </div>
+      </div>
+      </details>
     </section>
 
     <!-- Features: each course is one theme's colour, with the app in that theme. -->

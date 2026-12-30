@@ -16,7 +16,101 @@ Git itself and an optional daily check for a new version, which you can turn off
 Built with Rust, and released under the [MIT License](LICENSE).
 
 > **Preview software:** NiceGit is under active development. Back up important work
-> before trying history-changing operations. The current version is 2.14.1.
+> before trying history-changing operations. The current version is 2.14.2.
+
+## Launch speed on macOS
+
+NiceGit took **88 ms** to reach the macOS launch-completion signal in our test.
+That’s **80% less time than GitKraken** and **61% less than Sourcetree**, comparing medians.
+
+| Git client | Median launch time | Fastest to slowest |
+| --- | ---: | ---: |
+| NiceGit 2.14.1 | 88 ms | 82–113 ms |
+| Sourcetree 4.2.21 | 224 ms | 212–245 ms |
+| GitKraken 12.8.0 | 447 ms | 441–478 ms |
+
+Nine launches per client on one Apple M3 Max with 36 GB of memory and macOS 27.0.1.
+Each run used a fresh temporary profile and warm system caches. No repository was opened.
+Window rendering and Git operations can take additional time.
+
+[Method and test script](docs/benchmarks/README.md) · [Raw timings](docs/benchmarks/launch.csv)
+
+## Desktop comparison on macOS
+
+We opened separate copies of a **20,400-commit** repository in each app on the same Mac.
+All three produced identical file trees for all four commits.
+
+**Exploratory timings, one observation per cell.** Each number includes desktop input
+overhead and ends at a Git file write, before any remaining work or screen redraw.
+The apps use different buttons, shortcuts and confirmation dialogs. Small differences
+are especially sensitive to input overhead.
+
+| Desktop action (ms) | NiceGit | GitKraken | Sourcetree |
+| --- | ---: | ---: | ---: |
+| Commit 1 file | 37 | 124 | 364 |
+| Commit 1 file (repeat) | 32 | 88 | 366 |
+| Commit 270 files | 22 | 117 | 404 |
+| Undo commit | 41 | 80 | — |
+| Redo commit | 142 | 77 | — |
+| Stage 1 file | 46 | 61 | 39 |
+| Stage 270 files | 80 | 219 | 168 |
+| Unstage 20 files | 75 | 97 | 33 |
+| Stash 270 staged files | 140 | 260 | 378 |
+| Pop stash | 248 | 164 | 446 |
+| Switch to feature/001 | 507 | 716 | 1060 |
+| Return to main | 546 | 1025 | 1029 |
+| Create lightweight tag | 40 | 29 | 322 |
+| Open repository | — | — | — |
+| Refresh repository | — | — | — |
+
+A dash means we could not time an equivalent action. Sourcetree’s Undo and Redo were
+disabled after committing. Opening and refreshing lacked a shared completion signal.
+We staged all 270 files before stashing because Sourcetree’s default stash left
+untracked files behind. Pop restored the same files with different staging states.
+
+[Desktop method and limitations](docs/benchmarks/README.md#desktop-comparison) · [Raw desktop timings](docs/benchmarks/desktop.csv)
+
+## Performance changes in 2.14.2
+
+In a separate before-and-after test, the median time to redo a 270-file commit fell
+from **230 ms to 79 ms**. Unstaging 20 files fell from **98 ms to 69 ms**. Switching
+to the feature branch took longer, rising from **548 ms to 594 ms**.
+
+[All 14 before-and-after results](docs/benchmarks/README.md#nicegit-optimization-rerun)
+cover 18 measured rounds per build in the headless interface. The desktop table
+above uses NiceGit 2.14.1. The [five desktop spot checks](docs/benchmarks/README.md#desktop-spot-checks-after-optimization)
+include a slower single-file index write in the local build.
+
+## Everyday Git operations in NiceGit
+
+We ran nine timed rounds on a generated repository with **20,400 commits, 3,000 tracked
+files and 200 local branches**. Each action uses real Git. Times run from dispatch
+to the updated state in NiceGit’s headless UI, excluding typing, confirmation and
+GPU rendering. These timings use a different endpoint from the desktop comparison.
+
+| NiceGit action | Median | Fastest to slowest |
+| --- | ---: | ---: |
+| Commit 1 staged file | 57.7 ms | 46.1–126.8 ms |
+| Commit 270 staged files | 69.1 ms | 63.6–71.2 ms |
+| Undo the 270-file commit | 75.2 ms | 70.3–81.1 ms |
+| Redo the 270-file commit | 205.8 ms | 193.8–298.1 ms |
+| Stage 1 new file | 183.2 ms | 35.7–191.8 ms |
+| Stage all 270 files | 97.0 ms | 82.7–134.2 ms |
+| Unstage 20 files | 102.2 ms | 73.6–152.1 ms |
+| Stash 270 files | 581.6 ms | 519.6–615.4 ms |
+| Pop the stash | 254.9 ms | 211.8–303.0 ms |
+| Switch to a feature branch | 559.5 ms | 534.1–654.8 ms |
+| Switch back to main | 732.0 ms | 700.3–937.4 ms |
+| Create a lightweight tag | 110.7 ms | 104.9–137.1 ms |
+| Open the repository | 282.9 ms | 203.4–341.3 ms |
+| Refresh the repository | 64.1 ms | 58.2–72.0 ms |
+
+Undo restored the original commit and left all 270 files staged. Redo restored the exact
+commit ID and a clean working tree in every round. Single-file staging varied widely
+and followed a fresh file write. Batch staging followed a stash pop, so these two
+workloads differ in more than file count.
+
+[Run the benchmark](docs/benchmarks/README.md#everyday-operations-in-nicegit) · [Raw operation timings](docs/benchmarks/operations.csv)
 
 ## Highlights
 

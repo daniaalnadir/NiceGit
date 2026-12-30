@@ -592,7 +592,11 @@ impl GitClient {
     }
 
     pub(crate) fn require_finished_operation(&self, command: &str, directory: &Path) -> Result<()> {
-        if self.current_operation(directory)?.is_some() {
+        Self::check_finished_in(command, &self.git_directory(directory)?)
+    }
+
+    fn check_finished_in(command: &str, git_dir: &Path) -> Result<()> {
+        if operation_in(git_dir).is_some() {
             return Err(GitError::failed(command, "Finish or abort the current Git operation before changing the working tree."));
         }
         Ok(())
@@ -964,18 +968,21 @@ impl GitClient {
                 arguments.push(original);
             }
         }
-        if self.head(directory).is_none() {
-            // Before the first commit there is nothing to restore from; keep the working file.
-            return self.run(&["rm", "--cached", "--force", "--", &entry.path], directory).map(drop);
-        }
-        self.run(&arguments, directory).map(drop)
+        self.restore_staged(&arguments, &["rm", "--cached", "--force", "--", &entry.path], directory)
     }
 
     pub fn unstage_all(&self, directory: &Path) -> Result<()> {
-        if self.head(directory).is_none() {
-            self.run(&["rm", "--cached", "--force", "-r", "--quiet", "--", "."], directory).map(drop)
-        } else {
-            self.run(&["restore", "--staged", "."], directory).map(drop)
+        self.restore_staged(&["restore", "--staged", "--", "."], &["rm", "--cached", "--force", "-r", "--quiet", "--", "."], directory)
+    }
+
+    fn restore_staged(&self, restore: &[&str], unborn: &[&str], directory: &Path) -> Result<()> {
+        // Try the normal operation first so repositories with commits need
+        // just one Git process. Only a missing HEAD permits the fallback.
+        let Err(error) = self.run(restore, directory) else { return Ok(()) };
+        let options = RunOptions { accepted: &[0, 1], ..self.options() };
+        match runner::run(&["rev-parse", "--verify", "--quiet", "HEAD"], directory, &options) {
+            Ok(head) if head.is_empty() => self.run(unborn, directory).map(drop),
+            _ => Err(error),
         }
     }
 
@@ -2170,9 +2177,18 @@ impl GitClient {
     }
 
     pub fn apply_stash(&self, stash: &Stash, directory: &Path) -> Result<()> {
-        self.require_finished_operation("stash apply", directory)?;
-        self.require_listed_stash(stash, "stash apply", directory)?;
-        self.run(&["stash", "apply", "--index", &stash.hash], directory).map(drop)
+        // Resolve the Git directory while reading the stash list. Inspect the
+        // operation markers only once both reads are complete, before applying.
+        std::thread::scope(|scope| {
+            let lookup = scope.spawn(|| self.git_directory(directory));
+            let listed = self.require_listed_stash(stash, "stash apply", directory);
+            let git_dir = lookup.join().expect("Git directory lookup")?;
+            Self::check_finished_in("stash apply", &git_dir)?;
+            listed.map(drop)
+        })?;
+        // The UI reads status after the action. Suppress Git's extra status
+        // report while keeping --index and both stash membership checks.
+        self.run(&["stash", "apply", "--quiet", "--index", &stash.hash], directory).map(drop)
     }
 
     pub fn pop_stash(&self, stash: &Stash, directory: &Path) -> Result<()> {
@@ -2478,7 +2494,8 @@ impl GitClient {
         if sign && message.is_none() {
             return Err(GitError::failed("create tag", "A signed tag needs a message."));
         }
-        self.run(&["check-ref-format", &format!("refs/tags/{name}")], directory)?;
+        // git tag validates the tag name itself. Keep resolving the target
+        // separately: it can be an arbitrary revision supplied by the user.
         let commit = self.resolve_commit(target, directory)?;
         if let (true, Some(message)) = (sign, message) {
             let signed = self.run(&["tag", "--sign", "--message", message, "--", name, &commit], directory);

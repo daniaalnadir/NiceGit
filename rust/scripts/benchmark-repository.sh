@@ -50,12 +50,18 @@ mkdir -p "$target"
 cd "$target"
 
 git init -q -b main
-git config user.name "NiceGit Benchmark"
-git config user.email "benchmark@example.invalid"
+if [ "${NICEGIT_BENCH_IDENTITY:-}" = configured ]; then
+    git config --get user.name >/dev/null
+    git config --get user.email >/dev/null
+else
+    git config user.name "NiceGit Benchmark"
+    git config user.email "benchmark@example.invalid"
+fi
 git config commit.gpgsign false
 git config core.autocrlf false
 
 # The stream. Feature branches are numbered 001 to N-1, and main is the one remaining branch.
+export BENCH_NAME="$(git config user.name)" BENCH_EMAIL="$(git config user.email)"
 awk -v commits="$commits" -v branches="$branches" -v files="$files" '
 function random(limit) {
     seed = (16807 * seed) % 2147483647
@@ -80,8 +86,8 @@ function header(ref, m, message, moment) {
 }
 BEGIN {
     seed = 20260101
-    author = "NiceGit Benchmark"
-    email = "benchmark@example.invalid"
+    author = ENVIRON["BENCH_NAME"]
+    email = ENVIRON["BENCH_EMAIL"]
     feature_count = branches - 1
     mark = 0
     moment = 1600000000
