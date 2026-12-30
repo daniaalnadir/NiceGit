@@ -536,8 +536,8 @@ impl NiceGitApp {
             Run::RememberResolutions(enabled) => self.act(tr("Remember conflict resolutions"), move |client, path| {
                 client.set_rerere_enabled(enabled, path).map(|()| Some(crate::tools::conflict::remember_notice(enabled).to_string()))
             }),
-            Run::StageAll => self.act("Stage all", |client, path| client.stage_all(path).map(|_| None)),
-            Run::UnstageAll => self.act("Unstage all", |client, path| client.unstage_all(path).map(|_| None)),
+            Run::StageAll => self.act_index("Stage all", |client, path| client.stage_all(path).map(|_| None)),
+            Run::UnstageAll => self.act_index("Unstage all", |client, path| client.unstage_all(path).map(|_| None)),
             // The same confirmation as the toolbar's buttons.
             Run::Undo => self.confirm_undo(),
             Run::Redo => self.confirm_redo(),

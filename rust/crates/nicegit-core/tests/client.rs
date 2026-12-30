@@ -2864,3 +2864,49 @@ fn a_known_root_loads_the_same_snapshot_as_asking_git() {
         .expect("snapshot");
     assert_eq!(fallback.root_path, asked.root_path);
 }
+
+#[test]
+fn unstage_all_before_first_commit_preserves_edits_and_untracked_files() {
+    let repo = Repo::new();
+    repo.write("new.txt", "staged\n");
+    client().stage_all(repo.path()).unwrap();
+    repo.write("new.txt", "edited later\n");
+    repo.write("other.txt", "untouched\n");
+    client().unstage_all(repo.path()).unwrap();
+    assert_eq!(repo.git(&["ls-files"]), "");
+    assert_eq!(repo.read("new.txt"), "edited later\n");
+    assert_eq!(repo.read("other.txt"), "untouched\n");
+}
+
+#[test]
+fn pop_restores_both_versions_and_untracked_files() {
+    let repo = Repo::new();
+    repo.commit("notes", "base\n", "Initial");
+    repo.write("notes", "staged\n");
+    client().stage_all(repo.path()).unwrap();
+    repo.write("notes", "working\n");
+    repo.write("new", "untracked\n");
+    client().save_stash("versions", DEFAULT_STASH, repo.path()).unwrap();
+    let saved = client().list_stashes(repo.path()).unwrap().remove(0);
+    client().pop_stash(&saved, repo.path()).unwrap();
+    assert_eq!(repo.git(&["show", ":notes"]), "staged\n");
+    assert_eq!(repo.read("notes"), "working\n");
+    assert_eq!(repo.read("new"), "untracked\n");
+    assert!(client().list_stashes(repo.path()).unwrap().is_empty());
+    assert!(client().pop_stash(&saved, repo.path()).is_err());
+}
+
+#[test]
+fn failed_unstage_on_existing_branch_keeps_the_staged_version() {
+    let repo = Repo::new();
+    repo.commit("notes", "base\n", "Initial");
+    repo.write("notes", "staged\n");
+    client().stage_all(repo.path()).unwrap();
+    repo.write("notes", "working\n");
+    let lock = repo.path().join(".git/index.lock");
+    fs::write(&lock, "busy").unwrap();
+    assert!(client().unstage_all(repo.path()).is_err());
+    fs::remove_file(lock).unwrap();
+    assert_eq!(repo.git(&["show", ":notes"]), "staged\n");
+    assert_eq!(repo.read("notes"), "working\n");
+}

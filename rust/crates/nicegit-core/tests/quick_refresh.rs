@@ -269,3 +269,20 @@ fn quick_snapshot_notices_a_new_gitmodules_file() {
     assert!(refreshed.has_gitmodules);
     assert_eq!(timeless(refreshed.clone()), timeless(full(path)));
 }
+
+#[test]
+fn index_refresh_matches_full_load_in_a_detached_linked_worktree() {
+    let dir = repository();
+    let linked = dir.path().join("linked");
+    git(dir.path(), &["worktree", "add", "--detach", "linked", "HEAD"]);
+    let previous = full(&linked);
+    fs::write(linked.join("notes.txt"), "edited\n").unwrap();
+    let client = GitClient::new();
+    client.stage("notes.txt", &linked).unwrap();
+    let staged = quick(&previous, &linked);
+    assert_eq!(staged.staged_count(), 1);
+    assert_eq!(timeless(staged.clone()), timeless(full(&linked)));
+    client.unstage_all(&linked).unwrap();
+    assert_eq!(timeless(quick(&staged, &linked)), timeless(full(&linked)));
+    assert_eq!(git(dir.path(), &["diff", "--cached", "--name-only"]), "");
+}

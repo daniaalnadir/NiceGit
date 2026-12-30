@@ -281,7 +281,7 @@ impl NiceGitApp {
                             stage_all
                         };
                         if stage_all.clicked() {
-                            self.act("Stage all", |client, path| client.stage_all(path).map(|_| None));
+                            self.act_index("Stage all", |client, path| client.stage_all(path).map(|_| None));
                         }
                         // Keeps the discard icon clear of the Stage All button.
                         ui.add_space(8.0);
@@ -399,7 +399,7 @@ impl NiceGitApp {
                             unstage_all
                         };
                         if unstage_all.clicked() {
-                            self.act("Unstage all", |client, path| client.unstage_all(path).map(|_| None));
+                            self.act_index("Unstage all", |client, path| client.unstage_all(path).map(|_| None));
                         }
                         let save_tip = if filtering {
                             tr("Save staged changes as a patch, including files hidden by the filter")
@@ -493,7 +493,7 @@ impl NiceGitApp {
             if ui.add_enabled(idle && count > 0, egui::Button::new(format!("{}  {}", icon::MINUS_CIRCLE, tr("Unstage folder")))).clicked() {
                 ui.close();
                 let folder_path = path.to_string();
-                self.act("Unstage folder", move |client, repo| {
+                self.act_index("Unstage folder", move |client, repo| {
                     for entry in &entries {
                         client.unstage(entry, repo)?;
                     }
@@ -509,7 +509,7 @@ impl NiceGitApp {
             if ui.add_enabled(idle && count > 0, egui::Button::new(format!("{}  {}", icon::PLUS_CIRCLE, tr("Stage folder")))).clicked() {
                 ui.close();
                 let folder_path = path.to_string();
-                self.act("Stage folder", move |client, repo| {
+                self.act_index("Stage folder", move |client, repo| {
                     client
                         .stage_paths(&stageable, repo)
                         .map(|_| Some(tr_fmt!("Staged {files} in {folder}.", files = files, folder = folder_path)))
@@ -653,9 +653,9 @@ impl NiceGitApp {
         if stage_clicked {
             let entry = entry.clone();
             if staged {
-                self.act("Unstage", move |client, path| client.unstage(&entry, path).map(|_| None));
+                self.act_index("Unstage", move |client, path| client.unstage(&entry, path).map(|_| None));
             } else {
-                self.act("Stage", move |client, path| client.stage(&entry.path, path).map(|_| None));
+                self.act_index("Stage", move |client, path| client.stage(&entry.path, path).map(|_| None));
             }
         } else if discard_clicked {
             self.confirm_discard(entry.clone());
@@ -807,13 +807,13 @@ impl NiceGitApp {
             if ui.add_enabled(idle, egui::Button::new(format!("{}  {}", icon::MINUS_CIRCLE, tr("Unstage")))).clicked() {
                 ui.close();
                 let entry = entry.clone();
-                self.act("Unstage", move |client, path| client.unstage(&entry, path).map(|_| None));
+                self.act_index("Unstage", move |client, path| client.unstage(&entry, path).map(|_| None));
             }
         } else if entry.kind != StatusKind::Conflicted {
             if ui.add_enabled(idle, egui::Button::new(format!("{}  {}", icon::PLUS_CIRCLE, tr("Stage")))).clicked() {
                 ui.close();
                 let path_text = entry.path.clone();
-                self.act("Stage", move |client, path| client.stage(&path_text, path).map(|_| None));
+                self.act_index("Stage", move |client, path| client.stage(&path_text, path).map(|_| None));
             }
             if ui.add_enabled(idle, egui::Button::new(format!("{}  {}", icon::TRASH, tr("Discard changes…")))).clicked() {
                 ui.close();

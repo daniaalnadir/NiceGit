@@ -123,3 +123,4 @@
 - `codex exec resume` reports token totals for the whole conversation, not the new turn; subtract the earlier total (`Run::count_tokens`). The ignored test `real_codex_edits_a_file_then_continues_the_conversation` runs a real Codex program named by `NICEGIT_REAL_CODEX`, and uses the signed-in account.
 - Detect the packaged macOS executable at `NiceGit.app/Contents/MacOS/NiceGit` as well as the lowercase development binary. Keep update checks separate from consent to install, and reverify staged packages at quit.
 - Keep Sparkle exclusive to direct macOS bundles. Sign the final stapled DMG and the bundle-specific appcast together. Sparkle rejects file URLs even for local testing.
+- Keep desktop Git-write timings separate from headless action-to-refresh timings. Compare identical fixture trees and alternate build order when measuring performance.

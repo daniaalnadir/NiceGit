@@ -138,6 +138,7 @@ impl Worker {
         generation: u64,
         path: PathBuf,
         root: Option<PathBuf>,
+        previous: Option<std::sync::Arc<Snapshot>>,
         label: String,
         history_limit: usize,
         scope: HistoryScope,
@@ -160,6 +161,11 @@ impl Worker {
             let snapshot = std::thread::scope(|threads| {
                 if staging {
                     threads.spawn(|| client.prepare_commit_tree(&path));
+                }
+                if result.is_ok() {
+                    if let Some(snapshot) = previous.as_deref().and_then(|s| client.quick_snapshot(s, &path).ok().flatten()) {
+                        return Ok(snapshot);
+                    }
                 }
                 client.load_snapshot_from(root.as_deref(), &path, history_limit, scope, &hidden, solo.as_deref(), &filter)
             });

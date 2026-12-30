@@ -1580,6 +1580,15 @@ impl NiceGitApp {
     /// Runs an action that changes the repository in the background, then refreshes it.
     /// Refused while another action runs or the editor has unsaved text.
     pub fn act(&mut self, label: &str, action: impl FnOnce(&GitClient, &Path) -> ActionResult + Send + 'static) {
+        self.start_action(label, false, action);
+    }
+
+    /// Only for staging actions that leave refs and the working files alone.
+    pub fn act_index(&mut self, label: &str, action: impl FnOnce(&GitClient, &Path) -> ActionResult + Send + 'static) {
+        self.start_action(label, true, action);
+    }
+
+    fn start_action(&mut self, label: &str, index_only: bool, action: impl FnOnce(&GitClient, &Path) -> ActionResult + Send + 'static) {
         if self.busy.is_some() {
             return;
         }
@@ -1588,11 +1597,15 @@ impl NiceGitApp {
             return;
         }
         let Some(repo) = self.repos.get_mut(self.active) else { return };
+        // Do not supersede an in-flight history load or a pending ref change
+        // with a status-only read. The worker also checks the actual checkout.
+        let previous = if index_only && !repo.loading && !self.watched_git_change { repo.snapshot.clone() } else { None };
         self.generation += 1;
         repo.generation = self.generation;
         repo.loading = true;
         repo.last_load = Instant::now();
-        // The reload after an action reads the whole checkout, so earlier Git changes are covered.
+        // The refresh covers all changes already observed before dispatch.
+        self.watched_change = None;
         self.watched_git_change = false;
         self.busy = Some(label.to_string());
         self.timings.action = Some((label.to_string(), Instant::now()));
@@ -1607,7 +1620,7 @@ impl NiceGitApp {
         let solo = self.settings.solo_branch_of(&repo.path);
         let filter = repo.history_filter.clone();
         let root = repo.snapshot.as_ref().map(|snapshot| PathBuf::from(&snapshot.root_path));
-        self.worker.act(self.generation, repo.path.clone(), root, label.to_string(), limit, scope, hidden, solo, filter, action);
+        self.worker.act(self.generation, repo.path.clone(), root, previous, label.to_string(), limit, scope, hidden, solo, filter, action);
     }
 
     /// Runs an action that moves the current branch, recording it so it can be undone. Only a
@@ -2596,9 +2609,9 @@ impl NiceGitApp {
             return;
         }
         if staged {
-            self.act("Unstage", move |client, path| client.unstage(&entry, path).map(|_| None));
+            self.act_index("Unstage", move |client, path| client.unstage(&entry, path).map(|_| None));
         } else {
-            self.act("Stage", move |client, path| client.stage(&entry.path, path).map(|_| None));
+            self.act_index("Stage", move |client, path| client.stage(&entry.path, path).map(|_| None));
         }
     }
 
@@ -3148,9 +3161,15 @@ impl NiceGitApp {
         let slot = self.recorded.clone();
         let verb = if redo { tr("Redo") } else { tr("Undo") };
         let label = tr_fmt!("{verb} {title}", verb = verb, title = entry.title.to_lowercase());
+        // A soft reset moves only HEAD. Even when redoing a commit with
+        // thousands of staged files, it cannot replace a working file.
+        let keep_days = match &entry.step {
+            UndoStep::BranchMove { mode: UndoMode::Soft, .. } => None,
+            _ => self.rewrite_keep_days(),
+        };
         self.act(
             &label,
-            self.guard_rewrite(move |client, path| match client.undo_step(&entry.step, path) {
+            autosnapshot::before_rewrite(keep_days, move |client, path| match client.undo_step(&entry.step, path) {
                 Ok(step) => {
                     let inverse = HistoryEntry { title: entry.title.clone(), detail: entry.detail.clone(), step };
                     // Undoing offers the inverse as a redo; redoing offers it as an undo, and the redo steps not yet

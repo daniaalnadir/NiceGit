@@ -680,3 +680,23 @@ fn status_bar_shows_the_current_branchs_gitlab_merge_request_and_its_pipeline() 
     let opened = crate::ui::changes::OPENED_URLS.with(|opened| opened.borrow().clone());
     assert_eq!(opened, vec!["https://gitlab.com/group/proj/-/merge_requests/7".to_string()], "clicking opens the merge request");
 }
+
+#[test]
+fn redo_commit_keeps_new_work_without_a_rewrite_snapshot() {
+    let repo = repository();
+    let path = repo.path();
+    let mut harness = open(path);
+    loaded(&mut harness);
+    harness.state_mut().settings.snapshots_enabled = true;
+    commit_notes(&mut harness, path, "staged\n", "Change notes");
+    let tip = git(path, &["rev-parse", "HEAD"]);
+    undo_once(&mut harness);
+    std::fs::write(path.join("notes.txt"), "edited since undo\n").unwrap();
+    let snapshots = || git(path, &["for-each-ref", "--format=%(refname)", "refs/nicegit/snapshots"]);
+    let before = snapshots();
+    redo_once(&mut harness);
+    assert_eq!(git(path, &["rev-parse", "HEAD"]), tip);
+    assert_eq!(git(path, &["show", ":notes.txt"]), "staged");
+    assert_eq!(std::fs::read_to_string(path.join("notes.txt")).unwrap(), "edited since undo\n");
+    assert_eq!(snapshots(), before);
+}

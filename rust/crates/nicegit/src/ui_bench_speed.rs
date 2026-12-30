@@ -116,7 +116,7 @@ fn committing_thousands_of_staged_files() {
         loaded(&mut harness);
         idle(&mut harness);
         // Staged through NiceGit, as a person would, so the work NiceGit does after staging counts.
-        harness.state_mut().act("Stage all", |client, path| client.stage_all(path).map(|_| None));
+        harness.state_mut().act_index("Stage all", |client, path| client.stage_all(path).map(|_| None));
         idle(&mut harness);
         let before = harness.state().snapshot().and_then(|s| s.head_hash.clone());
         harness.state_mut().repo_mut().unwrap().draft.summary = "Add many files".into();
@@ -141,4 +141,123 @@ fn committing_thousands_of_staged_files() {
     }
     eprintln!();
     summary(&format!("Commit {STAGED} staged files, until shown"), times);
+}
+
+/// Measure the first idle frame with the expected snapshot, after confirmation.
+/// No display, input delay, network fetch, or assertion subprocess is timed.
+#[cfg(unix)]
+#[test]
+#[ignore = "benchmark: run with --ignored --nocapture"]
+fn everyday_operations() {
+    use crate::ui_tests::git;
+    use nicegit_core::{Snapshot, StashOptions};
+
+    type App = Harness<'static, NiceGitApp>;
+    fn measure(h: &mut App, round: usize, name: &str, action: impl FnOnce(&mut NiceGitApp), done: impl Fn(&Snapshot) -> bool) {
+        let start = Instant::now();
+        action(h.state_mut());
+        loop {
+            h.step();
+            let state = h.state();
+            if state.busy.is_none() && state.repo().is_some_and(|r| !r.loading) && state.snapshot().is_some_and(&done) {
+                eprintln!("sample,{round},{name},{:.1}", milliseconds(start.elapsed()));
+                break;
+            }
+            assert!(start.elapsed() < Duration::from_secs(15), "{name} failed: {:?}", state.notice.as_ref().map(|n| &n.text));
+        }
+    }
+    fn staged(s: &Snapshot) -> usize {
+        s.status.iter().filter(|f| f.is_staged()).count()
+    }
+
+    let root = tempfile::tempdir().unwrap();
+    let seed = root.path().join("seed");
+    let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../scripts/benchmark-repository.sh");
+    assert!(std::process::Command::new("bash")
+        .arg(script)
+        .arg(&seed)
+        .env("NICEGIT_BENCH_IDENTITY", "configured")
+        .status()
+        .unwrap()
+        .success());
+    let initial = git(&seed, &["rev-parse", "HEAD"]);
+    for round in 0..=9 {
+        let copy = tempfile::tempdir().unwrap();
+        let path = copy.path().join("repo");
+        assert!(std::process::Command::new("cp").arg("-R").arg(&seed).arg(&path).status().unwrap().success());
+        let start = Instant::now();
+        let mut h = open(&path);
+        let elapsed = until_shown(&mut h, 0, start);
+        assert_eq!(h.state().snapshot().unwrap().status.len(), 270);
+        eprintln!("sample,{round},open,{:.1}", milliseconds(elapsed));
+        idle(&mut h);
+        measure(
+            &mut h,
+            round,
+            "refresh",
+            |a| {
+                a.load(true);
+                assert!(a.repo().unwrap().loading);
+            },
+            |s| s.status.len() == 270 && staged(s) == 20,
+        );
+        measure(
+            &mut h,
+            round,
+            "unstage",
+            |a| a.act_index("Unstage all", |g, p| g.unstage_all(p).map(|_| None)),
+            |s| staged(s) == 0 && s.status.len() == 270,
+        );
+        let opts = StashOptions { include_untracked: true, ..Default::default() };
+        measure(
+            &mut h,
+            round,
+            "stash",
+            |a| a.act("Stash", move |g, p| g.save_stash("Benchmark", opts, p).map(|_| None)),
+            |s| s.status.is_empty() && s.stashes.len() == 1,
+        );
+        let stash = h.state().snapshot().unwrap().stashes[0].clone();
+        measure(
+            &mut h,
+            round,
+            "pop",
+            |a| a.act("Pop stash", move |g, p| g.pop_stash(&stash, p).map(|_| None)),
+            |s| s.stashes.is_empty() && s.status.len() == 270,
+        );
+        measure(&mut h, round, "stage", |a| a.act_index("Stage all", |g, p| g.stage_all(p).map(|_| None)), |s| staged(s) == 270);
+        let tree = git(&path, &["write-tree"]);
+        h.state_mut().repo_mut().unwrap().draft.summary = "Record benchmark changes".into();
+        measure(&mut h, round, "commit", NiceGitApp::commit, |s| {
+            s.status.is_empty() && s.head_hash.as_ref().is_some_and(|id| id != &initial)
+        });
+        let committed = git(&path, &["rev-parse", "HEAD"]);
+        assert_eq!(git(&path, &["rev-parse", "HEAD^{tree}"]), tree);
+        measure(&mut h, round, "undo", NiceGitApp::undo, |s| s.head_hash.as_ref() == Some(&initial) && staged(s) == 270);
+        assert_eq!(git(&path, &["rev-parse", "HEAD"]), initial);
+        assert_eq!(git(&path, &["write-tree"]), tree);
+        measure(&mut h, round, "redo", NiceGitApp::redo, |s| s.head_hash.as_ref() == Some(&committed) && s.status.is_empty());
+        assert_eq!(git(&path, &["rev-parse", "HEAD"]), committed);
+        assert!(git(&path, &["status", "--porcelain"]).is_empty());
+        for (metric, target) in [("checkout", "feature/001"), ("return", "main")] {
+            let branch = h.state().snapshot().unwrap().branches.iter().find(|b| !b.is_remote && b.name == target).unwrap().clone();
+            measure(&mut h, round, metric, |a| a.checkout(branch), |s| s.current_branch == target && s.status.is_empty());
+            assert_eq!(git(&path, &["branch", "--show-current"]), target);
+        }
+        measure(
+            &mut h,
+            round,
+            "tag",
+            |a| a.act("Create tag", move |g, p| g.create_tag("bench-tag", &committed, None, false, p).map(|_| None)),
+            |s| s.tag_tips.contains_key("bench-tag"),
+        );
+        std::fs::write(path.join("one.txt"), "one change\n").unwrap();
+        h.state_mut().load(true);
+        idle(&mut h);
+        measure(&mut h, round, "stage_one", |a| a.act_index("Stage", |g, p| g.stage("one.txt", p).map(|_| None)), |s| staged(s) == 1);
+        h.state_mut().repo_mut().unwrap().draft.summary = "Add one file".into();
+        measure(&mut h, round, "commit_one", NiceGitApp::commit, |s| {
+            s.status.is_empty() && s.commits.first().is_some_and(|c| c.subject == "Add one file")
+        });
+        assert_eq!(git(&path, &["show", "HEAD:one.txt"]), "one change");
+    }
 }

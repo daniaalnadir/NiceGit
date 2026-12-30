@@ -1,0 +1,6 @@
+operation,client,input,marker,dispatch_epoch_ms,write_epoch_ms,input_call_ms,elapsed_ms
+Redo commit,NiceGit local,click,reflog,1798633979660,1798633979698,9,38
+Stage 1 file,NiceGit local,click,index,1798633993420,1798633993472,20,52
+Unstage 20 files,NiceGit local,key,index,1798633897110,1798633897158,6,48
+Pop stash,NiceGit local,click,last-file,1798633927952,1798633928127,13,175
+Create lightweight tag,NiceGit local,click,tag-ref,1798633793000,1798633793031,10,31

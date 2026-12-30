@@ -1,0 +1,38 @@
+operation,client,input,marker,dispatch_epoch_ms,write_epoch_ms,input_call_ms,elapsed_ms
+Commit 1 file,NiceGit,click,object,1798586577822,1798586577859,19,37
+Commit 1 file,GitKraken,click,object,1798586280615,1798586280739,88,124
+Commit 1 file,Sourcetree,click,object,1798586269457,1798586269821,384,364
+Commit 270 files,NiceGit,key,object,1798586469016,1798586469038,7,22
+Commit 270 files,GitKraken,click,object,1798586074619,1798586074736,57,117
+Commit 270 files,Sourcetree,click,object,1798586162843,1798586163247,401,404
+Undo commit,NiceGit,click,reflog,1798586859467,1798586859508,10,41
+Undo commit,GitKraken,click,reflog,1798586858380,1798586858460,43,80
+Redo commit,NiceGit,click,reflog,1798586880669,1798586880811,8,142
+Redo commit,GitKraken,click,reflog,1798586881298,1798586881375,42,77
+Stage 1 file,NiceGit,click,index,1798586923214,1798586923260,20,46
+Stage 1 file,GitKraken,click,index,1798586924123,1798586924184,43,61
+Stage 1 file,Sourcetree,click,index,1798586925015,1798586925054,130,39
+Stage 270 files,NiceGit,key,index,1798586734932,1798586735012,8,80
+Stage 270 files,GitKraken,click,index,1798586735915,1798586736134,44,219
+Stage 270 files,Sourcetree,click,index,1798586737115,1798586737283,121,168
+Unstage 20 files,NiceGit,key,index,1798586714907,1798586714982,10,75
+Unstage 20 files,GitKraken,click,index,1798586715899,1798586715996,59,97
+Unstage 20 files,Sourcetree,click,index,1798586717783,1798586717816,119,33
+Stash 270 staged files,NiceGit,click,stash-ref,1798586764459,1798586764599,11,140
+Stash 270 staged files,GitKraken,click,stash-ref,1798586763790,1798586764050,124,260
+Stash 270 staged files,Sourcetree,click,stash-ref,1798586762049,1798586762427,342,378
+Pop stash,NiceGit,click,last-file,1798586792556,1798586792804,21,248
+Pop stash,GitKraken,click,last-file,1798586793415,1798586793579,43,164
+Pop stash,Sourcetree,click,last-file,1798586791616,1798586792062,18,446
+Switch to feature/001,NiceGit,key,HEAD,1798586648263,1798586648770,11,507
+Switch to feature/001,GitKraken,double-click,HEAD,1798586598199,1798586598915,198,716
+Switch to feature/001,Sourcetree,double-click,HEAD,1798586598875,1798586599935,174,1060
+Return to main,NiceGit,key,HEAD,1798586667439,1798586667985,10,546
+Return to main,GitKraken,double-click,HEAD,1798586639775,1798586640800,196,1025
+Return to main,Sourcetree,double-click,HEAD,1798586636757,1798586637786,178,1029
+Create lightweight tag,NiceGit,click,tag-ref,1798586534265,1798586534305,11,40
+Create lightweight tag,GitKraken,key,tag-ref,1798586192752,1798586192781,19,29
+Create lightweight tag,Sourcetree,click,tag-ref,1798586353634,1798586353956,349,322
+Commit 1 file (repeat),NiceGit,click,object,1798586954990,1798586955022,18,32
+Commit 1 file (repeat),GitKraken,click,object,1798586955890,1798586955978,51,88
+Commit 1 file (repeat),Sourcetree,click,object,1798586957081,1798586957447,376,366

@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## 2.14.2 - Faster staging, redo and stash restore
+
+- Redo commits faster. NiceGit skips the extra recovery snapshot for soft resets,
+  which leave your index and working files untouched.
+- Stage and unstage with less waiting. NiceGit reuses loaded history when it can
+  verify the checkout is unchanged.
+- Restore stashes and create tags with fewer redundant Git operations.
+- Explore the performance measurements and repeat the benchmarks from the README.
+
 ## 2.14.1 - Automatic updates, What’s New and improvements to coding agents
 
 - Choose how NiceGit updates. In Settings → General, choose notifications, background
